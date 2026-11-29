@@ -1246,7 +1246,7 @@ HDG.Constants = {
         STYLES_CURATOR_SET_SUBCATEGORY = "HDGR_STYLES_CURATOR_SET_SUBCATEGORY", -- payload: { subcategoryID = number|nil }
         STYLES_CURATOR_TOGGLE_SELECT = "HDGR_STYLES_CURATOR_TOGGLE_SELECT", -- payload: { itemID = number }
         STYLES_CURATOR_CLEAR_SELECT  = "HDGR_STYLES_CURATOR_CLEAR_SELECT",
-        STYLES_CURATOR_MOVE          = "HDGR_STYLES_CURATOR_MOVE",          -- payload: { targetID = string, copy? = bool } -- copy=true keeps items in source
+        STYLES_CURATOR_MOVE          = "HDGR_STYLES_CURATOR_MOVE",          -- payload: { itemIDs = {itemID...} (the shown selection), targetID? = string, copy? = bool } -- copy=true keeps items in source
         STYLES_CURATOR_UNDO          = "HDGR_STYLES_CURATOR_UNDO",
         STYLES_CURATOR_UNDO_AT       = "HDGR_STYLES_CURATOR_UNDO_AT",       -- payload: { ord = N } -- cascade-undo from top to ord
         STYLES_CURATOR_HOVER         = "HDGR_STYLES_CURATOR_HOVER",         -- payload: { itemID = number? }
@@ -1748,9 +1748,11 @@ HDG.Constants.GUILD_HARVEST_HEADER_TIMEOUT = 5      -- s; QueryGuildRecipes -> G
 HDG.Constants.GUILD_HARVEST_PROF_TIMEOUT   = 10     -- s; per-profession ViewGuildRecipes wait (largest profs load slow)
 HDG.Constants.GUILD_HARVEST_PAUSE          = 0.25   -- s; breather between profession loads
 
--- Outreach URLs (Config tab About section).
-HDG.Constants.DISCORD_URL = "https://discord.gg/RWZaxJaHFP"
-HDG.Constants.COFFEE_URL  = "https://buymeacoffee.com/vamoose"
+-- Outreach URLs (Config tab About section). The tutorial also sits on the House tab.
+HDG.Constants.DISCORD_URL  = "https://discord.gg/RWZaxJaHFP"
+HDG.Constants.COFFEE_URL   = "https://buymeacoffee.com/vamoose"
+HDG.Constants.TUTORIAL_URL = "https://www.youtube.com/watch?v=M26QR2qVF78"
+HDG.Constants.TUTORIAL_TEXTURE = "Interface\\AddOns\\HousingDecorGuide\\textures\\Vamoose_HDG_400_trans"   -- the addon's own icon
 HDG.Constants.DISCORD_TEXTURE = "Interface\\AddOns\\HousingDecorGuide\\textures\\discord.tga"
 -- Wowhead logo: shopping-list row icon + detail URL-box icon for wowhead-sourced lists.
 HDG.Constants.WOWHEAD_TEXTURE = "Interface\\AddOns\\HousingDecorGuide\\textures\\wowhead_logo"

@@ -441,11 +441,16 @@ end
 for i, menu in ipairs(HDG.Constants.DECOR_FILTER_MENUS) do
     local section = ROW_SECTION[menu.row]
     if menu.gap then
-        LC.widgets["decorPanel.filterMenuGap_" .. menu.id] = {
-            tooltip = false, kind = "spacer", ["in"] = section,
-            width = 6, height = 22, order = i * 10 - 5,
-            visible = "decor.showDecorDetail",
-        }
+        -- A hairline between clusters, with a little air either side: a bare gap
+        -- left the row reading as one run of twenty buttons.
+        for step, kind in ipairs({ "spacer", "vdivider", "spacer" }) do
+            LC.widgets["decorPanel.filterMenuGap_" .. menu.id .. "_" .. step] = {
+                tooltip = false, kind = kind, ["in"] = section,
+                width = kind == "vdivider" and 1 or 2, height = kind == "vdivider" and 14 or 22,
+                order = i * 10 - 8 + step,
+                visible = "decor.showDecorDetail",
+            }
+        end
     end
     LC.widgets["decorPanel.filterMenu_" .. menu.id] = {
         tooltip = false,

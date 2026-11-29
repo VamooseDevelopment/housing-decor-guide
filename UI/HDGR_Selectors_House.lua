@@ -148,6 +148,7 @@ Selectors:Register("house.decoratorProfileData", {
             houseThresholds = activeHouse and activeHouse.thresholds,
             bestowedName    = bestowed and bestowed.name,
             bestowedQuote   = bestowed and bestowed.quote,
+            tutorialLabel   = HDG.Locale:Get("TUTORIAL_LABEL"),   -- the line under the day's title
             trophies          = snap.trophies or {},
             trophiesCollected = snap.trophiesCollected or 0,  -- exception(boundary): house snapshot {} until aggregator build
             trophiesTotal     = snap.trophiesTotal or 0,  -- exception(boundary): house snapshot {} until aggregator build

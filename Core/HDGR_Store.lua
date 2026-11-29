@@ -6142,19 +6142,20 @@ HDG.Actions:Register{ name = "STYLES_CURATOR_MOVE",
                                                "session.ui.styles.curator.selectedCount",
                                                "session.ui.styles.curator.recentUndo" },
     reduce = function(state, payload)
-        -- Move every currently-selected item from the active source to
-        -- the named target collection. payload.targetID overrides the
-        -- session-selected target so legacy callers (click-target-to-move)
-        -- still work; spec-aligned callers (explicit Move button) just
-        -- read selectedTargetID. Source-tracking + undo recording happens
-        -- here so the undo case can fully reverse without requiring the
-        -- controller to thread payload data through.
+        -- Move (or Copy) payload.itemIDs from the active source to the target.
+        -- itemIDs is the selection the grid SHOWS (styles.curator.shownSelection),
+        -- never the whole selection: a search or category filter can hide a
+        -- selected item, and moving what the player can't see sent a bell from
+        -- one style to another unseen (Discord 2026-11-27). The selection still
+        -- clears in full afterwards. payload.targetID overrides selectedTargetID.
+        -- Undo is recorded here so it can reverse without the controller's help.
         local cur = state.session.ui.styles.curator
         local targetID = payload.targetID or cur.selectedTargetID
         local sourceMode = cur.sourceMode
         local isCopy = payload.copy and true or false   -- Copy = add to target, keep in source
         local target = targetID and state.account.collections[targetID]
         if not target then return end
+        if #payload.itemIDs == 0 then return end   -- nothing shown is selected: no move, no empty undo row
         target.items = target.items or {}
 
         -- Source collection (when sourceMode is "style:<id>"); nil for
@@ -6167,7 +6168,7 @@ HDG.Actions:Register{ name = "STYLES_CURATOR_MOVE",
         end
 
         local movedIDs = {}
-        for itemID in pairs(cur.selectedItems) do
+        for _, itemID in ipairs(payload.itemIDs) do
             -- Add to target (dedupe).
             local exists = false
             for _, id in ipairs(target.items) do

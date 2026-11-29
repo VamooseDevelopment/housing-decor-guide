@@ -126,6 +126,10 @@ LC.sections["config.about"] = {
     height = "content",   -- prevent flex distribution
     gap = 8, order = 31,
 }
+LC.sections["config.tutorialRow"] = {
+    ["in"] = "config.about", layout = "horizontal",
+    height = 28, gap = "sm", order = 5,
+}
 LC.sections["config.discordRow"] = {
     ["in"] = "config.about", layout = "horizontal",
     height = 28, gap = "sm", order = 10,
@@ -282,6 +286,16 @@ LC.widgets["configPanel.aboutSectionLabel"] = {
     kind = "label", role = "TextHeading", ["in"] = "config.aboutHeader",
     text = "locale:CFG_ABOUT_SECTION", font = "small",
     width = "fill", height = 16, order = 10,
+}
+
+-- Tutorial video link (also on the House tab, under the day's title).
+LC.widgets["configPanel.tutorialLink"] = {
+    tooltip = { recipe = "Tutorial" },
+    kind = "linkRow", ["in"] = "config.tutorialRow",
+    icon  = HDG.Constants.TUTORIAL_TEXTURE,
+    label = "locale:TUTORIAL_LABEL",
+    url   = HDG.Constants.TUTORIAL_URL,
+    width = "fill", height = 24, order = 10,
 }
 
 -- Discord link.

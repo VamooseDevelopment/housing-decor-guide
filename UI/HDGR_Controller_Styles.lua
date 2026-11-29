@@ -1638,8 +1638,9 @@ function StylesController:Wire(rootFrame)
         HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.STYLES_CURATOR_SET_SEARCH, payload = { text = text } })
     end)
 
-    -- Move / Copy: reducer guards reject missing target/items. Move removes from the
-    -- source style; Copy (payload.copy) keeps the items in their source.
+    -- Move / Copy: reducer guards reject a missing target. Move removes from the
+    -- source style; Copy (payload.copy) keeps the items in their source. Only the
+    -- selected items the grid shows go: a filtered-out selection stays put.
     local function _curatorFile(copy)
         local state = HDG.Store:GetState()  -- exception(false-positive): OnClick handler, not a row factory
         local targetID = state.session.ui.styles.curator.selectedTargetID
@@ -1648,7 +1649,8 @@ function StylesController:Wire(rootFrame)
         local targetName = (targetColl and targetColl.displayName) or targetID
         HDG.Store:Dispatch({
             type    = HDG.Constants.ACTIONS.STYLES_CURATOR_MOVE,
-            payload = { targetID = targetID, copy = copy },
+            payload = { targetID = targetID, copy = copy,
+                        itemIDs = HDG.Selectors:Call("styles.curator.shownSelection", state, {}) },
         })
         HDG.Log:Info("styles_action",
             (copy and "Copied selected items to " or "Moved selected items to ") .. targetName)

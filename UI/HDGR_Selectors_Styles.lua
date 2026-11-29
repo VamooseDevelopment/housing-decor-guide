@@ -2166,11 +2166,26 @@ Selectors:Register("styles.smartset.hintLabel", {
     end,
 })
 
--- "N selected" count for the Move button.
+-- The selected items the grid shows, in grid order. Move and Copy act on these
+-- alone: a search or category filter can hide a selected item, and a hidden
+-- item must never be moved (Discord 2026-11-27, a bell left its style unseen).
+Selectors:Register("styles.curator.shownSelection", {
+    calls = { "styles.curator.sourceItems" },
+    fn = function(state, ctx)
+        local out = {}
+        for _, tile in ipairs(Selectors:Call("styles.curator.sourceItems", state, ctx)) do
+            if tile.isSelected then out[#out + 1] = tile.itemID end
+        end
+        return out
+    end,
+})
+
+-- "N selected" count for the Move button: the shown selection, so the number
+-- matches what Move and Copy will take.
 Selectors:Register("styles.curator.selectedCount", {
-    reads = { "session.ui.styles.curator.selectedCount" },
-    fn = function(state)
-        return state.session.ui.styles.curator.selectedCount
+    calls = { "styles.curator.shownSelection" },
+    fn = function(state, ctx)
+        return #Selectors:Call("styles.curator.shownSelection", state, ctx)
     end,
 })
 

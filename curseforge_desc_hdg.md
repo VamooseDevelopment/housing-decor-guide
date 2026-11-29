@@ -12,23 +12,17 @@
 
 ---
 
-## What's New in v3.46.0
+## Video Tutorial
 
-- **The Decor tab's filters are now menus, and you can combine them.** Two rows of menu buttons replace the filter and tag buttons: "What" (Collection, Type, Room, Sits on, Size, Source, Expansion, Holiday) and "Looks" (Colour, Material, Shape, Motif, Palette, Finish, Glow, Mood, Style, Culture, Place, More). Tick any number of values in any number of menus. Each value shows how many decor it would list, each menu has a Clear row, and Clear all sits beside the search box.
-- **The words the descriptive search matches on are now on the page.** The Looks menus list the colours, materials, shapes, motifs and moods decor is described by, so you can pick them instead of guessing the word.
-- **Type menu.** Each kind of decor opens its objects beside it. Tick Seating for all seating, or tick Chair under it for chairs only.
-- **Holiday has its own menu,** listing every holiday of the year.
-- **Best first, the default.** Next to the search box, Match switches between "Best first" and "Every filter". Best first lists the closest fits first, under a heading per score, with each decor's score on its row and what the selected decor misses under the preview. Every colour, material, shape, motif, mood, style, culture, place and room you tick counts on its own: tick Brown, Gold and Gray and the decor with all three comes first. Every filter lists only the decor that fits them all.
-- **Find similar,** beside the note, ticks the selected decor's own object, colours, materials, moods and cultures, and lists the closest fits first.
-- **Sort,** under the list: by name, newest expansion, budget cost or most owned.
-- **Your active filters show as chips above the list.** Click one to remove it, or Clear all at the end of the row.
-- **Pets is a Decor | Pets switch** at the left of the search box, and pet families are a Family menu beside it.
-- **Every Style tag can be picked.** The old Tags row had room for 12 buttons, so 13 of the game's 25 Style tags could not be reached.
-- **Deleting a shopping list from its card in Styles now hands over to another list.** Deleting the active list there left "+ Cart" saying "added" while adding to the list that was gone.
-- **With Hide in combat turned off, closing the window during a fight closes it at once.**
-- **The Mogul plan takes new prices as soon as HDG's own Auction House scan finishes.**
-- **Buying several copies of a new decor at once records one learn,** not one per copy, and moving decor you already own before the catalog has loaded no longer records it as newly learned.
-- **Switching colour scheme or language updates everything already on screen,** without a /reload.
+New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://www.youtube.com/watch?v=M26QR2qVF78). The link is also in the addon, on the House tab and in Config.
+
+---
+
+## What's New in v3.47.0
+
+- **Updated for patch 12.1.7.** The game loads HDG on 12.1.7 without marking it out of date. On 12.1.7, an item the game can't load is asked for once per session, as on 12.1.5, instead of again every time a list showing it repaints.
+- **A video tutorial.** The House tab, under the day's title, and Config's About section now carry a link to the Housing Decor Guide tutorial on YouTube. Click the box and press Ctrl+C to copy it.
+- **Style Curator: Move and Copy take only the selected decor you can see.** A selected piece hidden by the search or a category filter could go along with the rest and end up in another style without you seeing it. The "N selected" count now counts only what is shown.
 
 ## The Decor Catalog
 
@@ -128,7 +122,8 @@ A companion window injects into Blizzard's House Editor so you can **place decor
 ---
 
 **Author:** Vamoose
-**Version:** 3.46.0
-**Game Version:** 12.1.5 (Midnight)
+**Version:** 3.47.0
+**Game Version:** 12.1.5, 12.1.7 (Midnight)
 **Source / Issues:** https://github.com/VamooseDevelopment/housing-decor-guide
 **Discord:** https://discord.gg/RWZaxJaHFP
+**Video Tutorial:** https://www.youtube.com/watch?v=M26QR2qVF78

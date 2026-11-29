@@ -474,6 +474,37 @@ local function _initTierTitle(fs)
     fs:SetJustifyH("LEFT")
 end
 
+-- The tutorial link box: read-only, and a click selects the whole link for
+-- Ctrl+C (an addon can't write the clipboard). Same behaviour as Config's link
+-- rows (HDG.UI:LinkRow). Built once; the link never changes.
+local TUTORIAL_BOX_W, TUTORIAL_BOX_H = 300, 18
+local function _initTutorialBox(eb)
+    local url = HDG.Constants.TUTORIAL_URL
+    eb:SetSize(TUTORIAL_BOX_W, TUTORIAL_BOX_H)
+    eb:SetAutoFocus(false)
+    eb:SetTextInsets(6, 6, 0, 0)
+    HDG.UI.applyFontRole(eb, "small")
+    eb:SetText(url)
+    eb:SetCursorPosition(0)
+    eb:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    eb:SetScript("OnEscapePressed",   function(self) self:ClearFocus() end)
+    eb:SetScript("OnEnterPressed",    function(self) self:ClearFocus() end)
+    eb:SetScript("OnTextChanged", function(self)
+        if self:GetText() ~= url then self:SetText(url); self:SetCursorPosition(0) end
+    end)
+    HDG.Theme:Register(eb, "LinkRow")
+    HDG.TooltipEngine:Attach(eb, { recipe = "Tutorial" })
+end
+
+-- "Housing Decor Guide tutorial" and its link box, one line under `above`.
+local function _paintTutorialLink(zone, above, labelText)
+    local label = _text(zone, "tutorialLabel", "small", "Text", "LEFT")
+    label:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -8)
+    label:SetText(labelText)
+    local box = _frame(zone, "tutorialBox", "EditBox", "BackdropTemplate", _initTutorialBox)
+    box:SetPoint("LEFT", label, "RIGHT", 8, 0)
+end
+
 local function _renderDecoratorProfile(cell, ed)
     local d = ed.data   -- selector contract; nil = selector bug, not a fallback case
 
@@ -588,6 +619,7 @@ local function _renderDecoratorProfile(cell, ed)
     else
         bestowed:SetText("")
     end
+    _paintTutorialLink(rightZone, bestowed, d.tutorialLabel)
 
     -- Trophy shelf zone: bottom of right zone, ~56-60px height (icon 28 + overlap + wood + pads).
     local trophyZone = _frame(rightZone, "trophies", "Frame")

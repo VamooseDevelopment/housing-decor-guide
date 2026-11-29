@@ -1,3 +1,19 @@
+## [3.47.0] - 2026-11-29 (November 2026)
+
+### Added
+- **A video tutorial.** The House tab (under the day's title) and Config's About section now carry
+  a link to the Housing Decor Guide tutorial on YouTube. Click the box and press Ctrl+C to copy it.
+
+### Changed
+- **Ready for 12.1.7.** HDG now lists 12.1.7 as well as 12.1.5. On 12.1.7, an item the game
+  can't load is asked for once per session, as on 12.1.5, instead of again every time a list
+  showing it repaints.
+
+### Fixed
+- **Style Curator: Move and Copy take only the selected decor you can see.** A selected piece
+  hidden by the search or a category filter could go along with the rest and end up in another
+  style without you seeing it. The "N selected" count now counts only what is shown.
+
 ## [3.46.0] - 2026-11-23 (November 2026)
 
 ### Added

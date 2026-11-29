@@ -22,13 +22,17 @@ R._timerScheduled   = R._timerScheduled   or false  -- one drain timer pending
 R.BATCH_WINDOW = 0.5
 
 -- Cache-miss: register a per-itemID ItemEventListener callback if not already in flight.
--- Fires once on success; listener clears on failure without firing.
+-- Fires once on success. On a failed load, live clears the callback without firing it;
+-- 12.1.7 fires it with success = false. Either way a failed item keeps its in-flight
+-- mark, so a dead itemID is asked once per session, not again on every repaint.
 function R:_Request(itemID)
     if not itemID then return end
     if self._callbacks[itemID] then return end
     if not (_G.ItemEventListener and _G.ItemEventListener.AddCallback) then return end
     self._callbacks[itemID] = true
-    _G.ItemEventListener:AddCallback(itemID, function()
+    _G.ItemEventListener:AddCallback(itemID, function(_, success)
+        -- exception(boundary): live passes no arguments (it fires on success only); 12.1.7 passes (id, success)
+        if success == false then return end
         self._callbacks[itemID] = nil
         self:OnItemInfoReceived(itemID, true)
     end)

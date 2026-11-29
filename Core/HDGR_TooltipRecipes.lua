@@ -124,6 +124,13 @@ R.Coffee = {
     anchor = "ANCHOR_RIGHT",
 }
 
+-- The tutorial video: Config's About row and the House tab's link box.
+R.Tutorial = {
+    title  = "locale:TIP_TUTORIAL_TITLE",
+    body   = "locale:TIP_TUTORIAL_BODY",
+    anchor = "ANCHOR_RIGHT",
+}
+
 R.WowheadLink          = { title = "locale:TIP_WOWHEAD_TITLE",         body = "locale:TIP_WOWHEAD_BODY" }
 R.ProjectsNewRoom      = { title = "locale:TIP_PROJECTS_NEW_ROOM_TITLE",     body = "locale:TIP_PROJECTS_NEW_ROOM_BODY" }
 R.ProjectsOpenArchitect = { title = "locale:TIP_PROJECTS_OPEN_ARCHITECT_TITLE", body = "locale:TIP_PROJECTS_OPEN_ARCHITECT_BODY" }
