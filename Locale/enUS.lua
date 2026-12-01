@@ -304,7 +304,7 @@ HDG.Locale:Register("enUS", {
     STY_LANDING_DELETE              = "Delete",
     STY_LANDING_CANCEL              = "Cancel",
     STY_IMPORT_TITLE                = "Import a Build",
-    STY_IMPORT_INTRO                = "Paste a string from a friend, wowhead.com or housing.wowdb.com. The preview fills in automatically below -- then choose where to import it.",
+    STY_IMPORT_INTRO                = "Paste a string from a friend, %s or %s. The preview fills in automatically below -- then choose where to import it.",  -- the two %s: wowhead.com and housing.wowdb.com, in the link colour (styles.import.intro)
     STY_IMPORT_URL_PLACEHOLDER      = "Paste a string from a friend, wowhead.com or housing.wowdb.com",
     STY_IMPORT_PARSE                = "Parse",
     STY_IMPORT_COMMIT               = "Import",
@@ -1051,6 +1051,65 @@ HDG.Locale:Register("enUS", {
     DQ_MAP                  = "Map",
     DQ_MAP_TIP              = "Set a waypoint to where %s starts and show it on the world map",
     DQ_STEP_ARROW           = "Arrow",   -- the same once the quest is in the log: Blizzard's quest arrow
+
+    -- Reputations tab (Acquire > Reputations; enUS only, the other locales fall back here).
+    -- Also reads RS_SIDE_*, DQ_ONLY, DQ_CHIP_COUNT, DQ_EXP_UNKNOWN, RS_ALL_EXPANSIONS, RS_HEAD_EXP.
+    REP_TITLE               = "Reputations",
+    REP_PRESET_ALL          = "All",
+    REP_PRESET_BUY          = "To buy",
+    REP_PRESET_EARN         = "To earn",
+    REP_PRESET_DONE         = "Done",
+    REP_SEARCH_PLACEHOLDER  = "Search reps, vendors or decor...",
+    REP_HIDE_OTHER          = "Hide other faction",
+    REP_HEAD_REPS           = "Reps",            -- the Expansion menu's count column
+    REP_COUNT               = "%d of %d",        -- reps listed, of every rep
+    REP_BLANK_TITLE         = "No reputations match",
+    REP_BLANK_BODY          = "Try another filter, or reset.",
+    REP_PICK_TITLE          = "Pick a reputation",
+    REP_PICK_BODY           = "Pick a reputation on the left to see its vendors and everything it unlocks.",
+    -- A rep's own got / total, by what stands behind it
+    REP_GOT_DECOR           = "%d / %d decor",
+    REP_GOT_RECIPES         = "%d / %d recipes",
+    REP_GOT_MIXED           = "%d / %d decor and recipes",
+    REP_SUMMARY_DECOR       = "Decor collected %d / %d",
+    REP_SUMMARY_RECIPES     = "Recipes known %d / %d",
+    REP_SUMMARY_MIXED       = "Collected or known %d / %d",
+    REP_N_DECOR             = "%d decor",
+    REP_N_RECIPE            = "%d recipe",
+    REP_N_RECIPES           = "%d recipes",
+    REP_N_MIXED             = "%d decor and recipes",
+    REP_BEHIND              = "%s behind it",    -- REP_N_*: "12 decor behind it"
+    REP_CANT_EARN           = "This character can't earn %s.",
+    -- Where the player stands against a gate
+    REP_N_TO_BUY_NOW        = "%d to buy now",
+    REP_ALL_DONE            = "All done",
+    REP_NEXT_UNLOCKS        = "Next: %s unlocks %d",
+    REP_REACHED             = "Reached",
+    REP_STANDING_UNKNOWN    = "Standing unknown",   -- the game gave no standing (or the gate names no faction)
+    REP_CANT_CHECK          = "Can't check",        -- a standing gate on a friendship track: two scales
+    REP_TO_GO_REP           = "%s rep to go",       -- only ever to the very next standing: the game reports no later threshold
+    REP_NEEDS               = "Needs %s",           -- a standing further off than the next one
+    REP_LEVEL_TO_GO         = "%d level to go",
+    REP_LEVELS_TO_GO        = "%d levels to go",
+    REP_RANK_TO_GO          = "%d rank to go",
+    REP_RANKS_TO_GO         = "%d ranks to go",
+    REP_GO_FOR              = "%s for %s",          -- "3,200 rep to go" for "Revered"
+    REP_VALUE               = "%s / %s",            -- rep into the current level / its size
+    REP_RENOWN_N            = "Renown %d",          -- a recipe's gate on a renown track
+    REP_RANK_N              = "Rank %d",            -- a recipe's gate on a friendship track
+    -- The picked rep's lists
+    REP_VENDOR              = "Vendor",
+    REP_VENDORS             = "Vendors",
+    REP_RECIPE_TAG          = "Recipe: %s",
+    REP_BUY                 = "Buy",
+    REP_TIP_COLLECTED       = "Collected",
+    REP_TIP_KNOWN           = "Known",
+    REP_TIP_BUY             = "You have the standing: buy it",
+    -- A vendor line's third button (Waypoint and Show on Map reuse ACQ_WAYPOINT / ACQ_SHOW_ON_MAP)
+    REP_OPEN_VENDOR         = "Vendor",            -- a vendor line's button: opens that vendor in Shop by Vendor ("Shop" read as add-to-cart, owner 2026-12-01)
+    REP_SHOP_TIP            = "Opens %s in Shop by Vendor.",
+    REP_SHOP_NONE_TITLE     = "Not in Shop by Vendor",
+    REP_SHOP_NONE_BODY      = "HDG doesn't know which NPC this vendor is, so Shop by Vendor can't open it.",
 
     -- Decor Quests: the Quest Tracker (a floating window)
     DQ_TRACKER_TITLE        = "Quest Tracker",

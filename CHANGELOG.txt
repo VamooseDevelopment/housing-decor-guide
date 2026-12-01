@@ -1,3 +1,37 @@
+## [3.48.0] - 2026-12-01 (December 2026)
+
+### Added
+- **Reputations, a new view under Acquire.** It lists every reputation that unlocks decor or a
+  decor recipe, grouped by expansion. Each row shows where you stand, with a bar, and how many
+  of its pieces you have. The count is blue while something is ready to buy and green once you
+  have everything. A standing at the top of its track is green too.
+- **Pick a reputation to see what it gives.** The right side shows your standing, its vendors
+  (Waypoint, Show on Map, and Vendor, which opens that vendor in Shop by Vendor), and the decor
+  and recipes under the standing each one needs. Hover a piece for its tooltip.
+- **Filters for the list.** All, To buy, To earn and Done, each with its count; a search box
+  that reads reputation, vendor, zone and decor names; an Expansion menu; and "Hide other
+  faction". The other faction's reputations are listed and marked "Alliance only" or "Horde only".
+- **Show as Experience Bar.** The same tick box as the game's Reputation panel, on the
+  reputation you have picked.
+
+### Changed
+- **Brawler's Guild decor now reads your own side's reputation.** The Brawler's Barricade,
+  Brawler's Guild Punching Bag and Champion Brawler's Gloves show Bizmo's Brawlpub for Alliance
+  characters and Brawl'gar Arena for Horde, and HDG checks your rank with it. They used to name
+  Brawl'gar Arena for everyone, with no check.
+- **Gallagio Loyalty Rewards Club.** HDG now checks your renown for the Well-Lit Incontinental
+  Loveseat.
+- **Progress bars show their empty part.** In Decor Quests and Reputations a part-filled bar
+  runs its full length, so the fill reads as a share.
+- **Tools menu order.** Config, Import, Export and Your Data come first, then Shopping, Zone and
+  Quest Tracker.
+- **Import and Export wording.** The Import hint shows the two site names in the link colour,
+  and the DD2 export option says it is for housing.wowdb.com.
+
+### Fixed
+- **Decor Quests: a chapter whose decor has no icon** could raise an error when its campaign was
+  opened. It now shows a placeholder icon.
+
 ## [3.47.0] - 2026-11-29 (November 2026)
 
 ### Added

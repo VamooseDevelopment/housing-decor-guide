@@ -788,6 +788,15 @@ HDG.Constants = {
         { value = "done",     key = "DQ_PRESET_DONE"     },
         { value = "all",      key = "DQ_PRESET_ALL"      },
     },
+    -- Reputations presets, in strip order (the mockup's); each shows its count.
+    -- buy: something behind the rep is buyable now and not had; earn: a gate this
+    -- character can still reach; done: everything behind it collected or known.
+    REP_PRESETS = {
+        { value = "all",  key = "REP_PRESET_ALL"  },
+        { value = "buy",  key = "REP_PRESET_BUY"  },
+        { value = "earn", key = "REP_PRESET_EARN" },
+        { value = "done", key = "REP_PRESET_DONE" },
+    },
     -- A step another character of the warband did: the quest log's own "warband completed" mark.
     DQ_WARBAND_ICON = "|A:warband-completed-icon:14:14|a",   -- 14: a touch over the 12 px check (owner)
     DQ_WHOLE_ZONE_STEPS = 25,   -- a line longer than this is a zone's whole storyline (the detail says so)
@@ -853,6 +862,8 @@ HDG.Constants = {
         projectsPicker = true,
         -- Decor Quests lists catalog decor and reads ownedDecorIDs (Collected, Hide collected).
         decorQuests    = true,
+        -- Reputations counts each rep's decor collected (reputations.stats reads ownership).
+        reputations    = true,
     },
 
     -- Views that consume house level/favor/reward data (House tab + Projects/Architect
@@ -879,6 +890,7 @@ HDG.Constants = {
         { view = "warehouse",    label = "Warehouse" },
         { view = "recipeSources", label = "Recipe Sources" },
         { view = "decorQuests",  label = "Decor Quests" },
+        { view = "reputations",  label = "Reputations" },
         { view = "alts",         label = "Alts" },
         { view = "mogul",        label = "Mogul" },
         { view = "styles",       label = "Styles" },
@@ -914,6 +926,7 @@ HDG.Constants = {
             { label = "Shop by Vendor", transient = { view = "acquisition", key = "viewMode", value = "vendor" }, activePath = "session.ui.acquisition.viewMode", activeValue = "vendor" },
             { label = "Find Decor",     transient = { view = "acquisition", key = "viewMode", value = "item"   }, activePath = "session.ui.acquisition.viewMode", activeValue = "item"   },
             { label = "Decor Quests",   view = "decorQuests" },
+            { label = "Reputations",    view = "reputations" },
         }},
         { kind = "parent", view = "recipes", label = "Crafting", icon = "Professions-Crafting-Orders-Icon", children = {
             { label = "Recipes",   view = "recipes" },
@@ -946,15 +959,17 @@ HDG.Constants = {
         { kind = "parent", collapseKey = "tools", noNavigate = true, label = "Tools",
           icon = "decor-controls-inspect-default", iconActive = "decor-controls-inspect-active",
           iconPressed = "decor-controls-inspect-pressed", children = {
-            { label = "Shopping",  launcher = "SHOPPING_WIDGET_TOGGLE" },
-            { label = "Zone",      launcher = "ZONE_POPUP_TOGGLE" },
-            { label = "Quest Tracker", launcher = "DQ_TRACKER_TOGGLE" },
+            -- Order (owner, 2026-12-01): Config, Import, Export, Your Data, then the
+            -- floating windows' launchers.
+            { label = "Config",    view = "config" },
             -- Import: launcher (no hubView under noNavigate Tools) -- the action sets
             -- BOTH the Styles tab and the import sub-view, so one dispatch lands the user there.
             { label = "Import",    launcher = "STYLES_OPEN_IMPORT" },
             { label = "Export",    launcher = "STYLES_OPEN_EXPORT" },
-            { label = "Config",    view = "config" },
             { label = "Your Data", view = "data" },
+            { label = "Shopping",  launcher = "SHOPPING_WIDGET_TOGGLE" },
+            { label = "Zone",      launcher = "ZONE_POPUP_TOGGLE" },
+            { label = "Quest Tracker", launcher = "DQ_TRACKER_TOGGLE" },
             -- Debug leaf: shown only in debug mode (gatedBy selector -> omitted when false).
             { label = "Debug",     view = "debug", gatedBy = "config.debug" },
         }},
@@ -1766,9 +1781,11 @@ HDG.Constants.REP_FACTIONS = {
     [72]   = { name = "Stormwind",                  faction = "A" },
     [1134] = { name = "Gilneas",                    faction = "A" },
     [1174] = { name = "Wildhammer Clan",            faction = "A" },
+    [1710] = { name = "Sha'tari Defense",           faction = "A" },  -- verified Faction.db2 2026-12-01
     [1731] = { name = "Council of Exarchs",         faction = "A" },
     [2160] = { name = "Proudmoore Admiralty",       faction = "A" },
     [2162] = { name = "Storm's Wake",               faction = "A" },
+    [2767] = { name = "Bizmo's Brawlpub",           faction = "A", friendship = true },  -- the Brawler's Guild's ranks, Alliance's (Horde's is 2766); verified Faction.db2 2026-12-01
 
     -- Horde-only
     [922]  = { name = "Tranquillien",               faction = "H" },
@@ -1776,6 +1793,7 @@ HDG.Constants.REP_FACTIONS = {
     [2103] = { name = "Zandalari Empire",           faction = "H" },
     [2156] = { name = "Talanji's Expedition",       faction = "H" },
     [2157] = { name = "The Honorbound",             faction = "H" },
+    [2766] = { name = "Brawl'gar Arena",            faction = "H", friendship = true },  -- the Brawler's Guild's ranks, Horde's (Alliance's is 2767); verified Faction.db2 2026-12-01
 
     -- Neutral (both factions)
     [1271] = { name = "Order of the Cloud Serpent", faction = "N" },
@@ -1796,6 +1814,7 @@ HDG.Constants.REP_FACTIONS = {
     [2673] = { name = "Bilgewater Cartel",          faction = "N" }, -- TWW Undermine (NOT 1133 Cata Horde-only)
     [2675] = { name = "Blackwater Cartel",          faction = "N" },
     [2677] = { name = "Steamwheedle Cartel",        faction = "N" },
+    [2685] = { name = "Gallagio Loyalty Rewards Club", faction = "N" },  -- renown track under the Cartels (2653); verified Faction.db2 2026-12-01
     [2770] = { name = "Slayer's Duellum",           faction = "N" },
 
     -- Midnight (verified Faction.db2 12.0.5)
@@ -1803,6 +1822,7 @@ HDG.Constants.REP_FACTIONS = {
     [2704] = { name = "Hara'ti",                    faction = "N" },
     [2710] = { name = "Silvermoon Court",           faction = "N" },
     [2764] = { name = "Prey: Season 1",             faction = "N" },
+    [2792] = { name = "Ritual Sites",               faction = "N" },  -- renown-type; verified Faction.db2 2026-12-01
     -- Silvermoon Court subsidiaries (friendship reps, MoP-Tillers-style; parent 2710).
     -- friendship=true -> rep gates render as "reputation", not "Renown N".
     [2711] = { name = "Magisters",                  faction = "N", friendship = true },

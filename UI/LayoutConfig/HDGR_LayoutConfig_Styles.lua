@@ -805,7 +805,7 @@ LC.widgets["stylesPanel.importTitle"] = {
 LC.widgets["stylesPanel.importIntro"] = {
     tooltip = false,
     kind = "label", role = "TextDim", ["in"] = "styles.import.intro", font = "small",
-    text = "locale:STY_IMPORT_INTRO",
+    text = "", binding = "styles.import.intro",   -- the sentence, its two site names in the link colour
     height = 32, width = "fill", order = 10,
 }
 LC.widgets["stylesPanel.importUrlEdit"] = {

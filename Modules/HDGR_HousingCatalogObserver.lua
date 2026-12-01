@@ -1232,6 +1232,8 @@ function R:BuildRow(info)
     R:_bakeExpansion(row)    -- row.expansion (the tag labels are built on read)
     if t then t, hk = _lap("expansion", t, hk) end
     R:_bakeVendors(row)      -- per-vendor enrichment + vendor records
+    R:_bakeSidedGate(row)    -- row.factionGate by the vendor's side (MUST follow _bakeVendors,
+                             -- which stamps the side, and precede _bakeSourceTags, which reads the gate)
     if t then t, hk = _lap("vendors", t, hk) end
     R:_bakeCost(row)         -- row.costEntries (unified)
     if t then t, hk = _lap("cost", t, hk) end
@@ -1547,6 +1549,27 @@ function R:_bakeVendors(row)
     row.vendors = _sharedVendors(list)
 end
 
+-- A decor each side buys from its own vendor behind its own rep (the Brawler's Guild:
+-- Bizmo's Brawlpub in the Deeprun Tram, Brawl'gar Arena in Orgrimmar). The catalog
+-- names the vendor of the character's side, so the row's gate is that vendor's, from
+-- the override's factionGateBySide. A vendor VendorAugment cannot place (a non-English
+-- client's name) has no side: its row keeps the override's factionGate, which names
+-- neither rep. Every reader of row.factionGate sees one gate.
+local function _vendorSide(vendors)
+    for _, v in ipairs(vendors) do
+        if v.side == "A" or v.side == "H" then return v.side end
+    end
+    return nil
+end
+
+function R:_bakeSidedGate(row)
+    local bySide = row.factionGateBySide
+    if not bySide then return end   -- exception(optional): only a decor with a rep per side carries one (HDGR_CatalogOverrides)
+    row.factionGateBySide = nil   -- the override's field, spent here: a row carries one gate
+    local side = _vendorSide(row.vendors)
+    if side then row.factionGate = bySide[side] end   -- exception(boundary): a catalog vendor name VendorAugment cannot place has no side
+end
+
 -- _bakeVariantDyes: per-owned-dyed-variant display data baked once at sweep time.
 -- Emits row.dyedVariants[]: { variantIdentifier, numStored, dyeColorsByChannel (sparse
 -- 0/1/2), dyeColorIDs (flat), label, entryID }. entryID is what
@@ -1776,6 +1799,9 @@ local function _standingStringToCode(s)
             if lbl then _STANDING_TO_CODE[lbl] = i end
         end
         for n = 1, 40 do _STANDING_TO_CODE["Renown " .. n] = 8 + n end
+        -- A friendship's rank, coded as RepObserver codes it (rank + 8): the Brawler's
+        -- Guild gates in HDGR_CatalogOverrides, whose ranks run to 10 in PlayerCondition.
+        for n = 1, 10 do _STANDING_TO_CODE["Rank " .. n] = 8 + n end
     end
     return _STANDING_TO_CODE[s] or 0
 end

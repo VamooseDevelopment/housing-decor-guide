@@ -10,6 +10,17 @@
 --   type: "friendship" / "renown" / "standard"
 --   met : true if standing >= requiredCode
 --   isMax: renown-only -- true at max renown (gate always met)
+--   code : where the player stands, in requiredCode's encoding (1-8 a standing,
+--          9+ = renown level or friendship rank + 8); nil when the API gave no level
+--   into / span: rep earned into the current level / that level's size, 0 at the top
+--   atTop: the track's last level, as Blizzard's rep bar reads it (MAX_REPUTATION_REACTION,
+--          a friendship with no nextThreshold, HasMaximumRenown)
+-- code/into/span/atTop carry each track on its own scale; no point value is ever
+-- assumed for a level the API has not reported.
+--
+-- IsWatched(factionID) / SetWatched(factionID, on)
+--   The game's "Show as Experience Bar" (the Reputation panel's tick box): the one
+--   faction its reputation bar follows. Read live behind the same tick.
 -- Selectors declare reads = {"session.resolvers.rep.tick"}.
 
 HDG = HDG or {}
@@ -36,12 +47,17 @@ function R:GetProgress(factionID, requiredCode)
             local level        = (ranks and ranks.currentLevel) or 0
             local maxLevel     = (ranks and ranks.maxLevel) or 0
             local requiredRank = (requiredCode and requiredCode >= 9) and (requiredCode - 8) or requiredCode or 0
+            local atTop = fr.nextThreshold == nil   -- Blizzard's max-rank test (ReputationBar.lua)
             return {
                 type    = "friendship",
                 label   = fr.reaction or "",   -- current rank name (e.g. "Cordial")
                 current = level,
                 max     = maxLevel,
                 met     = level >= requiredRank,
+                code    = ranks and ranks.currentLevel + 8,   -- exception(boundary): no rank data, no level to report
+                into    = fr.standing - fr.reactionThreshold,
+                span    = atTop and 0 or fr.nextThreshold - fr.reactionThreshold,
+                atTop   = atTop,
             }
         end
     end
@@ -61,6 +77,10 @@ function R:GetProgress(factionID, requiredCode)
             max     = (mf and mf.renownLevelThreshold) or 0,
             met     = isMax or level >= requiredRenown,
             isMax   = isMax,
+            code    = mf and mf.renownLevel + 8,   -- exception(boundary): no major-faction data, no level to report
+            into    = mf and mf.renownReputationEarned,   -- exception(boundary): no major-faction data, no level to measure
+            span    = mf and (isMax and 0 or mf.renownLevelThreshold),   -- exception(boundary): no major-faction data, no level to measure
+            atTop   = isMax == true,
         }
     end
 
@@ -69,6 +89,7 @@ function R:GetProgress(factionID, requiredCode)
     if not f then return nil end
     local thresh  = f.currentReactionThreshold or 0
     local nextThr = f.nextReactionThreshold or thresh
+    local atTop = f.reaction >= MAX_REPUTATION_REACTION   -- Blizzard's isCapped (ReputationFrame.lua)
     return {
         type     = "standard",
         reaction = f.reaction or 0,
@@ -76,7 +97,27 @@ function R:GetProgress(factionID, requiredCode)
         current  = (f.currentStanding or 0) - thresh,
         max      = nextThr - thresh,
         met      = (f.reaction or 0) >= (requiredCode or 0),
+        code     = f.reaction,
+        into     = (f.currentStanding or 0) - thresh,
+        span     = atTop and 0 or nextThr - thresh,
+        atTop    = atTop,
     }
+end
+
+-- Whether the game's reputation bar follows this faction.
+function R:IsWatched(factionID)
+    local watched = C_Reputation.GetWatchedFactionData()   -- exception(boundary): nil while no faction is watched
+    return watched ~= nil and watched.factionID == factionID
+end
+
+-- The Reputation panel's "Show as Experience Bar", on or off. 0 clears it, as
+-- Blizzard's own tick boxes pass. The game's bar follows by itself (in game
+-- 2026-12-01: the call alone switched it, no reload), so nothing of Blizzard's is
+-- called here. The tick is dispatched now so HDG's tick box re-reads at once, not
+-- after UPDATE_FACTION's debounce.
+function R:SetWatched(factionID, on)
+    C_Reputation.SetWatchedFactionByID(on and factionID or 0)
+    HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.REP_PROGRESS_TICK })
 end
 
 -- ============================================================================

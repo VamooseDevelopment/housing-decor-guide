@@ -1869,7 +1869,10 @@ end
 local function _chips(ms, ctx)
     if #ms == 0 then return nil end
     local out = {}
-    for i, m in ipairs(ms) do out[i] = { icon = m.icon, name = m.name, got = ctx.owned[m.decorID] == true } end
+    for i, m in ipairs(ms) do
+        out[i] = { icon = m.icon or HDG.Constants.PLACEHOLDER_ICON,   -- exception(nullable): a catalog row the client sent no icon for
+                   name = m.name, got = ctx.owned[m.decorID] == true }
+    end
     return out
 end
 

@@ -18,11 +18,11 @@ New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://ww
 
 ---
 
-## What's New in v3.47.0
+## What's New in v3.48.0
 
-- **Updated for patch 12.1.7.** The game loads HDG on 12.1.7 without marking it out of date. On 12.1.7, an item the game can't load is asked for once per session, as on 12.1.5, instead of again every time a list showing it repaints.
-- **A video tutorial.** The House tab, under the day's title, and Config's About section now carry a link to the Housing Decor Guide tutorial on YouTube. Click the box and press Ctrl+C to copy it.
-- **Style Curator: Move and Copy take only the selected decor you can see.** A selected piece hidden by the search or a category filter could go along with the rest and end up in another style without you seeing it. The "N selected" count now counts only what is shown.
+- **Reputations, a new view under Acquire.** Every reputation that unlocks decor or a decor recipe, grouped by expansion, with a bar for where you stand and a count of its pieces: blue while something is ready to buy, green once you have them all. Pick one to see its vendors (Waypoint, Show on Map, or Vendor to open it in Shop by Vendor) and its decor and recipes under the standing each needs. Filter by To buy, To earn or Done, search, pick an expansion, or hide the other faction's reputations. A Show as Experience Bar tick box puts the picked reputation on the game's bar.
+- **Brawler's Guild decor reads your own side's reputation.** The Brawler's Barricade, Brawler's Guild Punching Bag and Champion Brawler's Gloves now show Bizmo's Brawlpub for Alliance and Brawl'gar Arena for Horde, and HDG checks your rank.
+- **Smaller changes.** Progress bars in Decor Quests and Reputations show their empty part. The Tools menu starts with Config, Import, Export and Your Data. A Decor Quests chapter whose decor has no icon no longer raises an error.
 
 ## The Decor Catalog
 
@@ -47,6 +47,8 @@ New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://ww
 **Find Decor:** search any piece and see exactly how to get it -- a typed source line with the reputation faction *and your live progress*, a clickable achievement link, the **alt who completed the quest** (account-wide), craft/drop tags, and an "Available from" list of every vendor that sells it. **+ Cart**, copy Wowhead links, or jump straight to a vendor.
 
 **Decor Quests:** every decor a quest rewards, with the chain of quests before it and how far this character has got. Each step names who starts it and who takes it back, with a Map button, and the step to do next comes first. Filter by To do, In progress or Done, by expansion and kind, or search by the name of any step. By Chain lists the chains instead, with the Garrison Campaign as one row. A decor reads Done once anyone in your warband has done its quest, and its details show how far each of your characters has got.
+
+**Reputations:** every reputation that unlocks decor or a decor recipe, grouped by expansion, with your standing and how many of its pieces you have. Pick one to see its vendors and the decor and recipes under the standing each needs. Filter by To buy, To earn or Done, by expansion, or hide the other faction's; a Show as Experience Bar tick box puts the picked reputation on the game's bar.
 
 **Quest Tracker:** track a decor, a chain or a campaign and a small window follows it: the step to do next with a Map button, or Blizzard's quest arrow once the quest is in your log, and a strip showing how far along you are. A Compact style shows just the next step. Once the decor is collected, it lists other decor quests that start in the same zone.
 
@@ -122,7 +124,7 @@ A companion window injects into Blizzard's House Editor so you can **place decor
 ---
 
 **Author:** Vamoose
-**Version:** 3.47.0
+**Version:** 3.48.0
 **Game Version:** 12.1.5, 12.1.7 (Midnight)
 **Source / Issues:** https://github.com/VamooseDevelopment/housing-decor-guide
 **Discord:** https://discord.gg/RWZaxJaHFP

@@ -2,7 +2,7 @@
 ## Title: Vamoose's Housing Decor Guide
 ## Notes: Track, craft, preview, and acquire housing decorations across all professions
 ## Author: Vamoose
-## Version: 3.47.0
+## Version: 3.48.0
 ## SavedVariables: HDG_DB
 ## SavedVariablesPerCharacter: HDG_DB_CURRENT_PROFILE
 ## IconTexture: Interface\AddOns\HousingDecorGuide\textures\Vamoose_HDG_400_trans
@@ -101,6 +101,7 @@ UI\LayoutConfig\HDGR_LayoutConfig_Mogul.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Styles.lua
 UI\LayoutConfig\HDGR_LayoutConfig_RecipeSources.lua
 UI\LayoutConfig\HDGR_LayoutConfig_DecorQuests.lua
+UI\LayoutConfig\HDGR_LayoutConfig_Reputations.lua
 UI\LayoutConfig\HDGR_LayoutConfig_HouseTab.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Debug.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Config.lua
@@ -137,6 +138,7 @@ UI\HDGR_Selectors_Recipes.lua
 UI\HDGR_Selectors_Alts.lua
 UI\HDGR_Selectors_RecipeSources.lua
 UI\HDGR_Selectors_DecorQuests.lua
+UI\HDGR_Selectors_Reputations.lua
 UI\HDGR_Selectors_Companion.lua
 UI\HDGR_Selectors_House.lua
 UI\HDGR_Selectors_Mogul.lua
@@ -272,6 +274,7 @@ UI\HDGR_Controller_Warehouse.lua
 UI\HDGR_Controller_Alts.lua
 UI\HDGR_Controller_RecipeSources.lua
 UI\HDGR_Controller_DecorQuests.lua
+UI\HDGR_Controller_Reputations.lua
 UI\HDGR_HT_LevelRing.xml
 UI\HDGR_Controller_HouseTab.lua
 UI\HDGR_Controller_Mogul.lua

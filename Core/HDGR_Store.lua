@@ -550,6 +550,20 @@ local function NewDecorQuestsSessionUI()
     }
 end
 
+-- Reputations tab session UI (Acquire > Reputations). Every key is written through
+-- UI_SET_TRANSIENT; UI_FILTER_RESET puts back the four filters (the mockup's reset).
+-- selected starts nil: the right panel asks for a pick rather than showing whichever
+-- rep happens to sort first, which would change under every filter.
+local function NewReputationsSessionUI()
+    return {
+        preset      = "all",   -- REP_PRESETS value
+        searchQuery = "",
+        expFilter   = "all",   -- "all" | an expansion display name | "?" (vendors with no expansion)
+        hideOther   = false,   -- the "Hide other faction" box
+        selected    = nil,     -- rep key: "f:<factionID>", or "n:<factionName>" for a gate with no factionID
+    }
+end
+
 -- HouseEditor companion session UI. Standalone window (launcher click while HouseEditor open).
 local function NewCompanionSessionUI()
     return {
@@ -789,6 +803,7 @@ local function NewSessionUI()
         styles       = NewStylesSessionUI(),
         recipeSources = NewRecipeSourcesSessionUI(),
         decorQuests  = NewDecorQuestsSessionUI(),
+        reputations  = NewReputationsSessionUI(),
         companion    = NewCompanionSessionUI(),
         houseTab     = NewHouseTabSessionUI(),
         shoppingList = NewShoppingSessionUI(),
@@ -6131,6 +6146,10 @@ HDG.Actions:Register{ name = "UI_FILTER_RESET",
             -- collected and the search stay as the player set them.
             local dq = state.session.ui.decorQuests
             dq.expFilter, dq.kindFilter = {}, {}
+        elseif tab == "reputations" then
+            -- The mockup's reset: every filter, the box included. The pick stays.
+            local rep = state.session.ui.reputations
+            rep.preset, rep.searchQuery, rep.expFilter, rep.hideOther = "all", "", "all", false
         end
     end }
 

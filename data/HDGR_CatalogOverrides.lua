@@ -1,7 +1,7 @@
 -- HDGR_CatalogOverrides -- itemID-keyed field-level overrides applied to
 -- catalog rows at HousingCatalogObserver:BuildRow time.
 --
--- Three override categories supported per entry:
+-- Four override categories supported per entry:
 --
 --   1. Field-level field corrections -- correct KNOWN-WRONG values the
 --      catalog ships (typo, mis-tagged zone, faction-gate the catalog claims
@@ -24,12 +24,18 @@
 --      Nothing is added: the catalog keeps naming the real seller itself.
 --        [245405] = { notSoldBy = { "Ransa Greyfeather" } }
 --
--- All three can coexist on the same itemID. Sparse: items without overrides have
+--   4. A gate per side -- one decor each side buys from its own vendor behind
+--      its own rep. `factionGateBySide` = { A = gate, H = gate }: the row takes
+--      the gate of its vendor's side, and keeps `factionGate` when no vendor has
+--      one. BuildRow spends the field, so a row carries one gate (the Brawler's
+--      Guild entries below say why).
+--
+-- All four can coexist on the same itemID. Sparse: items without overrides have
 -- no entry. Override application is transparent to selectors -- observer
 -- applies inside BuildRow so downstream sees the corrected row directly.
 
 HDGR_CatalogOverrides = {
-    -- ===== Brawl'gar Arena rank gates ======================================
+    -- ===== Brawler's Guild rank gates (Brawl'gar Arena / Bizmo's Brawlpub) ==
     -- The item tooltips carry a red "Requires Brawl'gar Arena - Rank N", and
     -- the catalog sourceText does NOT: costdump on 263026 shows only Vendor:,
     -- Zone: and Cost:, with no Faction: line at all. So nothing in the catalog
@@ -51,21 +57,47 @@ HDGR_CatalogOverrides = {
     -- tooltip without it. So no catalog sweep can find these, and an account
     -- that already has the rank cannot even re-read the text -- a tester's
     -- reading of the line at the vendor is the evidence there is.
-    [263026] = { factionGate = { factionName = "Brawl'gar Arena", standing = "Rank 2" } },  -- Brawler's Barricade
-    [259071] = { factionGate = { factionName = "Brawl'gar Arena", standing = "Rank 5" } },  -- Brawler's Guild Punching Bag
-    [255840] = { factionGate = { factionName = "Brawl'gar Arena", standing = "Rank 7" } },  -- Champion Brawler's Gloves
+    --
+    -- ONE DECOR, A REP PER SIDE (2026-12-01). What was read in game is the ranks: 2, 5
+    -- and 7. Which rep is the game's own tables: the Brawler's Guild is two friendship
+    -- reps with the same ranks (Faction.db2: 2766 Brawl'gar Arena, Horde's; 2767 Bizmo's
+    -- Brawlpub, Alliance's), and the vendors' conditions ask for the vendor's own
+    -- (PlayerCondition "Requires Bizmo's Brawlpub - Rank 2" = 2767 at 1000 rep, "Requires
+    -- Brawl'gar Arena - Rank 2" = 2766 at 1000; ranks 5 and 7 at 4000 and 6000 on both).
+    -- Paul North (Brawl'gar Arena) sells to the Horde, Quackenbush and Dershway the
+    -- Triggered (Deeprun Tram) to the Alliance, and the catalog names the vendor of the
+    -- character's side (seen in game on both, owner 2026-12-01: a Horde character's
+    -- 263026 named Paul North alone, an Alliance one's the Deeprun Tram pair; the
+    -- Alliance character stood at Rank 2 with Bizmo's, Rank 1 with Brawl'gar, which
+    -- the game reports for the other side's rep too).
+    -- So the row takes the gate of its vendor's side from
+    -- factionGateBySide (BuildRow's _bakeSidedGate). A vendor whose name cannot be
+    -- placed (a non-English client's) has no side to read: that row keeps factionGate,
+    -- which names the Brawler's Guild and neither rep, so it stays a text-only gate
+    -- and never shows one side's rep to the other.
+    [263026] = { factionGate = { factionName = "Brawler's Guild", standing = "Rank 2" },    -- Brawler's Barricade
+                 factionGateBySide = { A = { factionName = "Bizmo's Brawlpub", standing = "Rank 2" },
+                                       H = { factionName = "Brawl'gar Arena",  standing = "Rank 2" } } },
+    [259071] = { factionGate = { factionName = "Brawler's Guild", standing = "Rank 5" },    -- Brawler's Guild Punching Bag
+                 factionGateBySide = { A = { factionName = "Bizmo's Brawlpub", standing = "Rank 5" },
+                                       H = { factionName = "Brawl'gar Arena",  standing = "Rank 5" } } },
+    [255840] = { factionGate = { factionName = "Brawler's Guild", standing = "Rank 7" },    -- Champion Brawler's Gloves
+                 factionGateBySide = { A = { factionName = "Bizmo's Brawlpub", standing = "Rank 7" },
+                                       H = { factionName = "Brawl'gar Arena",  standing = "Rank 7" } } },
 
     -- ===== Gallagio: Ando the Gat's Loveseat needs Loyalty Rewards Club renown 12 ==
-    -- Same shape as Brawl'gar: the catalog sourceText is Vendor:/Zone:/Cost:
+    -- Same shape as the Brawler's Guild: the catalog sourceText is Vendor:/Zone:/Cost:
     -- only (costdump 239213, 2026-09-07) and the three tooltip getters show five
     -- clean lines. The item tooltip itself reads "Requires Renown rank 12 with
     -- the Gallagio Loyalty Rewards Club" (ReganB at the vendor, Discord
     -- 2026-09-07; wording confirmed from the item tooltip the same day), so the
     -- standing uses HDG's renown vocabulary, which _standingStringToCode already
-    -- encodes. Unlike Brawl'gar the club IS a faction -- 2685, a friendship rep
-    -- whose ranks RepObserver compares with that same encoding -- so this
-    -- becomes a LIVE gate the day 2685 joins REP_FACTIONS; kept text-only to
-    -- match the Brawl'gar entries (owner ruling, 2026-09-07). His other piece,
+    -- encodes. The club is faction 2685, a renown track (Faction.db2), and the
+    -- gate has been LIVE since 2685 joined REP_FACTIONS for Acquire > Reputations
+    -- (2026-12-01). OWNER RULING 2026-12-01: this gate and the Brawler's Guild's
+    -- stay live, in Shop by Vendor as in Reputations. That replaces his ruling of
+    -- 2026-09-07, which kept both text-only while the Brawler's ranks were thought
+    -- to belong to no faction. His other piece,
     -- the Gallagio L.U.C.K. Spinner, needs no entry: the catalog already names
     -- its gate, "Achievement: One Rank Higher".
     [239213] = { factionGate = { factionName = "Gallagio Loyalty Rewards Club", standing = "Renown 12" } },  -- Well-Lit Incontinental Loveseat

@@ -95,7 +95,10 @@ local REWARD_ICON = 12  -- a reward line's decor icon, inline
 local function _listRowHeight(_index, ed) return LIST_HEIGHT[ed.kind] end
 
 -- A progress bar: green once done, gold while under way, as the "3/9 steps" beside it
--- (review C3). The bar is the shared HDG.UI:ProgressBar.
+-- (review C3). The bar is the shared HDG.UI:ProgressBar. Both lists are inset, so its
+-- empty share takes the visible track: every bar runs its full length and the fill
+-- reads as a share of it (owner, 2026-12-01, as Reputations').
+local BAR_TRACK = "ProgressBarTrack"
 local BAR_STATE = { [true] = { variant = "success" }, [false] = { variant = "warning" } }
 
 local function _fillBar(bar, frac)
@@ -111,7 +114,7 @@ local function _layoutListRow(row)
     row._state = HDG.UI.RowText(row, "caption", "Text", "RIGHT")
     row._chip  = HDG.UI.RowText(row, "caption", "Text", "LEFT")
     row._where = HDG.UI.RowText(row, "caption", "TextDim", "LEFT")
-    row._bar   = HDG.UI:ProgressBar(row)
+    row._bar   = HDG.UI:ProgressBar(row, BAR_TRACK)
     row._bar:SetSize(LIST_BAR_W, LIST_BAR_H)
     HDG.TooltipEngine:Attach(row, _rowTip)
 end
@@ -322,7 +325,7 @@ local function _layoutDetailRow(row)
     row._sub   = HDG.UI.RowText(row, "caption", "TextDim", "LEFT")
     row._third = HDG.UI.RowText(row, "caption", "Text", "LEFT")
     row._right = HDG.UI.RowText(row, "caption", "Text", "RIGHT")
-    row._bar   = HDG.UI:ProgressBar(row)
+    row._bar   = HDG.UI:ProgressBar(row, BAR_TRACK)
     row._pie   = HDG.UI:Pie(row, PIE_SIZE)
     row._track = HDG.UI.RowButton(row, "", TRACK_W, BTN_H)
     row._track:RegisterForClicks("LeftButtonUp")

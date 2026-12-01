@@ -617,8 +617,8 @@ Selectors:Register("styles.export.formatItems", {
     memoized = true,
     fn = function()
         return {
-            { text = "HDG",         value = "hdg" },
-            { text = "DD2 (wowdb)", value = "dd2" },
+            { text = "HDG", value = "hdg" },
+            { text = "DD2 (for housing.wowdb.com)", value = "dd2" },   -- says where the format goes (owner, 2026-12-01)
         }
     end,
 })
@@ -1995,6 +1995,17 @@ Selectors:Register("styles.snapshot.canSave", {
 })
 
 -- Import passthroughs.
+-- The Import intro names the two sites a build string comes from; each takes the
+-- scheme's link colour, so it reads as an address (owner, 2026-12-01). A translation
+-- that names neither site has no %s, and comes back as written.
+local IMPORT_SITE_WOWHEAD, IMPORT_SITE_WOWDB = "wowhead.com", "housing.wowdb.com"
+Selectors:Register("styles.import.intro", {
+    reads = {},
+    fn = function()
+        local link = HDG.Theme:ColorCode("text.link")
+        return HDG.Locale:Get("STY_IMPORT_INTRO"):format(link .. IMPORT_SITE_WOWHEAD .. "|r", link .. IMPORT_SITE_WOWDB .. "|r")
+    end,
+})
 Selectors:DefinePath("styles.import.urlText",     "session.ui.styles.import.urlText")
 Selectors:DefinePath("styles.import.parseError",  "session.ui.styles.import.parseError")
 Selectors:DefinePath("styles.import.previewItems","session.ui.styles.import.previewItems")

@@ -462,17 +462,20 @@ HDG.WidgetTypes:Register("vdivider", {
 -- SetProgress(p) accepts 0..1 (clamped); binding pushes `progress` updates. SetVariant(state)
 -- repaints the fill as ProgressBarFill's state ({ variant }); a caller passes a shared state
 -- table, not one per paint. Without it the fill is the historical success green.
+-- troughRole (optional): the Theme role of the empty share. The default, InsetBg, is the
+-- sunken surface's own colour, so on an inset list it cannot be seen and a part-filled
+-- bar reads as a short one; a bar there passes "ProgressBarTrack".
 local function _barSetVariant(self, state)
     HDG.Theme:Register(self._hdgrBarFill, "ProgressBarFill", state)
 end
 
-function HDG.UI:ProgressBar(parent)
+function HDG.UI:ProgressBar(parent, troughRole)
     if not (parent and CreateFrame) then return nil end
     local frame = CreateFrame("Frame", nil, parent)
     if frame.CreateTexture then  -- exception(false-positive): Frame always has CreateTexture; mock-fidelity guard
         local trough = frame:CreateTexture(nil, "BACKGROUND")
         trough:SetAllPoints()
-        HDG.Theme:Register(trough, "InsetBg")
+        HDG.Theme:Register(trough, troughRole or "InsetBg")   -- exception(optional): troughRole is the caller's choice; absent = the sunken trough
         frame._hdgrBarTrough = trough
 
         local fill = frame:CreateTexture(nil, "ARTWORK")
@@ -3812,7 +3815,9 @@ function HDG.UI:ScrollBox(parent, opts)
         -- are absent under the headless test mock.
         local provider = scrollBox.GetDataProvider and scrollBox:GetDataProvider()
         local idx = provider and provider.FindIndex and provider:FindIndex(elementData)
-        row._zebraAlt = (idx ~= nil and idx % 2 == 0) and true or false
+        -- opts.zebra = false: a list that carries its own structure (headings, two-line
+        -- rows) stays flat. Header bands and the selected wash are not parity, and stay.
+        row._zebraAlt = opts.zebra ~= false and idx ~= nil and idx % 2 == 0   -- exception(optional): zebra declared in scrollbox specFields; absent = banded
         if opts.initializer then
             opts.initializer(row, elementData)
         end
@@ -4066,6 +4071,7 @@ HDG.WidgetTypes:Register("scrollbox", {
             rowHeight = (def and def.height) or spec.rowHeight,
             spacing   = spec.spacing,
             template  = spec.template,
+            zebra     = spec.zebra,   -- false = no even-row band (HDG.UI:ScrollBox)
             -- Propagate SelectionBehavior from the spec. Without this
             -- `selection = true` would silently no-op because HDG.UI:ScrollBox
             -- never sees the flag.
@@ -4094,7 +4100,7 @@ HDG.WidgetTypes:Register("scrollbox", {
     dispatch = { fields = { "items" }, push = dispatchScrollbox },
     skin = "Frame",
     checkSpec = checkSelectionSpec,
-    specFields = { "rowKind", "rowHeight", "spacing", "template", "selection" },
+    specFields = { "rowKind", "rowHeight", "spacing", "template", "selection", "zebra" },
 })
 
 -- ===== cardGrid: multi-cell-per-row scrollbox =============================

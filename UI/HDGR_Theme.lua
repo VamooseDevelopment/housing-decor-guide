@@ -953,6 +953,16 @@ HDG.Theme.Skinners = {
         tex:SetColorTexture(c.r, c.g, c.b, (state and state.dim) and 0.35 or 1)
     end,
 
+    -- ProgressBarTrack: a bar's empty share where the bar sits on a sunken surface (an
+    -- inset list) and the default InsetBg trough is the list's own colour. Faint
+    -- text.dim, the pie's empty share: every bar then runs its full length and the
+    -- fill reads as a share of it.
+    ProgressBarTrack = function(tex, _scheme)
+        if not (tex and tex.SetColorTexture) then return end
+        local c = HDG.Theme:GetColor("text.dim")
+        tex:SetColorTexture(c.r, c.g, c.b, 0.35)
+    end,
+
     -- PieTrack / PieSwipe: HDG.UI:Pie's disc (the empty share, faint text.dim) and its
     -- swipe (the done share, semantic.warning -- the "under way" gold of the state text).
     PieTrack = function(tex, _scheme)
