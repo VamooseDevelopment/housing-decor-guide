@@ -628,7 +628,7 @@ function ShoppingController:_EnrichListVendors(listID)
     local res, n = {}, 0
     for _, entry in ipairs(list.items) do
         local row = HDG.HousingCatalogObserver:GetRow(entry.itemID)
-        local best = HDG.VendorRank.Pick(row, preferredMap)
+        local best = HDG.VendorRank.Pick(row, preferredMap, state.session.identity.factionGroup)
         local npc  = best and best.npcID
         if npc and npc ~= entry.npcID
            and (not entry.npcID or _isNeighborhoodMove(entry.npcID, npc)) then

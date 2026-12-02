@@ -18,11 +18,12 @@ New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://ww
 
 ---
 
-## What's New in v3.48.0
+## What's New in v3.49.0
 
-- **Reputations, a new view under Acquire.** Every reputation that unlocks decor or a decor recipe, grouped by expansion, with a bar for where you stand and a count of its pieces: blue while something is ready to buy, green once you have them all. Pick one to see its vendors (Waypoint, Show on Map, or Vendor to open it in Shop by Vendor) and its decor and recipes under the standing each needs. Filter by To buy, To earn or Done, search, pick an expansion, or hide the other faction's reputations. A Show as Experience Bar tick box puts the picked reputation on the game's bar.
-- **Brawler's Guild decor reads your own side's reputation.** The Brawler's Barricade, Brawler's Guild Punching Bag and Champion Brawler's Gloves now show Bizmo's Brawlpub for Alliance and Brawl'gar Arena for Horde, and HDG checks your rank.
-- **Smaller changes.** Progress bars in Decor Quests and Reputations show their empty part. The Tools menu starts with Config, Import, Export and Your Data. A Decor Quests chapter whose decor has no icon no longer raises an error.
+- **"New in <patch>" has its own button.** It sits first on the Decor tab's What row, so the decor the latest patch added is one click away. It shows while there is new decor to list, and stays in the Collection menu as well.
+- **The vendors selling patch 12.1.7's new decor are on the map.** 24 of them, from the Timewalking vendors in Stormwind and Orgrimmar to the Winter Veil vendors in the neighborhoods, now have Waypoint and Show on Map. For a vendor who stands in two cities, Map and Waypoint go to the one on your side. Shop by Vendor and the Zone Scanner say which Timewalking week or holiday brings a vendor; in the Zone Scanner, hover the vendor's name.
+- **Jaluu the Generous has his Alliance spot.** Alliance players get the Shrine of Seven Stars and Horde players the Shrine of Two Moons: on the decor card, for Map and Waypoint, on the shopping list and in the Vale's Zone Scanner.
+- **Smaller changes.** The + and - buttons in the buy quantity picker are bigger. Ayan'wu's decor card says Dazar'alor, the city she stands in. The Suramar Banquet Platter, Levitating Suramar Candlelight Lantern and Suramar Arclight Planter name Jocenna as their vendor, not First Arcanist Thalyssra (thanks to Boggle).
 
 ## The Decor Catalog
 
@@ -31,7 +32,7 @@ New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://ww
 - **Filter menus** -- two rows of menus above the list: Collection, Type, Room, Sits on, Size (footprint and placement cost), Source (vendor / quest / achievement / reputation / crafted / ..., and crafted by profession), Expansion and Holiday, then Colour, Material, Shape, Motif, Palette, Finish, Glow, Mood, Style, Culture and Place, with condition, faction and indoor or outdoor under More. Tick any number of values in any number of menus; each value shows how many decor it would list, your active filters show as chips above the list, and Clear all resets them -- with a live "collected / shown" status readout.
 - **Best first or Every filter** -- Best first ranks the decor by how many of your ticked filters it fits, closest first, with each piece's score on its row and what the selected piece misses under the preview; Every filter lists only the decor that fits them all. **Find similar** ticks the selected decor's own object, colours, materials, moods and cultures.
 - **Sort** the list by name, newest expansion, budget cost or most owned.
-- **"New in <patch>"** -- when a patch or hotfix adds decor to the catalog, a "New in" row appears in the Collection menu so you can browse exactly what was added (and what you're still missing, with Uncollected ticked beside it).
+- **"New in <patch>"** -- when a patch or hotfix adds decor to the catalog, a "New in" button appears first on the What row (and in the Collection menu) so you can browse exactly what was added (and what you're still missing, with Uncollected ticked beside it).
 - **Hide PvP decor** -- a setting that takes the decor bought with Honor or Marks of Honor out of the lists.
 - **Uncollected** toggle to focus on what you're missing; **Destroy Decor** toggle to manage stored duplicates, with a confirmed destroy dialog that counts each copy as the game takes it, or Ctrl-Shift-click a row to destroy one copy.
 - **3D model preview** of any piece -- rotate, zoom, swap the backdrop, and preview specific dye variants.
@@ -99,7 +100,7 @@ A companion window injects into Blizzard's House Editor so you can **place decor
 ## Tools
 
 - **Shopping** -- a floating, multi-list shopping manager grouped by zone and vendor, with "Waypoint All" and share/import codes. Click an item to open its recipe, or its Decor entry if it isn't crafted. At a vendor, your lists open beside the vendor window with what your active list wants there, and "Buy All" buys it in one paced pass with gold or any other currency the vendor takes. Right-clicking a vendor's decor opens a quantity picker that shows your House Chest against the limit and how long a buy has left, and can close itself once it's done. Items come off the list as you buy them.
-- **Zone alerts** -- entering a zone with a decor vendor (selling something you're missing or have listed) can pop a window, ping chat, and play a sound -- each toggle optional. The Zone Scanner window names the zone, and a cart tick turns shopping-list matching on or off.
+- **Zone alerts** -- entering a zone with a decor vendor (selling something you're missing or have listed) can pop a window, ping chat, and play a sound -- each toggle optional. The Zone Scanner window names the zone, shows a vendor's note when you hover its name (such as the Timewalking week that brings it), and a cart tick turns shopping-list matching on or off.
 - **Your Data** -- collection KPIs, achievement progress (decor, coupons, lumber milestones), and full crafting/farming history.
 - **Config** -- multiple color themes with a live preview (including a Winter Veil theme with snow, holly and baubles on the window), UI scaling, and account profiles.
 - **Helpers** -- optional collection marks on Blizzard's own windows: a collected/needed mark on vendor items (Krowi's Extended Vendor UI included) and in the Housing catalog, and a reagent mark on bag and bank slots, plus a decor-sourcing block on catalog tooltips. Each toggles under Settings > Helpers.
@@ -124,7 +125,7 @@ A companion window injects into Blizzard's House Editor so you can **place decor
 ---
 
 **Author:** Vamoose
-**Version:** 3.48.0
+**Version:** 3.49.0
 **Game Version:** 12.1.5, 12.1.7 (Midnight)
 **Source / Issues:** https://github.com/VamooseDevelopment/housing-decor-guide
 **Discord:** https://discord.gg/RWZaxJaHFP

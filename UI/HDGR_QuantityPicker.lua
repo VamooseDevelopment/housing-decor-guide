@@ -127,14 +127,19 @@ local WHEEL_COUNT = 3   -- 100s / 10s / 1s
 local FRAME_W     = 360
 local PAD         = 20
 local INNER_W     = FRAME_W - 2 * PAD
--- From the top: header 50, wheels to 138, chips to 164, cost lines to ~206
--- (~220 with "You have" on two lines), the House Chest block to ~290, the run bar
--- to ~306, then the status from ~312, with the busy dots under it while a run
--- goes. Auto-close sits 46-70 above the bottom and the buttons 16-40, so 440
+-- From the top: header 50, wheels to 142, chips to 168, cost lines to ~210
+-- (~224 with "You have" on two lines), the House Chest block to ~294, the run bar
+-- to ~310, then the status from ~316, with the busy dots under it while a run
+-- goes. Auto-close sits 46-70 above the bottom and the buttons 16-40, so 444
 -- leaves the status four lines -- or two and the dots -- before it meets them.
--- Still shorter than the merchant frame (444) it opens beside.
-local FRAME_H     = 440
+-- As tall as the merchant frame (444) it opens beside.
+local FRAME_H     = 444
 local ICON        = 36
+-- A wheel: + over its digit over -. The steppers were 30x20 in body text; the
+-- owner asked for them quite a bit larger (2026-12-02).
+local STEP_W, STEP_H   = 40, 26
+local WHEEL_W, WHEEL_H = 48, 84
+local WHEEL_GAP        = 10
 local BAR_H       = 8
 local ESC_NAME    = "HDGR_QuantityPickerFrame"   -- UISpecialFrames finds it as _G[name]
 
@@ -152,19 +157,19 @@ end
 
 local function _digitColumn(parent, onStep, index)
     local col = CreateFrame("Frame", nil, parent)
-    col:SetSize(44, 80)
+    col:SetSize(WHEEL_W, WHEEL_H)
     col:EnableMouseWheel(true)
     col:SetScript("OnMouseWheel", function(_, dir) onStep(index, dir) end)
 
-    local up = HDG.UI:Button(col, "+", "body")
-    up:SetSize(30, 20); up:SetPoint("TOP")
+    local up = HDG.UI:Button(col, "+", "heading")
+    up:SetSize(STEP_W, STEP_H); up:SetPoint("TOP")
     up:SetScript("OnClick", function() onStep(index, 1) end)
 
     local num = HDG.UI:Label(col, "0", "heading", "CENTER", { role = "Text" })
     num:SetPoint("CENTER")
 
-    local down = HDG.UI:Button(col, "-", "body")
-    down:SetSize(30, 20); down:SetPoint("BOTTOM")
+    local down = HDG.UI:Button(col, "-", "heading")
+    down:SetSize(STEP_W, STEP_H); down:SetPoint("BOTTOM")
     down:SetScript("OnClick", function() onStep(index, -1) end)
 
     return col, num
@@ -237,7 +242,7 @@ end
 
 local function _buildWheels(f)
     local wheels = CreateFrame("Frame", nil, f)
-    wheels:SetSize(WHEEL_COUNT * 44 + (WHEEL_COUNT - 1) * 8, 80)
+    wheels:SetSize(WHEEL_COUNT * WHEEL_W + (WHEEL_COUNT - 1) * WHEEL_GAP, WHEEL_H)
     wheels:SetPoint("TOP", 0, -(14 + ICON + 8))
     f._digits = QP.DEFAULT_DIGITS()   -- Open() re-stamps this per dialog
     f._numFS  = {}
@@ -249,7 +254,7 @@ local function _buildWheels(f)
     end
     for i = 1, WHEEL_COUNT do
         local col, num = _digitColumn(wheels, step, i)
-        col:SetPoint("LEFT", (i - 1) * 52, 0)
+        col:SetPoint("LEFT", (i - 1) * (WHEEL_W + WHEEL_GAP), 0)
         f._numFS[i] = num
     end
     f._wheels = wheels

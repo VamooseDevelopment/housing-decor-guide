@@ -796,6 +796,11 @@ function DecorController:_wireFilterStrip(rootFrame)
         HDG.Store:Dispatch({ type = A.DECOR_TOGGLE_FILTER,
                              payload = { tick = HDG.DecorFilters.Tick("status", "uncollected") } })
     end)
+    -- The What row's New in button is the Collection menu's tick too.
+    HDG.UI.OnClick(rootFrame, "decorPanel.newInToggle", function()
+        HDG.Store:Dispatch({ type = A.DECOR_TOGGLE_FILTER,
+                             payload = { tick = HDG.DecorFilters.Tick("status", "new") } })
+    end)
     HDG.UI.OnClick(rootFrame, "decorPanel.onlyStoredToggle", function()
         HDG.Store:Dispatch({ type = A.DECOR_TOGGLE_ONLY_STORED })
     end)

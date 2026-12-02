@@ -500,6 +500,13 @@ Selectors:Register("decor.selectedItem", {
         -- detail panel and the tooltip for one piece could name different sources.
         local firstVendor = row.vendors and row.vendors[1]
         local mapVendor   = row.vendors and HDG.VendorRank.MapVendor(row.vendors, state.session.identity.factionGroup)
+        -- The source line names the spot Map goes to when Map's vendor is the merchant
+        -- it names: Jaluu the Generous stands in a shrine per side, and the bake's
+        -- first spot is one side's for everyone.
+        local lineVendor, lineZone = firstVendor, row.sourceDetail
+        if mapVendor and mapVendor.name == row.sourceName then   -- exception(nullable): no vendor with a location
+            lineVendor, lineZone = mapVendor, mapVendor.zone
+        end
 
         -- Destroy identity: the selected row's own variant (decor.destroyTarget).
         local vEntryID, vDestroyable = Selectors:Call("decor.destroyTarget", state, ctx)(
@@ -512,8 +519,8 @@ Selectors:Register("decor.selectedItem", {
             expansion     = row.expansion or "?",
             sourceType    = row.sourceType,   -- baked vendor-first (_bakeSourceTypes)
             sourceName    = row.sourceName,
-            sourceDetail  = row.sourceDetail,  -- exception(nullable): vendor zone only; non-vendor sources have no detail
-            sourceNpcID   = firstVendor and firstVendor.npcID or nil,  -- exception(nullable): non-vendor sources have no npc; drives the source-line vendor hyperlink
+            sourceDetail  = lineZone,  -- vendor zone only; nil for a source with no detail
+            sourceNpcID   = lineVendor and lineVendor.npcID or nil,  -- exception(nullable): non-vendor sources have no npc; drives the source-line vendor hyperlink
             -- Sold by a vendor at all: + Map / + Way show (greyed when `vendor` is nil).
             hasVendor     = firstVendor ~= nil,
             -- The Map / Way target (same shape Shop-by-Vendor feeds HDG.Waypoints).
@@ -1268,6 +1275,30 @@ local function _valueLabel(gid, value, newBuild)
     if gid == "status" and value == "new" then return label:format(newBuild or "?") end   -- exception(nullable): no batch under this build
     return label
 end
+
+-- ===== The What row's New in button ==========================================
+-- The Collection menu's "New in" tick on a button of its own, at the head of the
+-- What row (owner 2026-12-02: in the menu it went unseen). Shown only while the
+-- catalog diff holds a batch, as the menu row is.
+Selectors:Register("decor.onlyNew", {
+    calls = {"decor.filterTicks"},
+    fn = function(state, ctx)
+        return Selectors:Call("decor.filterTicks", state, ctx)[DF.Tick("status", "new")] == true
+    end,
+})
+Selectors:Register("decor.newInText", {
+    reads = {"account.catalogVintage"},
+    fn = function(state, ctx)
+        return _valueLabel("status", "new", _newBuildLabel(state))
+    end,
+})
+Selectors:Register("decor.showNewIn", {
+    reads = {"account.catalogVintage"},
+    calls = {"decor.showDecorDetail"},
+    fn = function(state, ctx)
+        return Selectors:Call("decor.showDecorDetail", state, ctx) and _newBuildLabel(state) ~= nil
+    end,
+})
 
 -- The rows that explain themselves on hover. Redeemable: the catalog counts the
 -- decor as yours before you have ever placed one, which needs saying.

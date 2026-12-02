@@ -241,9 +241,9 @@ end
 -- show "where to buy" without freezing a (possibly wrong / multi-vendor) npcID.
 -- Returns a coords-bearing table, a name/zone-only table, or nil (drop/quest/ach
 -- items with no vendor).
-local function _resolveWishlistVendor(itemID, preferredMapID)
+local function _resolveWishlistVendor(itemID, preferredMapID, side)
     local crow = HDG.HousingCatalogObserver:GetRow(itemID)
-    local cv = HDG.VendorRank.Pick(crow, preferredMapID)
+    local cv = HDG.VendorRank.Pick(crow, preferredMapID, side)
     if not cv then return nil end  -- exception(nullable): drops/quests/achievements have no vendor
     local npc = HDG.StaticData.VendorAugment:ResolveName(cv.name, cv.zone)
     local aug = npc and HDG.StaticData.VendorAugment:Get(npc)
@@ -272,7 +272,8 @@ local function _opensTo(itemID)
 end
 
 Selectors:Register("shopping.activeListEntries", {
-    reads = {"session.resolvers.staticData.tick",  "session.itemNames.names", "session.resolvers.catalog.tick" },
+    reads = {"session.resolvers.staticData.tick",  "session.itemNames.names", "session.resolvers.catalog.tick",
+             "session.identity.factionGroup" },
     calls = { "shopping.activeList", "shopping.neighborhood" },
     fn = function(state, ctx)
         local list = Selectors:Call("shopping.activeList", state, ctx)
@@ -312,7 +313,8 @@ Selectors:Register("shopping.activeListEntries", {
                         faction = meta.faction,
                     } or nil,
                     -- Wishlist (no npcID) render hint: where the catalog says it sells.
-                    availableFrom = (not entry.npcID) and _resolveWishlistVendor(entry.itemID, preferredMap) or nil,
+                    availableFrom = (not entry.npcID)
+                        and _resolveWishlistVendor(entry.itemID, preferredMap, state.session.identity.factionGroup) or nil,
                     -- BoE = crafted (Professions) = the only AH-tradeable decor -> Auction House
                     -- lane. Housing dyes never bind, and the AH is where they are bought.
                     isTradeable = HDG.Constants.HOUSING_DYE_ITEM_IDS[entry.itemID] == true

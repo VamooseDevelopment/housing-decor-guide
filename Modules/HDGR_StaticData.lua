@@ -55,11 +55,13 @@ end
 -- VendorAugment  (HDGR_VendorAugment)
 -- ============================================================================
 ---@class HDG.StaticData.VendorAugment
+---@field _EnsureIndexes fun(self: HDG.StaticData.VendorAugment)
 S.VendorAugment = S.VendorAugment or {}
 -- Built on first use (_EnsureIndexes), not at login: the first reader is the catalog
 -- sweep on the first Decor open.
 S.VendorAugment._byName = nil
 S.VendorAugment._byMapID = nil
+S.VendorAugment._sideTwin = nil
 
 function S.VendorAugment:Get(npcID)
     local t = _table("HDGR_VendorAugment")  -- exception(boundary): _table fails loud if HDGR_VendorAugment DB missing
@@ -80,6 +82,25 @@ end
 function S.VendorAugment:GetVendorsByMap(mapID)
     self:_EnsureIndexes()
     return self._byMapID[mapID]
+end
+
+-- The twin pairs (SideTwin below), from the rows in sorted order: the first row of
+-- a name on a map waits there for the other side's.
+local function _sideTwins(t, ids)
+    local twins, waiting = {}, {}
+    for _, npcID in ipairs(ids) do
+        local v = t[npcID]
+        if v.mapID ~= 0 and (v.faction == "A" or v.faction == "H") then
+            local key = v.name .. "\31" .. v.mapID
+            local other = waiting[key]
+            if other and t[other].faction ~= v.faction then
+                twins[npcID], twins[other] = other, npcID
+            elseif not other then
+                waiting[key] = npcID
+            end
+        end
+    end
+    return twins
 end
 
 function S.VendorAugment:_EnsureIndexes()
@@ -129,6 +150,16 @@ function S.VendorAugment:_EnsureIndexes()
     end
     self._byName = byName
     self._byMapID = byMapID
+    self._sideTwin = _sideTwins(t, ids)
+end
+
+-- The other side's spot of a vendor who stands on one map once per side: Jaluu the
+-- Generous sells in the Shrine of Two Moons and the Shrine of Seven Stars, both in
+-- the Vale, and the catalog names him once. Two rows, one name, one map, one A and
+-- one H; each answers with the other. Nil for every other vendor, and for nil.
+function S.VendorAugment:SideTwin(npcID)
+    self:_EnsureIndexes()
+    return self._sideTwin[npcID]   -- exception(nullable): most vendors stand in one spot
 end
 
 -- ============================================================================

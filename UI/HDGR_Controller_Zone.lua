@@ -162,10 +162,12 @@ local function _paintZoneVendor(row, ed)
     end)
     _showVendorPin(row, ed)
     -- Vendor name is a hyperlink: click jumps to Shop by Vendor; the rest of
-    -- the row still toggles collapse (Discord request).
-    HDG.UI:ShowNameLink(row, row._nameFs, HDG.TooltipRecipes.VendorJump, function()
+    -- the row still toggles collapse (Discord request). Its tooltip carries the
+    -- vendor's note, when there is one.
+    local link = HDG.UI:ShowNameLink(row, row._nameFs, HDG.TooltipRecipes.VendorJumpNote, function()
         HDG.ControllerHelpers.Mechanics.JumpToVendor(ed.npcID, ed.name, nil)
     end)
+    link._note = ed.note
 end
 
 -- Item child row: name + collected/cart mini-markers. Compact 320px popup.

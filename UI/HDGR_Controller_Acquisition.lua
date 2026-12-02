@@ -23,10 +23,12 @@ local _autoSelectPending = false
 -- "World Vendors" grouping ahead of a named merchant often enough that clicking
 -- a boulder selected a vendor with no location instead of the one standing in
 -- Founder's Point. No neighborhood preference here -- that is the shopping
--- list's travel aid, and this is "show me who sells it".
+-- list's travel aid, and this is "show me who sells it". The player's side, so a
+-- merchant with a spot per side opens on theirs.
 local function FindFirstVendorForItem(itemID)
     local row = HDG.HousingCatalogObserver:GetRow(itemID)
-    local v = HDG.VendorRank.Pick(row, nil)
+    local side = HDG.Store:GetState().session.identity.factionGroup  -- exception(false-positive): top-level controller click, not a row factory
+    local v = HDG.VendorRank.Pick(row, nil, side)
     if not v then return nil end  -- exception(nullable): drops/quests/achievements have no vendor
     return HDG.StaticData.VendorAugment:ResolveName(v.name, v.zone)
 end

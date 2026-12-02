@@ -924,6 +924,7 @@ function HDG.UI:ShowNameLink(row, nameFs, tooltipRecipe, onClick)
     if cap and cap > 0 and w > cap then w = cap end  -- exception(boundary): frame geometry 0 before first layout
     btn:SetWidth(math.max(w, 1))
     btn:Show()
+    return btn   -- the caller may stamp per-paint data its tooltip recipe reads (Zone Scanner's note)
 end
 
 -- Apply chip chrome to pooled/bare Button frames. Idempotent via _chipChromeBuilt.

@@ -438,6 +438,16 @@ for row, section in ipairs(ROW_SECTION) do
         visible = "decor.showDecorDetail",
     }
 end
+-- New in <patch>: the Collection menu's tick, first on the What row so a patch's
+-- decor is one click away (owner 2026-12-02). Only while there is a batch.
+-- Wired in Controller_Decor.
+LC.widgets["decorPanel.newInToggle"] = {
+    tooltip = false,
+    kind = "button", ["in"] = "decor.filterRowWhat", font = "button",
+    text = "", width = "auto", height = 22, order = 5, variant = "tertiary",
+    binding = { text = "decor.newInText", active = "decor.onlyNew" },
+    visible = "decor.showNewIn",
+}
 for i, menu in ipairs(HDG.Constants.DECOR_FILTER_MENUS) do
     local section = ROW_SECTION[menu.row]
     if menu.gap then

@@ -1,3 +1,31 @@
+## [3.49.0] - 2026-12-02 (December 2026)
+
+### Changed
+- **"New in <patch>" has its own button.** It sits first on the Decor tab's What row, so the
+  decor the latest patch added is one click away. It shows while there is new decor to list, and
+  stays in the Collection menu as well.
+- **The Zone Scanner shows vendor notes.** Hover a vendor's name to see its note, such as which
+  Timewalking week brings it or that a holiday vendor comes only for its holiday.
+- **Bigger + and - buttons when buying several at a vendor.** They are larger and easier to hit.
+
+### Fixed
+- **The vendors selling patch 12.1.7's new decor have a place on the map.** 24 of them, from
+  the Timewalking vendors in Stormwind and Orgrimmar to the Winter Veil vendors in the
+  neighborhoods, now have Waypoint and Show on Map. For a vendor who stands in two cities, a
+  decor's Map and Waypoint go to the one on your faction. In Shop by Vendor, the Timewalking
+  vendors say which Timewalking week brings them, and Burlee Jinglepocket and Roz Copperpinch
+  say they come only for the Feast of Winter Veil. Sellemental and Mimzy
+  Miscellanea say "PTR only". Cravitz Lorent's Map and Waypoint go to the Murder Row dungeon's
+  entrance in Silvermoon City; he stands inside, in the first boss room.
+- **Jaluu the Generous has his Alliance spot.** He sells in the Shrine of Seven Stars as
+  well as the Shrine of Two Moons. Alliance players now get Seven Stars and Horde players
+  Two Moons: on the decor card, for Map and Waypoint, on the shopping list and in the Vale's
+  Zone Scanner.
+- **Ayan'wu's decor card says Dazar'alor**, the city she stands in, not Zuldazar.
+- **Three Suramar pieces name the right vendor.** The Suramar Banquet Platter, the Levitating
+  Suramar Candlelight Lantern and the Suramar Arclight Planter said First Arcanist Thalyssra
+  sells them. Jocenna does, in Suramar, at the same price. Thanks to Boggle.
+
 ## [3.48.0] - 2026-12-01 (December 2026)
 
 ### Added

@@ -32,7 +32,8 @@ end
 -- Rank 0  stands in the preferred neighborhood
 -- Rank 1  any other routable vendor
 -- Rank 2  the twin neighborhood, when a preference is set
--- Rank 3  unroutable -- no npcID, so nowhere to send anyone
+-- Rank 3  the other side's spot, when the player's side is given
+-- Rank 4  unroutable -- no npcID, so nowhere to send anyone
 --
 -- Rank 3 keys on npcID, NOT on the name. Blizzard's synthetic groupings
 -- ("World Vendors", "Draenor World Vendors") have no VendorAugment row and so
@@ -44,12 +45,22 @@ end
 -- Ranks 0 and 2 exist because 18 merchants stand in BOTH housing neighborhoods.
 -- For those, the other faction's vendor and yours are the SAME PERSON, so
 -- preferring the near one is a flight saved rather than a different shop.
-local function _rank(vendor, preferredMapID)
-    if not vendor.npcID then return 3 end  -- exception(nullable): synthetic grouping, or vendor not yet in VendorAugment
+--
+-- Rank 3 is for a merchant with a spot per side (Jaluu the Generous, one in each
+-- shrine of the Vale): the catalog bake lists both, one side's first for everyone,
+-- so without the player's side a Horde shopping list went to the Alliance shrine.
+local function _otherSide(vendor, side)
+    return (side == "A" or side == "H") and (vendor.side == "A" or vendor.side == "H")
+        and vendor.side ~= side
+end
+
+local function _rank(vendor, preferredMapID, side)
+    if not vendor.npcID then return 4 end  -- exception(nullable): synthetic grouping, or vendor not yet in VendorAugment
     if preferredMapID then
         if vendor.mapID == preferredMapID then return 0 end
         if HDG.Constants.NEIGHBORHOOD_MAP_IDS[vendor.mapID] then return 2 end
     end
+    if _otherSide(vendor, side) then return 3 end
     return 1
 end
 
@@ -58,17 +69,19 @@ end
 -- preferredMapID is nil at catalog-bake time -- one baked row serves every
 -- player, so a neighborhood preference must not be frozen into it -- and set at
 -- display time from the shopping toggle. Nil still demotes the unroutable
--- groupings, which is the whole of the "Vendor: World Vendors" fix.
+-- groupings, which is the whole of the "Vendor: World Vendors" fix. side (the
+-- player's "A"/"H", optional) is likewise display-time only: nil at the bake, and
+-- "" before SessionIdentity stamps it, both of which rank no side's spot lower.
 --
 -- A linear min-scan rather than table.sort: sort is not stable in Lua 5.1, and
 -- ties here must keep the catalog's own order so a row with nothing worth
 -- reordering comes out exactly as it went in.
-function HDG.VendorRank.Pick(row, preferredMapID)
+function HDG.VendorRank.Pick(row, preferredMapID, side)
     local vendors = row and row.vendors  -- exception(nullable): callers pass a catalog lookup that can miss
     if not vendors or #vendors == 0 then return nil end
-    local best, bestRank = vendors[1], _rank(vendors[1], preferredMapID)
+    local best, bestRank = vendors[1], _rank(vendors[1], preferredMapID, side)
     for i = 2, #vendors do
-        local rank = _rank(vendors[i], preferredMapID)
+        local rank = _rank(vendors[i], preferredMapID, side)
         if rank < bestRank then best, bestRank = vendors[i], rank end
     end
     return best

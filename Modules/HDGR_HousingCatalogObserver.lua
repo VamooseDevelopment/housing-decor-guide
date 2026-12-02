@@ -1385,11 +1385,11 @@ end
 -- written onto the parsed entry, the location fields grew it from 8 slots to 16
 -- just before _linkVendor copied it and dropped it.
 local _resolving = {}
-local function _resolveVendorNpc(parsed, Aug)
+local function _resolveVendorNpc(parsed, Aug, twinID)
     local v = _resolving
     for k in pairs(v) do v[k] = nil end
     for k, val in pairs(parsed) do v[k] = val end
-    local npcID = Aug:ResolveName(v.name, v.zone)
+    local npcID = twinID or Aug:ResolveName(v.name, v.zone)   -- exception(optional): a side twin's row is given (_bakeVendors); the rest resolve by name
     v.npcID       = npcID
     v.canWaypoint = false   -- true only once a location is known (below): an npcID alone maps nowhere
     if not npcID then return v end
@@ -1435,8 +1435,8 @@ end
 -- The item's price at a vendor, linked to the vendor's record, and its vendor key:
 -- built once a sweep per resolved vendor, then shared. costEntries keys by
 -- identity, which the raw-line memo and _sharedCost make one list per content.
-local function _vendorEntry(parsed, Aug)
-    local v = _resolveVendorNpc(parsed, Aug)
+local function _vendorEntry(parsed, Aug, twinID)
+    local v = _resolveVendorNpc(parsed, Aug, twinID)
     local key = _vendorKey(v)
     local shared = _sweepShared
     if not shared then return _linkVendor(v), key end  -- exception(nullable): nil between sweeps, for a row built for a decor just collected
@@ -1520,6 +1520,25 @@ local function _dropNotSoldBy(row)
     row.vendors = keep
 end
 
+-- _renameVendors: CatalogOverride `vendorRename` = { [the catalog's name] = the real
+-- seller's }. For a catalog that names the wrong merchant and never the right one: three
+-- 12.1.7 Suramar pieces list First Arcanist Thalyssra alone, and Jocenna's window sells
+-- them at the catalog's price (Boggle, in game 2026-12-02). The rename keeps that price;
+-- notSoldBy plus a type-5 source would lose it, as an override source carries none.
+-- Parsed entries can be shared between rows, so a renamed one is a copy.
+local function _renameVendors(row)
+    if not row.vendorRename then return end  -- exception(optional): sparse override field; most rows have none
+    for i, v in ipairs(row.vendors) do
+        local to = row.vendorRename[v.name]
+        if to then
+            local copy = {}
+            for k, val in pairs(v) do copy[k] = val end
+            copy.name = to
+            row.vendors[i] = setmetatable(copy, getmetatable(v))
+        end
+    end
+end
+
 local _vendorKeyBuf = {}   -- the row's vendor keys, by position; reused per row
 function R:_bakeVendors(row)
     -- Fold CatalogOverride vendors (row.sources type=5) into row.vendors so the whole
@@ -1538,9 +1557,18 @@ function R:_bakeVendors(row)
     end
     if not row.vendors then row.vendors = _sharedVendors({}); return end
     _dropNotSoldBy(row)
+    _renameVendors(row)
     local Aug, list = HDG.StaticData.VendorAugment, row.vendors
-    for i, v in ipairs(list) do
-        list[i], _vendorKeyBuf[i] = _vendorEntry(v, Aug)   -- price here + the vendor's record
+    for i = 1, #list do
+        local parsed = list[i]
+        list[i], _vendorKeyBuf[i] = _vendorEntry(parsed, Aug)   -- price here + the vendor's record
+        -- A vendor with a spot per side on one map: the catalog names him once, and
+        -- the other side's spot sells it too, at the same price (Jaluu the Generous).
+        local twinID = Aug:SideTwin(list[i].npcID)
+        if twinID then
+            local n = #list + 1
+            list[n], _vendorKeyBuf[n] = _vendorEntry(parsed, Aug, twinID)
+        end
     end
     if #list > 1 then
         _dropDuplicateVendors(list, _vendorKeyBuf)
@@ -2176,7 +2204,7 @@ end
 -- Nothing reads these once the row is built.
 local ROW_DROPPED = {
     size = true, isPrefab = true, asset = true, uiModelSceneID = true, category = true,
-    tags = true, zone = true, notSoldBy = true, vendorLines = true, recipeLabel = true,
+    tags = true, zone = true, notSoldBy = true, vendorRename = true, vendorLines = true, recipeLabel = true,
 }
 
 -- Built on every read: cheap, or made from values that change (the counts). A derived

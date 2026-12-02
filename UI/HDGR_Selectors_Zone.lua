@@ -119,6 +119,7 @@ local function _buildZoneVendorRecord(ve, npcID, vFaction, items, uncoll, coll, 
         x                 = ve.x,
         y                 = ve.y,
         faction           = vFaction,
+        note              = ve.note,   -- a curated vendor note, on some vendors only; nil on the rest
         items             = items,
         uncollectedCount  = uncoll,
         collectedCount    = coll,
@@ -229,6 +230,7 @@ Selectors:Register("zone.entriesByVendor", {
                 collectedCount   = v.collectedCount,
                 shoppingListCount = v.shoppingListCount,
                 mapID = v.mapID, x = v.x, y = v.y, zone = v.zone,
+                note = v.note,   -- shown in the name's tooltip ("Classic Timewalking only")
                 -- the pin greys without a location (owner 2026-10-15); a few
                 -- neighborhood vendors have a zone but no coords yet
                 mappable = HDG.VendorRank.HasLocation(v.mapID, v.x, v.y),

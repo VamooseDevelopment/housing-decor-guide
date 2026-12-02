@@ -194,6 +194,14 @@ R.BlueprintMeterExterior    = { title = "locale:TIP_BP_METER_EXTERIOR",     anch
 R.BlueprintMeterInteriorPet = { title = "locale:TIP_BP_METER_INTERIOR_PET", anchor = "ANCHOR_TOP" }
 R.BlueprintMeterExteriorPet = { title = "locale:TIP_BP_METER_EXTERIOR_PET", anchor = "ANCHOR_TOP" }
 R.VendorJump           = { title = "locale:TIP_VENDOR_JUMP_TITLE",           body = "locale:TIP_VENDOR_JUMP_BODY",    anchor = "ANCHOR_RIGHT" }
+-- The Zone Scanner's vendor name: the same jump, with the vendor's curated note under it
+-- ("Classic Timewalking only", owner 2026-12-02). The row stamps the note on the link as
+-- `_note` each paint.
+function R.VendorJumpNote(self)
+    if not self._note then return R.VendorJump end   -- exception(nullable): a curated note, on some vendors only
+    return { title = R.VendorJump.title, body = R.VendorJump.body, anchor = R.VendorJump.anchor,
+             extraLines = { self._note } }
+end
 R.ZoneMapOpen          = { title = "locale:TIP_ZONE_MAP_TITLE",              body = "locale:TIP_ZONE_MAP_BODY" }
 R.ZoneOpenMain         = { title = "locale:TIP_ZONE_OPEN_MAIN_TITLE",        body = "locale:TIP_ZONE_OPEN_MAIN_BODY" }
 R.ZoneTrackShopping    = { title = "locale:TIP_ZONE_TRACK_SHOPPING_TITLE",   body = "locale:TIP_ZONE_TRACK_SHOPPING_BODY", anchor = "ANCHOR_TOP" }

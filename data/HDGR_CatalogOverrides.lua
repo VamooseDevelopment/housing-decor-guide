@@ -30,7 +30,12 @@
 --      one. BuildRow spends the field, so a row carries one gate (the Brawler's
 --      Guild entries below say why).
 --
--- All four can coexist on the same itemID. Sparse: items without overrides have
+--   5. Vendor rename -- the catalog names the wrong merchant and never the right
+--      one. `vendorRename` maps the catalog's name to the real seller's, and
+--      BuildRow renames that record, keeping the catalog's price on it.
+--        [284642] = { vendorRename = { ["First Arcanist Thalyssra"] = "Jocenna" } }
+--
+-- All five can coexist on the same itemID. Sparse: items without overrides have
 -- no entry. Override application is transparent to selectors -- observer
 -- applies inside BuildRow so downstream sees the corrected row directly.
 
@@ -128,6 +133,15 @@ HDGR_CatalogOverrides = {
     [257721] = { notSoldBy = { "Ransa Greyfeather" } },  -- Skyhorn Arrow Kite
     [257723] = { notSoldBy = { "Ransa Greyfeather" } },  -- Skyhorn Eagle Kite
     [260698] = { notSoldBy = { "Ransa Greyfeather" } },  -- Kobold Trassure Pile
+
+    -- ===== Suramar: Jocenna sells these, not First Arcanist Thalyssra ==========
+    -- The 12.1.7 catalog names Thalyssra alone for these three pieces; Jocenna
+    -- sells them, at 49.66, 62.83 in Suramar (Boggle, in game, Discord
+    -- 2026-12-02). A rename, not notSoldBy plus a source, so the catalog's
+    -- price (Order Resources and gold) stays on the row.
+    [284642] = { vendorRename = { ["First Arcanist Thalyssra"] = "Jocenna" } },  -- Suramar Banquet Platter
+    [284638] = { vendorRename = { ["First Arcanist Thalyssra"] = "Jocenna" } },  -- Levitating Suramar Candlelight Lantern
+    [284640] = { vendorRename = { ["First Arcanist Thalyssra"] = "Jocenna" } },  -- Suramar Arclight Planter
 
     -- ===== Neighbourhood pet decor vendors: Perry Winkles / Agratha ============
     -- The catalog gives these eight no source line at all (sourceType 0, blank
