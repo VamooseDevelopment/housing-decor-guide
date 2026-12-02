@@ -18,12 +18,11 @@ New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://ww
 
 ---
 
-## What's New in v3.49.0
+## What's New in v3.49.1
 
-- **"New in <patch>" has its own button.** It sits first on the Decor tab's What row, so the decor the latest patch added is one click away. It shows while there is new decor to list, and stays in the Collection menu as well.
-- **The vendors selling patch 12.1.7's new decor are on the map.** 24 of them, from the Timewalking vendors in Stormwind and Orgrimmar to the Winter Veil vendors in the neighborhoods, now have Waypoint and Show on Map. For a vendor who stands in two cities, Map and Waypoint go to the one on your side. Shop by Vendor and the Zone Scanner say which Timewalking week or holiday brings a vendor; in the Zone Scanner, hover the vendor's name.
-- **Jaluu the Generous has his Alliance spot.** Alliance players get the Shrine of Seven Stars and Horde players the Shrine of Two Moons: on the decor card, for Map and Waypoint, on the shopping list and in the Vale's Zone Scanner.
-- **Smaller changes.** The + and - buttons in the buy quantity picker are bigger. Ayan'wu's decor card says Dazar'alor, the city she stands in. The Suramar Banquet Platter, Levitating Suramar Candlelight Lantern and Suramar Arclight Planter name Jocenna as their vendor, not First Arcanist Thalyssra (thanks to Boggle).
+- **Talebound decor says where it comes from.** The 26 pieces from the Talebound game mode, such as the Looking Glasses, showed no source. They now carry a [TALE] chip, the catalog tooltip says Talebound, and the Source filters list Talebound.
+- **Mechanically Indistinguishable Pepe lists both of its vendors.** Perry Winkles in Founder's Point and Agratha in Razorwind Shores sell it for 10 Community Coupons, each with Map and Waypoint.
+- **Greatfeather Pepe says where it comes from.** It shows as a drop from Greatfeather Pepe in Ironforge or Orgrimmar.
 
 ## The Decor Catalog
 
@@ -125,7 +124,7 @@ A companion window injects into Blizzard's House Editor so you can **place decor
 ---
 
 **Author:** Vamoose
-**Version:** 3.49.0
+**Version:** 3.49.1
 **Game Version:** 12.1.5, 12.1.7 (Midnight)
 **Source / Issues:** https://github.com/VamooseDevelopment/housing-decor-guide
 **Discord:** https://discord.gg/RWZaxJaHFP

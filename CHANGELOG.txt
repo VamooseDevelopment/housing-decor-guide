@@ -1,3 +1,16 @@
+## [3.49.1] - 2026-12-02 (December 2026)
+
+### Fixed
+- **Talebound decor says where it comes from.** The 26 pieces from the Talebound game mode,
+  such as the Looking Glasses and the Quillgrave and Heartsbane pieces, showed no source. They
+  now carry a [TALE] chip, the catalog tooltip says Talebound, and the Source filters list
+  Talebound.
+- **Mechanically Indistinguishable Pepe lists both of its vendors.** Perry Winkles in Founder's
+  Point and Agratha in Razorwind Shores sell it for 10 Community Coupons, each with Map and
+  Waypoint.
+- **Greatfeather Pepe says where it comes from.** It now shows as a drop from Greatfeather Pepe
+  in Ironforge or Orgrimmar.
+
 ## [3.49.0] - 2026-12-02 (December 2026)
 
 ### Changed

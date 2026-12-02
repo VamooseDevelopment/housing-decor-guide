@@ -210,6 +210,7 @@ HDG.Constants = {
         [12]  = { name = "SHOP",        color = { 0.91, 0.43, 0.62 } },
         [13]  = { name = "REP",         color = { 1.00, 0.69, 0.38 } },  -- chip-canonical; also un-hides the rep donut wedge (was source.13 -> nil)
         [14]  = { name = "EVENT",       color = { 0.30, 0.74, 0.80 } },
+        [15]  = { name = "TALEBOUND",   color = { 0.66, 0.56, 0.98 } },
         [101] = { name = "ENDEAVOR",    color = { 0.30, 0.70, 0.62 } },
         [102] = { name = "GOLD_ONLY",   color = { 0.95, 0.78, 0.35 } },
     },
@@ -1543,6 +1544,9 @@ HDG.Constants.SOURCE_KINDS = {
     { key="ACH",      donorCode=1,  filterValue="achievement", label="Achievement",  chipLabel="ACH",  useInFilter=true },
     -- PROMO ranks above VENDOR: for promo-reward items also buyable, the promo IS the acquisition.
     { key="PROMO",    donorCode=10, filterValue="promotional", label="Promotional",  chipLabel="PROMO", useInFilter=true },
+    -- TALE (donor 15): catalog "Game Mode: Talebound" line (12.1.7), the decor of the
+    -- Talebound mode. The catalog names the mode and nothing else, so the mode IS the source.
+    { key="TALE",     donorCode=15, filterValue="talebound",   label="Talebound",    chipLabel="TALE", useInFilter=true },
     { key="VENDOR",   donorCode=5,  filterValue="vendor",      label="Vendor",       chipLabel="VEND", useInFilter=false },
     { key="SHOP",     donorCode=12, filterValue="shop",        label="In-Game Shop", chipLabel="SHOP", useInFilter=true },
     -- EVENT (donor 14): catalog "Event:" prefix; distinct from PROMO (out-of-game promos).
@@ -1578,6 +1582,9 @@ HDG.Constants.CATALOG_SOURCE_TOKENS = {
     ["Drop"]         = "DROP",
     ["Treasure"]     = "TREASURE",
     ["Event"]        = "EVENT",
+    ["Game Mode"]    = "TALE",      -- "Game Mode: Talebound" only; another mode has no kind yet
+    ["Vendor/Zone"]  = "VENDOR",    -- "Vendor/Zone: Name, Zone" (12.1.7)
+    ["Creature"]     = "DROP",      -- "Creature: Name" (12.1.7)
     ["Shop"]         = "SHOP",      -- bare line, no colon
     ["In-Game Shop"] = "SHOP",      -- bare line, no colon
     ["Promotion"]    = "PROMO",     -- bare line, no colon

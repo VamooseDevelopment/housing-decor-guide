@@ -41,6 +41,7 @@ local function _appendCatalogGateLines(add, row)
     end
     if row.promo then add("Promotion", GATE_R, GATE_G, GATE_B) end
     if row.shop  then add("In-Game Shop", GATE_R, GATE_G, GATE_B) end
+    if row.gameMode then add(row.gameMode, GATE_R, GATE_G, GATE_B) end   -- "Talebound": the mode is the whole answer
     local drop = _sourceLine("Drop", row.drop) or _sourceLine("Treasure", row.treasure) or _sourceLine("Event", row.event)
     if drop then add(drop, GATE_R, GATE_G, GATE_B) end
 end

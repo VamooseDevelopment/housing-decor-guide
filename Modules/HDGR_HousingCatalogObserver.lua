@@ -1954,6 +1954,8 @@ function R:_bakeSourceTypes(row)
         row.sourceType, row.sourceName = 9, _composeSourceText(row.treasure)
     elseif row.event then
         row.sourceType, row.sourceName = 14, _composeSourceText(row.event)
+    elseif row.gameMode then
+        row.sourceType, row.sourceName = 15, row.gameMode   -- "Talebound": the mode is the whole answer
     -- Shop and Promotion are the catalog's two BARE lines: it says the piece
     -- comes from the in-game shop or a promotion and names nothing further,
     -- so these carry a kind with no name. The label IS the whole answer, which
@@ -2129,6 +2131,7 @@ function R:_bakeSourceTags(row)
     if row.drop      then _emitSourceTag("DROP",     _sharedTag("DROP",     "text", _composeSourceText(row.drop)))     end
     if row.treasure  then _emitSourceTag("TREASURE", _sharedTag("TREASURE", "text", _composeSourceText(row.treasure))) end
     if row.event     then _emitSourceTag("EVENT",    _sharedTag("EVENT",    "text", _composeSourceText(row.event)))    end
+    if row.gameMode  then _emitSourceTag("TALE",     _sharedTag("TALE",     "text", row.gameMode)) end   -- catalog "Game Mode: Talebound" line
     if row.shop      then _emitSourceTag("SHOP",     _sharedTag("SHOP"))  end   -- catalog bare "Shop"/"In-Game Shop" line
     if row.promo     then _emitSourceTag("PROMO",    _sharedTag("PROMO")) end   -- catalog bare "Promotion" line
 
@@ -2397,6 +2400,17 @@ local function _flushVendorZones(vendors, v)
     end
 end
 
+-- One vendor record per "Vendor/Zone:" line (_addVendorSite) and zone, each with
+-- the block's shared Cost/Faction fields and its own merchant.
+local function _flushVendorSites(vendors, v, sites)
+    for _, site in ipairs(sites) do
+        local rec = {}
+        for k, val in pairs(v) do rec[k] = val end
+        rec.name, rec.zone, rec.zones = site.name, "", site.zones
+        _flushVendorZones(vendors, rec)
+    end
+end
+
 -- A "Vendors:" line (plural) names SEVERAL merchants who share the Zone/Faction/Cost
 -- lines that follow -- "Vendors: Selfira Ambergrove, Sylvia Hartshorn / Zone: Val'sharah".
 -- Kept whole, the pair became one vendor called "Selfira Ambergrove, Sylvia Hartshorn"
@@ -2404,8 +2418,9 @@ end
 -- vendor per name, each with every zone.
 local function _flushVendor(vendors, v)
     if not v then return end
-    local names = v.names
-    v.names = nil
+    local names, sites = v.names, v.sites
+    v.names, v.sites = nil, nil
+    if sites then return _flushVendorSites(vendors, v, sites) end  -- exception(nullable): only "Vendor/Zone:" lines set sites
     if not names then return _flushVendorZones(vendors, v) end  -- exception(nullable): only a plural "Vendors:" line sets names
     for _, name in ipairs(names) do
         local rec = {}
@@ -2413,6 +2428,24 @@ local function _flushVendor(vendors, v)
         rec.name = name
         _flushVendorZones(vendors, rec)
     end
+end
+
+-- "Vendor/Zone: Perry Winkles, Founder's Point" (12.1.7) names a merchant and
+-- where they stand on one line. Consecutive lines are one block that shares the
+-- Cost line after it: Pepe sells for 10 coupons in either faction's neighborhood.
+-- The zone follows the LAST comma, so a merchant's name may hold one. A Zone
+-- line after one adds to that merchant's zones, as it does after a Vendor line.
+local function _addVendorSite(vendors, current, text)
+    if not (current and current.sites) then   -- exception(nullable): a block opens on its first Vendor/Zone line
+        _flushVendor(vendors, current)
+        current = { name = "", zone = "", zones = {}, cost = "", faction = "", standing = "", sites = {} }
+    end
+    local name, zone = text:match("^(.*),%s*(.+)$")
+    local site = { name = name, zones = { zone } }
+    if not name then site = { name = text, zones = {} } end   -- exception(boundary): catalog text; a line with no comma names the merchant alone
+    current.sites[#current.sites + 1] = site
+    current.zones = site.zones   -- the parser's Zone branch appends here
+    return current
 end
 
 -- "A, B" -> { "A", "B" }: the merchants on a plural "Vendors:" line.
@@ -2466,9 +2499,12 @@ function R:_ParseSourceText(sourceText, row)
             line = line:match("^%s*(.-)%s*$") or line
         end
         -- One "Key: value" match, then the key decides: eleven per-line pattern
-        -- calls before, each a C call with its own pattern walk.
-        local key, val = line:match("^(%a+):%s*(.+)")
+        -- calls before, each a C call with its own pattern walk. A key may hold a
+        -- space or a slash: "Game Mode: Talebound" and "Vendor/Zone: Agratha,
+        -- Razorwind Shores" (12.1.7) are source lines of their own.
+        local key, val = line:match("^(%a[%a /]*):%s*(.+)")
         local vName    = (key == "Vendor" or key == "Vendors") and val or nil
+        local site     = key == "Vendor/Zone" and val or nil
         local zone     = key == "Zone"        and val or nil
         local fac      = key == "Faction"     and val or nil
         local renown   = key == "Renown"      and val or nil
@@ -2476,11 +2512,18 @@ function R:_ParseSourceText(sourceText, row)
         local quest    = key == "Quest"       and val or nil
         local ach      = key == "Achievement" and val or nil
         local cat      = key == "Category"    and val or nil
-        local drop     = key == "Drop"        and val or nil
+        -- "Creature: Greatfeather Pepe" (12.1.7) names what the piece comes from, as Drop does.
+        local drop     = (key == "Drop" or key == "Creature") and val or nil
         local treasure = key == "Treasure"    and val or nil
         local event    = key == "Event"       and val or nil
         local activity = key == "Activity"    and val or nil
+        -- Only Talebound has a source kind (TALE). Another mode stays unknown, which
+        -- the no-source check lists, rather than wear [TALE] and its filter.
+        local gameMode = (key == "Game Mode" and val == "Talebound") and val or nil
         local bareKind = SOURCE_TOKENS[line]
+        -- A Drop/Treasure/Event record's Zone lines follow it directly: any other
+        -- line ends them, so a later Zone never lands on the wrong record.
+        if not zone then pendingZoneTarget = nil end
         if vName then
             _flushVendor(vendors, current)
             current = { name = vName, zone = "", zones = {}, cost = "", faction = "", standing = "" }
@@ -2488,10 +2531,10 @@ function R:_ParseSourceText(sourceText, row)
                 current.names = _vendorNames(vName)
                 current.name  = current.names[1]
             end
-            pendingZoneTarget = nil
+        elseif site then
+            current = _addVendorSite(vendors, current, site)
         elseif activity then
             pendingActivity = activity
-            pendingZoneTarget = nil
         elseif drop then
             -- "Drop: <Source>" optional "Zone:" follows via pendingZoneTarget.
             row.drop = { source = drop, activity = pendingActivity }
@@ -2505,21 +2548,27 @@ function R:_ParseSourceText(sourceText, row)
             row.event = { source = event, activity = pendingActivity }
             pendingActivity = nil
             pendingZoneTarget = row.event
+        elseif gameMode then
+            -- The decor of the Talebound mode: the catalog names the mode only.
+            row.gameMode = gameMode
         elseif bareKind == "SHOP" then
             -- Bare "Shop"/"In-Game Shop" line. NOTE: Profession: lines deliberately
             -- not handled here (CRAFT comes from recipe DB; catalog 'prof' false-positives).
             row.shop = true
-            pendingZoneTarget = nil
         elseif bareKind == "PROMO" then
             -- Bare "Promotion" line -> promotional source (e.g. Framed Alliance/Horde Pride).
             row.promo = true
-            pendingZoneTarget = nil
         elseif zone and current then
             current.zones[#current.zones + 1] = zone
             current.zone = zone   -- last-seen; _flushVendor overwrites per emitted record
         elseif zone and pendingZoneTarget then
-            pendingZoneTarget.zone = zone
-            pendingZoneTarget = nil
+            -- Greatfeather Pepe stands in Ironforge or Orgrimmar: each city is a
+            -- Zone line of its own, so the record keeps every one.
+            if pendingZoneTarget.zone then
+                pendingZoneTarget.zone = pendingZoneTarget.zone .. " or " .. zone
+            else
+                pendingZoneTarget.zone = zone
+            end
         elseif fac and current then
             local fName, standing = fac:match("(.-)%s*-%s*(.+)")
             current.faction  = fName or fac
@@ -2535,7 +2584,6 @@ function R:_ParseSourceText(sourceText, row)
             if row.factionGate and (row.factionGate.standing or "") == "" then
                 row.factionGate.standing = renown
             end
-            pendingZoneTarget = nil
         elseif cost and current then
             current.cost = cost
             -- Parse currencies from raw line (SHL strips |Hcurrency: wrappers).
