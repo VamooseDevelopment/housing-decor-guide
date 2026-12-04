@@ -81,8 +81,9 @@ HDG.Modules:Declare({
     ownsBlizzardNamespaces = { "C_AchievementInfo" },
     dependencies = {},
     blizzardEvents = {
-        ACHIEVEMENT_EARNED = { handler = "OnAchievementEarned",
-                               requiresMainWindow = true },
+        -- Not window-gated: the Shopping List is its own window, and with the main one
+        -- closed it kept asking for an achievement the player had just earned.
+        ACHIEVEMENT_EARNED = { handler = "OnAchievementEarned" },
     },
     OnAchievementEarned = function(self, achievementID)
         R:OnAchievementEarned(achievementID)

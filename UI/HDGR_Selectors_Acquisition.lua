@@ -8,8 +8,8 @@ local Selectors = HDG.Selectors
 
 -- First account-wide completion record across a row.questID (number OR {ids}
 -- variant set). Returns { name, class } or nil. Keyed by individual quest id.
--- Defined early -- used by both acq.items (chip-dim stamp) and the detail
--- source-line selector (completed-by attribution).
+-- Says WHO finished it (the detail source line); whether it is done is the game's
+-- warband flag (QuestNameResolver:IsCompleteOnAccount).
 local function _recordedCompletion(state, qid)
     local store = state.account.questCompletions
     if type(qid) == "table" then
@@ -21,14 +21,16 @@ local function _recordedCompletion(state, qid)
     return store[qid]
 end
 
--- Quest completion via BOTH sources: account-wide recorded completion (any
--- alt) and the current character's live flag. Returns rec, live -- rec is the
--- { name, class } record or nil. The chip-dim stamp wants `rec ~= nil or live`;
--- the detail source line renders the two cases differently (attributed vs bare
--- checkmark). Single definition so the two-source semantics can't diverge.
-local function _questCompletion(state, qid)
-    local rec = _recordedCompletion(state, qid)
-    return rec, HDG.QuestNameResolver:IsComplete(qid) == true
+-- The quest / achievement chip stamps: nil where the item has no such gate, else
+-- whether it is done. Any character's counts (owner 2026-12-05: "completion on any char
+-- counts to being able to buy"). Impure calls, gated by the questStatus / questLog /
+-- achievementStatus ticks in the selector's reads: questLog because a quest's flag can
+-- land after its turn-in, and leaving the log asks again.
+local function _gateStamps(catRow)
+    local questDone, achEarned = nil, nil
+    if catRow.questID then questDone = HDG.QuestNameResolver:IsCompleteOnAccount(catRow.questID) end
+    if catRow.achievementID then achEarned = HDG.AchievementObserver:IsEarned(catRow.achievementID) end
+    return questDone, achEarned
 end
 
 -- ============================================================================
@@ -664,21 +666,10 @@ local function _setOwn(row, key, value)
     if value ~= nil or rawget(row, key) ~= nil then row[key] = value end
 end
 
--- Chip-dim stamps (questDone / achEarned / repMet).
--- questDone is account-wide (any alt's recorded completion) OR the current
--- char's live flag (via _questCompletion -- shared with the detail source
--- line); achEarned is account-wide. GateChips fades the matching chip when
--- false. The impure IsComplete/IsEarned/GetProgress calls are gated by the
--- questStatus/achievementStatus/rep ticks in the calling selector's reads.
-local function _stampChipDim(listRow, item, state)
-    local questDone, achEarned
-    if item.questID then
-        local rec, live = _questCompletion(state, item.questID)
-        questDone = rec ~= nil or live
-    end
-    if item.achievementID then
-        achEarned = HDG.AchievementObserver:IsEarned(item.achievementID) == true
-    end
+-- Chip-dim stamps (questDone / achEarned / repMet). GateChips fades the matching chip
+-- when false. The rep tick in the calling selector's reads gates GetProgress.
+local function _stampChipDim(listRow, item)
+    local questDone, achEarned = _gateStamps(item)
     _setOwn(listRow, "questDone", questDone)
     _setOwn(listRow, "achEarned", achEarned)
     _setOwn(listRow, "repMet", _repMetForRow(item))
@@ -687,7 +678,7 @@ end
 -- The list row for a catalog row, holding no flag a fresh row wouldn't: the
 -- Intrusive SelectionBehavior writes `selected` onto rows, and the selection
 -- sync sets it again after the refill.
-local function _acqItemRow(item, isCollected, state)
+local function _acqItemRow(item, isCollected)
     local row = _rowsByItemID[item.itemID]
     if row then
         row._item = item
@@ -697,7 +688,7 @@ local function _acqItemRow(item, isCollected, state)
         _rowsByItemID[item.itemID] = row
     end
     row.isCollected = isCollected
-    _stampChipDim(row, item, state)
+    _stampChipDim(row, item)
     return row
 end
 
@@ -733,12 +724,11 @@ Selectors:Register("acq.items", {
     -- on acquisitionListPanel.itemList. Row factory reads ed.selected.
     calls = {"decor.allItems", "acq.filterQuery", "acq.matchesItemFilters", "acq.matchesCurrency",
              "acq.repFilter", "acq.zoneFilter", "acq.factionFilter", "decor.isCollected"},
-    -- Status ticks + account.questCompletions + rep tick: re-stamp questDone/achEarned/
-    -- repMet (the row-list chip-dim signals) when completion or rep changes. Gate the
-    -- impure IsComplete/IsEarned/GetProgress calls below -- same boundary as the detail line.
+    -- Status, quest log and rep ticks: re-stamp questDone/achEarned/repMet (the row-list
+    -- chip-dim signals) when completion or rep changes (_gateStamps, _repMetForRow).
     -- catalog: the rep-axis GetRow(itemID).factionGate lookup below reads the bake.
     -- staticData: the zone/faction axes read the VendorAugment zone and side the bake stamped.
-    reads = {"session.resolvers.questStatus.tick", "session.resolvers.achievementStatus.tick", "account.questCompletions",
+    reads = {"session.resolvers.questStatus.tick", "session.resolvers.achievementStatus.tick", "session.resolvers.questLog.tick",
              "session.resolvers.rep.tick", "session.resolvers.catalog.tick", "session.resolvers.staticData.tick"},
     fn = function(state, ctx)
         local f      = _readItemFilters(state, ctx)
@@ -747,7 +737,7 @@ Selectors:Register("acq.items", {
         for _, item in ipairs(Selectors:Call("decor.allItems", state, ctx)) do
             -- Source chips: row factories call UI.GateChips(ed.itemID, questDone,
             -- achEarned), which reads row.sourceTags baked at BuildRow.
-            if _itemPasses(item, f) then out[#out + 1] = _acqItemRow(item, isColl(item.itemID) == true, state) end
+            if _itemPasses(item, f) then out[#out + 1] = _acqItemRow(item, isColl(item.itemID) == true) end
         end
         return out
     end,
@@ -1782,11 +1772,11 @@ end
 
 -- Whether the player meets the item's PRIMARY gate (sourceTags[1]); nil when it
 -- has none this can check. Impure calls, gated by the quest/ach/rep ticks in reads.
-local function _primaryGateMet(state, row)
+local function _primaryGateMet(row)
     local g = row.sourceTags and row.sourceTags[1]  -- exception(nullable): a row with no source tags
     if not g then return nil end
     if g.kind == "QUEST" and row.questID then
-        return _recordedCompletion(state, row.questID) ~= nil or HDG.QuestNameResolver:IsComplete(row.questID) == true
+        return HDG.QuestNameResolver:IsCompleteOnAccount(row.questID)
     elseif g.kind == "ACH" and row.achievementID then
         return HDG.AchievementObserver:IsEarned(row.achievementID) == true
     elseif g.kind == "REP" and g.factionID and g.requiredCode then
@@ -1798,8 +1788,8 @@ end
 
 -- The gate line, met-aware: a green check when satisfied, plain text when not
 -- (no dim on readable content, owner 2026-10-31). Mirrors the recipe path.
-local function _gateLineText(state, row, textCC)
-    if _primaryGateMet(state, row) == true then
+local function _gateLineText(row, textCC)
+    if _primaryGateMet(row) == true then
         return HDG.Theme:GetTextStateColorToken("collected") .. "|A:common-icon-checkmark:12:12|a " .. row.gateLine .. "|r"
     end
     return textCC .. row.gateLine .. "|r"
@@ -1807,10 +1797,10 @@ end
 
 -- Cost, collection (counts flux at runtime, so DecorFormat reads the live row),
 -- placement and the gate line, each projected from the row's bake.
-local function _itemDetailLines(state, row, textCC)
+local function _itemDetailLines(row, textCC)
     local lines = { textCC .. "Cost: |r" .. _itemCostText(row, "free"), HDG.DecorFormat:Collection(row) }
     if row.placementLabel ~= "" then lines[#lines + 1] = textCC .. row.placementLabel .. "|r" end
-    if row.gateLine then lines[#lines + 1] = _gateLineText(state, row, textCC) end  -- exception(nullable): only a gated item has a gate line
+    if row.gateLine then lines[#lines + 1] = _gateLineText(row, textCC) end  -- exception(nullable): only a gated item has a gate line
     return table.concat(lines, "\n")
 end
 
@@ -1825,11 +1815,11 @@ end
 -- factionID resolution).
 Selectors:Register("acq.selectedItem.compactDetail", {
     calls = {"acq.selectedItemID", "decor.isCollected", "acq.selectedRecipe"},
-    -- quest/ach/rep ticks (+ questCompletions): the gate line is met-aware (green check
+    -- quest/ach/rep ticks: the gate line is met-aware (green check
     -- when satisfied) -- it refreshes when completion or rep changes.
     reads = {"account.config.scheme", "session.resolvers.staticData.tick",
              "session.resolvers.catalog.tick", "session.resolvers.rep.tick",
-             "session.resolvers.questStatus.tick", "session.resolvers.achievementStatus.tick", "account.questCompletions"},
+             "session.resolvers.questStatus.tick", "session.resolvers.achievementStatus.tick", "session.resolvers.questLog.tick"},
     fn = function(state, ctx)
         local textCC = HDG.Theme:ColorCode("text.primary")
         local recipe = Selectors:Call("acq.selectedRecipe", state, ctx)
@@ -1838,7 +1828,7 @@ Selectors:Register("acq.selectedItem.compactDetail", {
         if not id then return "" end
         local row = HDG.HousingCatalogObserver:GetRow(id)
         if not row then return "" end  -- exception(nullable): catalog not swept yet
-        return _itemDetailLines(state, row, textCC)
+        return _itemDetailLines(row, textCC)
     end,
 })
 
@@ -2047,9 +2037,8 @@ end
 
 -- Static "<chip>  <requirement>" plus any LIVE suffix:
 --   REP   -> "ready/not-ready <standing> (X/Y)" via RepObserver (rep.tick).
---   QUEST -> checkmark + completing character (class-colored) on completion.
---            Account-wide (account.questCompletions, first char wins) so alts
---            see ticks; bare-tick fallback for an un-persisted current-char one.
+--   QUEST -> checkmark once any character has finished it, and who, where HDG saw it
+--            happen (account.questCompletions, first char wins).
 local function _buildGateSourceLine(state, prefix, chip, t, row)
     local line = prefix .. chip .. "  " .. t.text
     if t.kind == "REP" and t.factionID then
@@ -2057,14 +2046,10 @@ local function _buildGateSourceLine(state, prefix, chip, t, row)
             HDG.RepObserver:GetProgress(t.factionID, t.requiredCode))
         if suffix then line = line .. "  " .. suffix end
     end
-    if t.kind == "QUEST" and row.questID then
-        local rec, live = _questCompletion(state, row.questID)
-        if rec then
-            line = line .. "  |A:common-icon-checkmark:14:14|a "
-                .. HDG.Format.ClassColorName(rec.name, rec.class)
-        elseif live then
-            line = line .. "  |A:common-icon-checkmark:14:14|a"
-        end
+    if t.kind == "QUEST" and row.questID and HDG.QuestNameResolver:IsCompleteOnAccount(row.questID) then
+        line = line .. "  |A:common-icon-checkmark:14:14|a"
+        local rec = _recordedCompletion(state, row.questID)
+        if rec then line = line .. " " .. HDG.Format.ClassColorName(rec.name, rec.class) end  -- exception(nullable): finished where HDG was not watching
     end
     return line
 end
@@ -2072,7 +2057,8 @@ end
 Selectors:Register("acq.selectedItem.sourceLine", {
     -- session.resolvers.rep.tick: RepObserver bumps it on rep change so the REP gate's
     -- LIVE progress suffix (composed below) re-reads. Static gate text is baked.
-    reads = {"session.resolvers.staticData.tick", "session.resolvers.catalog.tick", "session.resolvers.rep.tick", "session.resolvers.questStatus.tick", "session.resolvers.achievementStatus.tick", "account.questCompletions"},
+    reads = {"session.resolvers.staticData.tick", "session.resolvers.catalog.tick", "session.resolvers.rep.tick", "session.resolvers.questStatus.tick", "session.resolvers.achievementStatus.tick",
+             "session.resolvers.questLog.tick", "account.questCompletions"},
     calls = {"acq.selectedItemID"},
     fn = function(state, ctx)
         local id = Selectors:Call("acq.selectedItemID", state, ctx)
@@ -2142,31 +2128,16 @@ Selectors:Register("acq.selected.wowheadUrl", {
     end,
 })
 
--- The quest / achievement chip stamps: nil where the item has no such gate, else
--- whether it is done (account-wide). Impure calls, gated by the questStatus /
--- achievementStatus ticks in the selector's reads.
-local function _gateStamps(state, catRow)
-    local questDone, achEarned = nil, nil
-    if catRow.questID then
-        questDone = _recordedCompletion(state, catRow.questID) ~= nil
-            or HDG.QuestNameResolver:IsComplete(catRow.questID) == true
-    end
-    if catRow.achievementID then
-        achEarned = HDG.AchievementObserver:IsEarned(catRow.achievementID) == true
-    end
-    return questDone, achEarned
-end
-
 -- One by-vendor item row: catalog facts + gate-met chip-dim stamps (repMet live
 -- via the REP sourceTag). Rep name from ItemAugment, supplemented by the catalog
 -- factionGate when the augment is silent. numStored / numPlaced are the catalog
 -- row's live counts (a placement patches them and invalidates catalog.tick).
 -- costText is the detail panel's cost text -- every payment option, each in its
 -- own currency -- and "" for a free item, so a tile shows no cost rather than 0.
-local function _buildSelectedVendorItem(state, itemID, catRow, isColl)
+local function _buildSelectedVendorItem(itemID, catRow, isColl)
     local factionID, minRep, repName = _itemRepGate(catRow, HDG.StaticData.ItemAugment:Get(itemID))
     local iconTex, iconAtl = HDG.Format.CoerceIconPair(catRow.iconTexture, catRow.iconAtlas)
-    local questDone, achEarned = _gateStamps(state, catRow)
+    local questDone, achEarned = _gateStamps(catRow)
     return {
         questDone         = questDone,
         achEarned         = achEarned,
@@ -2210,7 +2181,7 @@ Selectors:Register("acq.selected.items", {
         "session.resolvers.catalog.tick",
         -- gate-met chip-dim signals (questDone/achEarned/repMet stamped per item below)
         "session.resolvers.questStatus.tick", "session.resolvers.achievementStatus.tick",
-        "account.questCompletions", "session.resolvers.rep.tick",
+        "session.resolvers.questLog.tick", "session.resolvers.rep.tick",
     },
     fn = function(state, ctx)
         -- ONE identity rule for the selected vendor: acq.selectedVendor resolves
@@ -2232,7 +2203,7 @@ Selectors:Register("acq.selected.items", {
         -- byVendor items come from rows already in byItemID, committed in the same
         -- atomic sweep, so every one has its catalog row (acq.allVendors reads it so too).
         for _, itemID in ipairs(vendorEntry.items) do
-            out[#out + 1] = _buildSelectedVendorItem(state, itemID, HDG.HousingCatalogObserver.byItemID[itemID], isColl)
+            out[#out + 1] = _buildSelectedVendorItem(itemID, HDG.HousingCatalogObserver.byItemID[itemID], isColl)
         end
         table.sort(out, function(a, b)
             if a.isCollected ~= b.isCollected then

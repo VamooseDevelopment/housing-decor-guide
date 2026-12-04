@@ -1,3 +1,16 @@
+## [3.50.0] - 2026-12-05 (December 2026)
+
+### Added
+- **The Shopping List says what you still need.** An item its vendor won't sell you yet names the
+  reputation, quest or achievement under its name, and for a reputation, where you are now. Thanks
+  to CombatWombatt23 for the idea.
+
+### Fixed
+- **A quest finished on any of your characters counts.** Shop by Vendor and Find Decor could show a
+  decor's quest as not done when another character had finished it.
+- **Long names in the Shopping List stay on one line.** They used to wrap over the row below or
+  run into the tags. The last row is no longer cut off at the bottom of the list, either.
+
 ## [3.49.1] - 2026-12-02 (December 2026)
 
 ### Fixed

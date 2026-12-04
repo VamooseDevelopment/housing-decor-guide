@@ -18,11 +18,11 @@ New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://ww
 
 ---
 
-## What's New in v3.49.1
+## What's New in v3.50.0
 
-- **Talebound decor says where it comes from.** The 26 pieces from the Talebound game mode, such as the Looking Glasses, showed no source. They now carry a [TALE] chip, the catalog tooltip says Talebound, and the Source filters list Talebound.
-- **Mechanically Indistinguishable Pepe lists both of its vendors.** Perry Winkles in Founder's Point and Agratha in Razorwind Shores sell it for 10 Community Coupons, each with Map and Waypoint.
-- **Greatfeather Pepe says where it comes from.** It shows as a drop from Greatfeather Pepe in Ironforge or Orgrimmar.
+- **The Shopping List says what you still need.** An item its vendor won't sell you yet names the reputation, quest or achievement under its name, and for a reputation, where you are now. Thanks to CombatWombatt23 for the idea.
+- **A quest finished on any of your characters counts.** Shop by Vendor and Find Decor could show a decor's quest as not done when another character had finished it.
+- **Long names in the Shopping List stay on one line.** They used to wrap over the row below or run into the tags.
 
 ## The Decor Catalog
 
@@ -98,7 +98,7 @@ A companion window injects into Blizzard's House Editor so you can **place decor
 
 ## Tools
 
-- **Shopping** -- a floating, multi-list shopping manager grouped by zone and vendor, with "Waypoint All" and share/import codes. Click an item to open its recipe, or its Decor entry if it isn't crafted. At a vendor, your lists open beside the vendor window with what your active list wants there, and "Buy All" buys it in one paced pass with gold or any other currency the vendor takes. Right-clicking a vendor's decor opens a quantity picker that shows your House Chest against the limit and how long a buy has left, and can close itself once it's done. Items come off the list as you buy them.
+- **Shopping** -- a floating, multi-list shopping manager grouped by zone and vendor, with "Waypoint All" and share/import codes. An item you can't buy yet says which reputation, quest or achievement it needs. Click an item to open its recipe, or its Decor entry if it isn't crafted. At a vendor, your lists open beside the vendor window with what your active list wants there, and "Buy All" buys it in one paced pass with gold or any other currency the vendor takes. Right-clicking a vendor's decor opens a quantity picker that shows your House Chest against the limit and how long a buy has left, and can close itself once it's done. Items come off the list as you buy them.
 - **Zone alerts** -- entering a zone with a decor vendor (selling something you're missing or have listed) can pop a window, ping chat, and play a sound -- each toggle optional. The Zone Scanner window names the zone, shows a vendor's note when you hover its name (such as the Timewalking week that brings it), and a cart tick turns shopping-list matching on or off.
 - **Your Data** -- collection KPIs, achievement progress (decor, coupons, lumber milestones), and full crafting/farming history.
 - **Config** -- multiple color themes with a live preview (including a Winter Veil theme with snow, holly and baubles on the window), UI scaling, and account profiles.
@@ -124,7 +124,7 @@ A companion window injects into Blizzard's House Editor so you can **place decor
 ---
 
 **Author:** Vamoose
-**Version:** 3.49.1
+**Version:** 3.50.0
 **Game Version:** 12.1.5, 12.1.7 (Midnight)
 **Source / Issues:** https://github.com/VamooseDevelopment/housing-decor-guide
 **Discord:** https://discord.gg/RWZaxJaHFP

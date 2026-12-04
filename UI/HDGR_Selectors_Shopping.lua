@@ -367,6 +367,46 @@ local function _bucketShoppingEntries(entries)
     return wish, ah, zones, zoneOrder
 end
 
+-- What a vendor still wants before it sells an item, by source tag kind: the line the
+-- row shows, or nil when the player has it. Nil too when HDG cannot tell (no ID for the
+-- faction, quest or achievement): a line that may be false is worse than none.
+local NEED = {}
+
+function NEED.REP(tag)
+    if not (tag.factionID and tag.requiredCode) then return nil end  -- exception(nullable): a faction or standing the catalog names in words HDG cannot match
+    local at = HDG.RepObserver:GetProgress(tag.factionID, tag.requiredCode)
+    if not at then return HDG.Locale:Get("SHOP_NEEDS"):format(tag.text) end  -- exception(nullable): a faction this character has not met
+    if at.met then return nil end
+    return HDG.Locale:Get("SHOP_NEEDS_REP"):format(tag.text, at.label)
+end
+
+-- Warband-wide, as Decor Quests reads it: the quest unlocks the decor on its vendor for
+-- every character once one has finished it.
+function NEED.QUEST(tag, questID)
+    if not questID or HDG.QuestNameResolver:IsCompleteOnAccount(questID) then return nil end  -- exception(nullable): a new patch's quest ItemAugment has no ID for yet
+    return HDG.Locale:Get("SHOP_NEEDS_QUEST"):format(tag.text)
+end
+
+function NEED.ACH(tag)
+    if not tag.achievementID or HDG.AchievementObserver:IsEarned(tag.achievementID) then return nil end  -- exception(nullable): a new patch's achievement ItemAugment has no ID for yet
+    return HDG.Locale:Get("SHOP_NEEDS_ACH"):format(tag.text)
+end
+
+-- The first thing standing between the player and buying this item from its vendor, or
+-- nil. A neighborhood vendor sells to anyone: a quest tag on its stock is another way to
+-- get the piece, not a lock on buying it.
+local function _needsText(item)
+    if HDG.Constants.NEIGHBORHOOD_MAP_IDS[item.vendor.mapID] then return nil end
+    local catRow = HDG.HousingCatalogObserver:GetRow(item.itemID)
+    if not catRow then return nil end  -- exception(nullable): the catalog has not loaded yet
+    for _, tag in ipairs(catRow.sourceTags) do
+        local need = NEED[tag.kind]
+        local text = need and need(tag, catRow.questID)  -- exception(nullable): most source kinds lock nothing
+        if text then return text end
+    end
+    return nil
+end
+
 -- Per-item row envelope. Source chips via GateChips(itemID); no per-source flags in envelope.
 local function _buildShoppingItemRow(item, npcID)
     return {
@@ -375,7 +415,7 @@ local function _buildShoppingItemRow(item, npcID)
         opens  = item.opens,
         iconID = item.iconID,
         gold   = item.gold,
-        requiresRep = item.requiresRep,
+        needs  = _needsText(item),
     }
 end
 
@@ -443,6 +483,10 @@ Selectors:Register("shopping.entriesByZone", {
         "session.ui.shoppingList.expanded",
         "session.itemNames.names",
         "session.resolvers.catalog.tick",
+        -- An item row's "Needs ..." line. questLog too: a quest's flag can land after its
+        -- turn-in, and leaving the log asks again.
+        "session.resolvers.rep.tick", "session.resolvers.questStatus.tick", "session.resolvers.questLog.tick",
+        "session.resolvers.achievementStatus.tick", "account.config.locale",
     },
     calls = { "shopping.activeListEntries" },
     fn = function(state, ctx)

@@ -44,7 +44,8 @@ end
 --   remove (-)     -- right 40,  atlas communities-chat-icon-minus
 --   qty "x12"      -- right 60,  caption fontstring
 --   chips strip    -- right 92,  inline-colored caption fontstring
---   name fontstring -- left of chips, right-capped at -200
+--   name fontstring -- one line, up to the chips
+--   needs line      -- under the name, on an item its vendor won't sell yet
 --   icon 16x16     -- left 4
 --   name leading-edge -- left 24
 -- Zone-row anchor budget:
@@ -53,6 +54,18 @@ end
 
 local A = HDG.Constants.ACTIONS
 
+-- An item row is one line, plus a second when its vendor won't sell it yet. The first
+-- line's parts hang off the row's top edge, so they stay put when the second is there.
+local LINE_H, NEEDS_H = 20, 14
+local LINE_MID = -LINE_H / 2
+local HEADER_H = { zone = 22, ahHeader = 22 }   -- taller, for their buttons
+
+-- The one height for a row: the list counts it and the row is drawn at it. When they
+-- differed the end of the list scrolled short, cutting the last row off.
+local function _rowHeight(_index, ed)
+    if HEADER_H[ed.kind] then return HEADER_H[ed.kind] end
+    return ed.needs and LINE_H + NEEDS_H or LINE_H  -- exception(nullable): only an item its vendor won't sell yet
+end
 
 local function _ensureItemChrome(row)
     if row._shoppingItemChromeBuilt then return end
@@ -60,7 +73,7 @@ local function _ensureItemChrome(row)
     -- ARTWORK: above EnsureRowChrome's BACKGROUND fills (zebra/selectedBg).
     local icon = row:CreateTexture(nil, "ARTWORK", nil, 2)
     icon:SetSize(16, 16)
-    icon:SetPoint("LEFT", row, "LEFT", 4, 0)
+    icon:SetPoint("LEFT", row, "TOPLEFT", 4, LINE_MID)
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)  -- trim default icon border
     row._iconTex = icon
 
@@ -68,27 +81,33 @@ local function _ensureItemChrome(row)
     -- produces the |cffXXXXXX[REP]|r |cffXXXXXX[VENDOR]|r etc. composition.
     local chips = row:CreateFontString(nil, "OVERLAY")
     HDG.UI.applyFontRole(chips, "caption")
-    chips:SetPoint("RIGHT", row, "RIGHT", -92, 0)
+    chips:SetPoint("RIGHT", row, "TOPRIGHT", -92, LINE_MID)
     chips:SetJustifyH("RIGHT")
     row._chipsFs = chips
 
     -- Cart-minus (qty -1) at RIGHT -40, communities-chat-icon-minus atlas.
     local minus = HDG.UI:AtlasButton(row, "communities-chat-icon-minus", 14)
-    minus:SetPoint("RIGHT", row, "RIGHT", -40, 0)
+    minus:SetPoint("RIGHT", row, "TOPRIGHT", -40, LINE_MID)
     minus:Hide()
     row._minusBtn = minus
 
     -- Cart-plus (qty +1) at RIGHT -22, communities-chat-icon-plus atlas.
     local plus = HDG.UI:AtlasButton(row, "communities-chat-icon-plus", 14)
-    plus:SetPoint("RIGHT", row, "RIGHT", -22, 0)
+    plus:SetPoint("RIGHT", row, "TOPRIGHT", -22, LINE_MID)
     plus:Hide()
     row._plusBtn = plus
 
     -- Delete X at RIGHT -4, transmog-icon-remove atlas.
     local del = HDG.UI:AtlasButton(row, "transmog-icon-remove", 14)
-    del:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    del:SetPoint("RIGHT", row, "TOPRIGHT", -4, LINE_MID)
     del:Hide()
     row._deleteBtn = del
+
+    local needs = HDG.UI.RowText(row, "caption", "TextWarning", "LEFT")
+    needs:SetPoint("TOPLEFT", row, "TOPLEFT", 24, -LINE_H)
+    needs:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -LINE_H)
+    needs:SetWordWrap(false)
+    row._needsFs = needs
 
     row._shoppingItemChromeBuilt = true
 end
@@ -106,6 +125,7 @@ local function _hideAllChrome(row)
     if row._shoppingItemChromeBuilt then
         row._iconTex:Hide()
         row._chipsFs:SetText("")
+        row._needsFs:SetText("")
         row._minusBtn:Hide()
         row._plusBtn:Hide()
         row._deleteBtn:Hide()
@@ -121,13 +141,13 @@ local function _hideAllChrome(row)
 end
 
 local function _showItemChrome(row, ed)
-    _ensureItemChrome(row)
     -- Icon -- placeholder ? when unresolved (cache will warm + the
     -- session.itemNames.names read re-fires the selector).
     row._iconTex:SetTexture(ed.iconID or HDG.Constants.PLACEHOLDER_ICON)
     row._iconTex:Show()
     -- Chips -- reuse Acquire's exact same renderer (single derivation point).
     row._chipsFs:SetText(HDG.UI.GateChips(ed.itemID))
+    row._needsFs:SetText(ed.needs or "")  -- exception(nullable): only an item its vendor won't sell yet
     -- Wire +/- and X. Only (itemID, npcID) are captured per Configure; qty is NOT
     -- snapshotted -- the buttons dispatch a relative ADJUST_QTY intent so rapid
     -- clicks accumulate against current state (re-render is deferred a frame, so a
@@ -323,6 +343,7 @@ end
 local function _layoutShoppingRow(row)
     HDG.UI:EnsureRowChrome(row)
     local name = HDG.UI.RowText(row, "body", "Text", "LEFT")
+    name:SetWordWrap(false)   -- long names truncate, never wrap onto the needs line
     row._nameFs = name
 
     local right = HDG.UI.RowText(row, "caption", "TextDim", "RIGHT")
@@ -334,7 +355,6 @@ end
 -- Per-kind row configurers (dispatch-table targets; doc cliff #2). Each owns
 -- one ed.kind's height/anchors/text/click.
 local function _configureWishHeaderRow(row, ed)
-    row:SetHeight(20)
     row._nameFs:SetPoint("LEFT", row, "LEFT", 8, 0)
     row._nameFs:SetPoint("RIGHT", row, "RIGHT", -60, 0)
     row._rightFs:SetPoint("RIGHT", row, "RIGHT", -8, 0)
@@ -348,7 +368,6 @@ local function _configureWishHeaderRow(row, ed)
 end
 
 local function _configureZoneRow(row, ed)
-    row:SetHeight(22)
     _ensureZonePin(row)
     row._rightFs:SetPoint("RIGHT", row._zoneMapBtn, "LEFT", -4, 0)
     row._nameFs:SetPoint("LEFT", row, "LEFT", 8, 0)
@@ -364,7 +383,6 @@ local function _configureZoneRow(row, ed)
 end
 
 local function _configureVendorRow(row, ed)
-    row:SetHeight(20)
     row._nameFs:SetPoint("LEFT", row, "LEFT", 16, 0)
     row._nameFs:SetPoint("RIGHT", row, "RIGHT", -80, 0)
     row._rightFs:SetPoint("RIGHT", row, "RIGHT", -8, 0)
@@ -393,12 +411,11 @@ local function _openItem(ed)
 end
 
 local function _configureItemRow(row, ed)
-    row:SetHeight(20)
-    -- Item-shape chrome: icon 16 on left, name after icon, name right-capped at
-    -- -200 (chips + qty + 3 btns budget).
-    row._nameFs:SetPoint("LEFT", row, "LEFT", 24, 0)
-    row._nameFs:SetPoint("RIGHT", row, "RIGHT", -200, 0)
-    row._rightFs:SetPoint("RIGHT", row, "RIGHT", -60, 0)
+    _ensureItemChrome(row)
+    -- Item-shape chrome: icon 16 on left, name after icon, up to the chips.
+    row._nameFs:SetPoint("LEFT", row, "TOPLEFT", 24, LINE_MID)
+    row._nameFs:SetPoint("RIGHT", row._chipsFs, "LEFT", -6, 0)
+    row._rightFs:SetPoint("RIGHT", row, "TOPRIGHT", -60, LINE_MID)
     row._nameFs:SetText(HDG.UI.ItemName(ed.itemID))
     row._rightFs:SetText("x" .. ed.qty)
     -- Stamp itemID on EVERY item row so the tooltip shows Blizzard's full item
@@ -428,7 +445,6 @@ local function _configureItemRow(row, ed)
 end
 
 local function _configureAhHeaderRow(row, ed)
-    row:SetHeight(22)
     row._nameFs:SetPoint("LEFT", row, "LEFT", 8, 0)
     -- Leave space for two buttons (-4 Auctionator, -22 crafting queue) + count (-40).
     row._nameFs:SetPoint("RIGHT", row, "RIGHT", -120, 0)
@@ -471,6 +487,7 @@ local function _shoppingRowFactory(template)
             -- Tooltip stamps (item rows only; _shopVendor on resolved wishItems only).
             row._shopItemID, row._shopVendor, row._shopOpens, row._shopQty = nil, nil, nil, nil
             _hideAllChrome(row)
+            row:SetHeight(_rowHeight(nil, ed))
 
             local handler = _CONFIGURE_SHOPPING_BY_KIND[ed.kind]
             if handler then handler(row, ed) end
@@ -491,7 +508,7 @@ end
 
 HDG.Rows:Register("shoppingRow", {
     font    = "body",
-    height  = 20,
+    height  = _rowHeight,
     factory = _shoppingRowFactory,
     key     = function(ed)
         if ed.kind == "wishHeader" then return "wh" end
