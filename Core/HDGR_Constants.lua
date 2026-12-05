@@ -1331,6 +1331,7 @@ HDG.Constants = {
         DECOR_DESTROY_PROGRESS     = "HDGR_DECOR_DESTROY_PROGRESS",     -- payload: { total, done, name, waiting }  (empty = no run)
         DECOR_PIN_STORED_SORT      = "HDGR_DECOR_PIN_STORED_SORT",      -- payload: { counts = { [variantKey] = stored count } }
         SHOPPING_RESOLVE_VENDORS   = "HDGR_SHOPPING_RESOLVE_VENDORS",   -- payload: { listID, resolutions = {[itemID]=npcID} }
+        SHOPPING_SET_LIST_HEIGHT   = "HDGR_SHOPPING_SET_LIST_HEIGHT",   -- payload: { height }
         SHOPPING_SET_NEIGHBORHOOD  = "HDGR_SHOPPING_SET_NEIGHBORHOOD",  -- payload: { value = "alliance"|"horde" }
         SHOPPING_WIDGET_TOGGLE     = "HDGR_SHOPPING_WIDGET_TOGGLE",
 

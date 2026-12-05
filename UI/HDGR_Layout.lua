@@ -1681,7 +1681,9 @@ local CELL_FIELDS = { col = true, row = true, colSpan = true, rowSpan = true }
 local PANEL_SLOT_NAMES  = { header = true, body = true, footer = true }
 local PANEL_SLOT_FIELDS = { layout = true, chrome = true, padding = true, gap = true, height = true, align = true }
 -- A floating window (HDG.Window) and the slots its frame composes.
-local FLOAT_WINDOW_FIELDS = { slots = true, shown = true, position = true, lazy = true, parent = true }
+local FLOAT_WINDOW_FIELDS = { slots = true, shown = true, position = true, lazy = true, parent = true,
+    resize = true }
+local FLOAT_RESIZE_FIELDS = { binding = true, setAction = true, min = true }
 local FLOAT_POSITION_FIELDS = { default = true, movable = true, binding = true, setAction = true }
 local WINDOW_SLOT_NAMES = { top = true, bottom = true, left = true, right = true, corner = true, fill = true }
 local FLOAT_DEFAULT_FIELDS = { x = true, y = true, relPoint = true }
@@ -1910,6 +1912,17 @@ local function _validateWindowPosition(where, position, err)
     end
 end
 
+-- HDG.Window's grip reads the height through `binding` and dispatches `setAction` (an
+-- ACTIONS key) as it is dragged; the window's view must size itself from the same slot.
+local function _validateWindowResize(where, resize, err)
+    _validateClosedSchema("window resize", where, resize, FLOAT_RESIZE_FIELDS, "FLOAT_RESIZE_FIELDS", err)
+    _checkSelectorName(where .. ".binding", resize.binding, err, true)
+    if not HDG.Constants.ACTIONS[resize.setAction] then
+        err(("%s.setAction = %s is not a key of Constants.ACTIONS"):format(where, tostring(resize.setAction)))
+    end
+    if type(resize.min) ~= "number" then err(("%s needs a numeric min"):format(where)) end
+end
+
 -- A window's slots name the views its frame composes. "@view" is the main
 -- window's open tab; any other view must be standalone, or the main window
 -- would build it as a tab too.
@@ -1937,6 +1950,7 @@ local function _validateFloatingWindow(name, win, views, err)
         err(("%s.parent must be a function returning the parent frame"):format(where))
     end
     if win.position ~= nil then _validateWindowPosition(where .. ".position", win.position, err) end
+    if win.resize ~= nil then _validateWindowResize(where .. ".resize", win.resize, err) end
     if type(win.slots) ~= "table" or win.slots.fill == nil then
         err(("%s.slots.fill is required (the view the window shows)"):format(where))
         return

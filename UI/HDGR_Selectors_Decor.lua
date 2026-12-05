@@ -697,6 +697,23 @@ Selectors:Register("decor.selectedItem.sourceLabel", {
     end,
 })
 
+-- The named vendor's curated note ("Dragonflight Timewalking only"), under the
+-- Collected line; "" for a vendor without one and for decor no vendor sells.
+Selectors:Register("decor.selectedItem.vendorNote", {
+    calls = {"decor.selectedItem"},
+    fn = function(state, ctx)
+        local v = Selectors:Call("decor.selectedItem", state, ctx)
+        if not (v and v.sourceNpcID) then return "" end
+        return HDG.StaticData.VendorAugment:Get(v.sourceNpcID).note or ""  -- exception(nullable): a curated note, on some vendors only
+    end,
+})
+Selectors:Register("decor.selectedItem.hasVendorNote", {
+    calls = {"decor.selectedItem.vendorNote"},
+    fn = function(state, ctx)
+        return Selectors:Call("decor.selectedItem.vendorNote", state, ctx) ~= ""
+    end,
+})
+
 -- Combined Collected / placement status line.
 -- Collection segment: DecorFormat:Collection (ownership + stored + placed).
 -- Placement segment: row.placementLabel (baked at BuildRow). +XP chip when applicable.
@@ -1593,10 +1610,13 @@ Selectors:Register("decor.fortune.entry", {
 
 -- Block visibility: every fortune widget gates on this so the block collapses
 -- for non-special items.
+-- It gives way to the Destroy button: the card above has no room for that and the
+-- vendor's note, and a player destroying a copy is not collecting fortunes to buy one.
 Selectors:Register("decor.fortune.visible", {
-    calls = {"decor.fortune.entry"},
+    calls = {"decor.fortune.entry", "decor.showDestroyButton"},
     fn = function(state, ctx)
         return Selectors:Call("decor.fortune.entry", state, ctx) ~= nil
+            and not Selectors:Call("decor.showDestroyButton", state, ctx)
     end,
 })
 

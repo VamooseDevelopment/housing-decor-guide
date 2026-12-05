@@ -158,6 +158,9 @@ local function NewAccountUI()
         -- neighborhoods are shoppable by either faction, so this is travel
         -- convenience -- it reorders vendors, it never hides one.
         shoppingNeighborhood = "",
+        -- Height of the shopping window under its title bar: the player drags its bottom
+        -- edge (LC.windows.shoppingWindow.resize).
+        shoppingListHeight = 650,
         -- Zone Scanner popup visibility (parallel slot to shoppingWidgetShown).
         -- Flipped by ZONE_POPUP_TOGGLE; also set true by HDGR_ZoneAlertEngine
         -- when a zone-entry alert fires AND zoneScannerPopup is true. Persists
@@ -5510,9 +5513,8 @@ HDG.Actions:Register{ name = "SHOPPING_RESOLVE_VENDORS",
             -- Applies to entries that ALREADY carry an npcID, not just blanks:
             -- flipping the neighborhood toggle has to move a list that was
             -- resolved under the old preference, or the setting would only ever
-            -- affect the next import. The CALLER decides what is safe to move --
-            -- ShoppingController only ever proposes a swap between the two
-            -- housing neighborhoods, so a vendor picked anywhere else stands.
+            -- affect the next import. The CALLER decides what is safe to move
+            -- (ShoppingController's _mayMove), so a vendor picked anywhere else stands.
             if npc and npc ~= entry.npcID then
                 _resolveVendorForEntry(list, i, entry, npc)
             end
@@ -5521,6 +5523,13 @@ HDG.Actions:Register{ name = "SHOPPING_RESOLVE_VENDORS",
     -- =========================================================================
     -- Catalog lifecycle
     -- =========================================================================
+    end }
+
+HDG.Actions:Register{ name = "SHOPPING_SET_LIST_HEIGHT",
+    persists = true, combatUnsafe = false,
+            invalidates = { "account.ui.shoppingListHeight" },
+    reduce = function(state, payload)
+        state.account.ui.shoppingListHeight = payload.height
     end }
 
 HDG.Actions:Register{ name = "SHOPPING_SET_NEIGHBORHOOD",

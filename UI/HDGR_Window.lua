@@ -20,6 +20,11 @@
 --     binding   = "<selector>"    (optional) { x, y } saved position
 --     setAction = "<ACTIONS key>" (optional) dispatched on drag-stop
 --   }
+--   resize = {                     (optional) the player drags the bottom edge
+--     binding   = "<selector>"     the height now; the view's dynamicRows reads the same slot
+--     setAction = "<ACTIONS key>"  dispatched as the edge is dragged, payload { height }
+--     min       = number
+--   }
 --
 -- Lifecycle:
 --   1. Satellite LayoutConfig files declare LC.windows.<name> at file-load.
@@ -43,6 +48,81 @@ local function _eachSatellite(fn)
     for name, win in pairs(windows) do
         if win.shown then fn(name, win) end
     end
+end
+
+-- ===== Resize grip (win.resize) ==============================================
+-- A strip under the window's bottom edge. Dragging it writes the height to the Store and
+-- the window's own refresh lays it out at that height, so the list follows the cursor. The
+-- frame is never sized from here: every refresh sets its size from its view.
+local GRIP_H, GRIP_DROP   = 16, 8     -- half of it hangs below the edge
+local GRIP_LINE_H         = 2
+local GRIP_ATLAS          = "lootroll-resizehandle"   -- Blizzard's loot window handle
+local GRIP_ART_W, GRIP_ART_H = 36, 12
+local GRIP_LEVEL          = 60        -- above the window border overlay (+50)
+
+local function _setHeight(win, height)
+    height = math.floor(math.max(win.resize.min, height) + 0.5)
+    if height == HDG.Selectors:Call(win.resize.binding, HDG.Store:GetState(), {}) then return end
+    HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS[win.resize.setAction], payload = { height = height } })
+end
+
+local function _cursorY(frame)
+    local _, y = _G.GetCursorPosition()
+    return y / frame:GetEffectiveScale()
+end
+
+local function _dropGrip(grip) grip:SetScript("OnUpdate", nil) end
+
+local function _dragGrip(grip)
+    -- Released off the grip, OnMouseUp never comes: ask the button.
+    if not _G.IsMouseButtonDown("LeftButton") then return _dropGrip(grip) end
+    _setHeight(grip._win, grip._fromHeight + grip._fromY - _cursorY(grip))
+end
+
+-- A move leaves the frame anchored by its nearest corner: pin its top, so it grows downward.
+local function _pinTop(frame)
+    local left, top = frame:GetLeft(), frame:GetTop()
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", _G.UIParent, "BOTTOMLEFT", left, top)
+end
+
+local function _grabGrip(grip, button)
+    if button ~= "LeftButton" then return end
+    _pinTop(grip:GetParent())
+    grip._fromY      = _cursorY(grip)
+    grip._fromHeight = HDG.Selectors:Call(grip._win.resize.binding, HDG.Store:GetState(), {})
+    grip:SetScript("OnUpdate", _dragGrip)
+end
+
+local function _buildGrip(frame, win)
+    local grip = CreateFrame("Frame", nil, frame)
+    grip._win = win
+    grip:SetHeight(GRIP_H)
+    grip:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, -GRIP_DROP)
+    grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, -GRIP_DROP)
+    grip:SetFrameLevel(frame:GetFrameLevel() + GRIP_LEVEL)
+    grip:EnableMouse(true)
+    local line = grip:CreateTexture(nil, "ARTWORK")
+    line:SetHeight(GRIP_LINE_H)
+    line:SetPoint("LEFT")
+    line:SetPoint("RIGHT")
+    HDG.Theme:Register(line, "Divider")
+    local art = grip:CreateTexture(nil, "OVERLAY")
+    art:SetSize(GRIP_ART_W, GRIP_ART_H)
+    art:SetPoint("CENTER")
+    art:SetAtlas(GRIP_ATLAS)
+    grip:SetScript("OnEnter", function() HDG.Theme:Register(line, "AccentBar") end)
+    grip:SetScript("OnLeave", function() HDG.Theme:Register(line, "Divider") end)
+    grip:SetScript("OnMouseDown", _grabGrip)
+    grip:SetScript("OnHide", _dropGrip)   -- combat can hide the window mid-drag
+    frame._hdgrGrip = grip
+end
+
+-- A height saved on a taller screen would leave the grip below this one, out of reach.
+local function _fitToScreen(win, frame)
+    local over = frame:GetHeight() - _G.UIParent:GetHeight()
+    if over <= 0 then return end
+    _setHeight(win, HDG.Selectors:Call(win.resize.binding, HDG.Store:GetState(), {}) - over)
 end
 
 -- ===== Frame creation ========================================================
@@ -107,6 +187,7 @@ function W:_CreateOne(name, win)
     -- pattern as the main window: a child frame above content; WindowFrameBorder
     -- shows + stamps chrome.windowBorder when the scheme declares it, else hides.
     HDG.UI.AttachWindowFrameBorder(frame)
+    if win.resize then _buildGrip(frame, win) end
 
     -- Interest set: shown + position binding + the layout's own selectors
     -- (dynamicColumns / visible) + all widget read-closures. Reconciler
@@ -202,6 +283,7 @@ function W:_ReconcileOne(name, invalidation, actionType)
     end
 
     if shouldShow then self:_RefreshOne(name, invalidation, actionType) end
+    if shouldShow and not wasShown and win.resize then _fitToScreen(win, frame) end
 end
 
 -- ===== Boot (called from Init.lua OnEnable) ==================================

@@ -3,7 +3,7 @@
 --
 -- View: shoppingList
 --   columns: { 480 }
---   rows:    { 28 (header), 650 (body) }
+--   rows:    { 28 (header), 650 (body, until the player drags the window's bottom edge) }
 --   cells:   header / body
 --
 -- Panels:
@@ -28,6 +28,7 @@ LC.window.views.shoppingList = {
     height      = "auto",      -- 4 + 28 + 4 + 650 + 4 = 690
     columns     = { 480 },
     rows        = { 28, 650 },
+    dynamicRows = "shopping.windowRows",
     cells       = {
         header = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
         body   = { col = 1, row = 2, colSpan = 1, rowSpan = 1 },
@@ -318,9 +319,11 @@ LC.widgets["shoppingPanel.renameListBtn"] = {
 }
 
 -- ===== Satellite window (HDG-ADR-025 step 5) ===============================
--- shown = shopping.windowVisible (SHOPPING_WIDGET_TOGGLE). No position persistence.
+-- shown = shopping.windowVisible (SHOPPING_WIDGET_TOGGLE). No position persistence; the
+-- height is kept. min leaves the list about five rows.
 LC.windows.shoppingWindow = {
     slots    = { fill = "shoppingList" },
     shown    = "shopping.windowVisible",
     position = { default = { x = 250, y = -180 }, movable = true },
+    resize   = { binding = "shopping.listHeight", setAction = "SHOPPING_SET_LIST_HEIGHT", min = 260 },
 }

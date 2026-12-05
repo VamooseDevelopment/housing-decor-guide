@@ -49,9 +49,13 @@ end
 -- Rank 3 is for a merchant with a spot per side (Jaluu the Generous, one in each
 -- shrine of the Vale): the catalog bake lists both, one side's first for everyone,
 -- so without the player's side a Horde shopping list went to the Alliance shrine.
-local function _otherSide(vendor, side)
-    return (side == "A" or side == "H") and (vendor.side == "A" or vendor.side == "H")
-        and vendor.side ~= side
+
+-- Is a vendor of side `theirs` the other side's, to a player of side `mine`? Each is "A",
+-- "H", "N" (either side) or "" (not known yet): only a vendor of one side is another
+-- side's, and only to a player who has one.
+function HDG.VendorRank.OtherSide(theirs, mine)
+    return (mine == "A" or mine == "H") and (theirs == "A" or theirs == "H")
+        and theirs ~= mine
 end
 
 local function _rank(vendor, preferredMapID, side)
@@ -60,7 +64,7 @@ local function _rank(vendor, preferredMapID, side)
         if vendor.mapID == preferredMapID then return 0 end
         if HDG.Constants.NEIGHBORHOOD_MAP_IDS[vendor.mapID] then return 2 end
     end
-    if _otherSide(vendor, side) then return 3 end
+    if HDG.VendorRank.OtherSide(vendor.side, side) then return 3 end
     return 1
 end
 

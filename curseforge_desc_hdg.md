@@ -18,11 +18,13 @@ New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://ww
 
 ---
 
-## What's New in v3.50.0
+## What's New in v3.51.0
 
-- **The Shopping List says what you still need.** An item its vendor won't sell you yet names the reputation, quest or achievement under its name, and for a reputation, where you are now. Thanks to CombatWombatt23 for the idea.
-- **A quest finished on any of your characters counts.** Shop by Vendor and Find Decor could show a decor's quest as not done when another character had finished it.
-- **Long names in the Shopping List stay on one line.** They used to wrap over the row below or run into the tags.
+- **The Shopping List warns you about the vendor too.** Under a vendor's name it says when they're only there for a Timewalking week or a holiday, or when they only sell to the other faction. Thanks to CombatWombatt23 for the feedback.
+- **The Shopping List can be made taller or shorter.** Drag the handle on its bottom edge; it keeps the height you leave it at. Thanks to CombatWombatt23 for the idea.
+- **The Shopping List sends each character to their own faction's vendor.** Decor with a vendor on each side, such as the High Arakkoan Shelf, stayed with the vendor of whoever added it.
+- **The Decor tab shows a vendor's note.** When there's something to know before you travel, the decor's details say so: Xydan is there for Dragonflight Timewalking only, for example.
+- **Vendor fixes.** Xaldrass's pin is in the right place in The Waking Shores, Sellemental is on the map (the pin is the Mail Tube in Legion's Dalaran), and six neighborhood vendors now say which neighborhood they stand in, such as "Founder's Point only".
 
 ## The Decor Catalog
 
@@ -98,7 +100,7 @@ A companion window injects into Blizzard's House Editor so you can **place decor
 
 ## Tools
 
-- **Shopping** -- a floating, multi-list shopping manager grouped by zone and vendor, with "Waypoint All" and share/import codes. An item you can't buy yet says which reputation, quest or achievement it needs. Click an item to open its recipe, or its Decor entry if it isn't crafted. At a vendor, your lists open beside the vendor window with what your active list wants there, and "Buy All" buys it in one paced pass with gold or any other currency the vendor takes. Right-clicking a vendor's decor opens a quantity picker that shows your House Chest against the limit and how long a buy has left, and can close itself once it's done. Items come off the list as you buy them.
+- **Shopping** -- a floating, multi-list shopping manager grouped by zone and vendor, with "Waypoint All" and share/import codes. An item you can't buy yet says which reputation, quest or achievement it needs, and a vendor says when it's only there for Timewalking or a holiday, or only sells to the other faction. Each character is sent to a vendor their faction can buy from. Drag the bottom edge to make the window taller. Click an item to open its recipe, or its Decor entry if it isn't crafted. At a vendor, your lists open beside the vendor window with what your active list wants there, and "Buy All" buys it in one paced pass with gold or any other currency the vendor takes. Right-clicking a vendor's decor opens a quantity picker that shows your House Chest against the limit and how long a buy has left, and can close itself once it's done. Items come off the list as you buy them.
 - **Zone alerts** -- entering a zone with a decor vendor (selling something you're missing or have listed) can pop a window, ping chat, and play a sound -- each toggle optional. The Zone Scanner window names the zone, shows a vendor's note when you hover its name (such as the Timewalking week that brings it), and a cart tick turns shopping-list matching on or off.
 - **Your Data** -- collection KPIs, achievement progress (decor, coupons, lumber milestones), and full crafting/farming history.
 - **Config** -- multiple color themes with a live preview (including a Winter Veil theme with snow, holly and baubles on the window), UI scaling, and account profiles.
@@ -124,7 +126,7 @@ A companion window injects into Blizzard's House Editor so you can **place decor
 ---
 
 **Author:** Vamoose
-**Version:** 3.50.0
+**Version:** 3.51.0
 **Game Version:** 12.1.5, 12.1.7 (Midnight)
 **Source / Issues:** https://github.com/VamooseDevelopment/housing-decor-guide
 **Discord:** https://discord.gg/RWZaxJaHFP

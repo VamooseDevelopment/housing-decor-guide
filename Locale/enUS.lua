@@ -677,6 +677,8 @@ HDG.Locale:Register("enUS", {
     SHOP_NEEDS_REP          = "Needs %s (you are %s)",
     SHOP_NEEDS_QUEST        = "Needs quest: %s",
     SHOP_NEEDS_ACH          = "Needs achievement: %s",
+    SHOP_VENDOR_ALLIANCE    = "Alliance-only vendor",
+    SHOP_VENDOR_HORDE       = "Horde-only vendor",
     SHOP_NO_LIST            = "(no list)",
     SHOP_OPEN_BTN           = "Open",
     SHOP_WAYPOINT_ALL       = "Waypoint All",

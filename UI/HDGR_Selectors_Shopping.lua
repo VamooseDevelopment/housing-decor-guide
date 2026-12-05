@@ -49,6 +49,19 @@ Selectors:Register("shopping.neighborhood", {
     end,
 })
 
+-- The window's two rows: its title bar, and the list at the height the player dragged it to.
+local TITLE_BAR_H = 28
+Selectors:Register("shopping.listHeight", {
+    reads = { "account.ui.shoppingListHeight" },
+    fn = function(state) return state.account.ui.shoppingListHeight end,
+})
+Selectors:Register("shopping.windowRows", {
+    calls = { "shopping.listHeight" },
+    fn = function(state, ctx)
+        return { TITLE_BAR_H, Selectors:Call("shopping.listHeight", state, ctx) }
+    end,
+})
+
 -- The word beside the toggle. The switch carries the choice in colour, which
 -- is exactly what a colour-blind player cannot read -- so the side is also
 -- named. account.config.locale is declared because this sits on the shopping
@@ -311,6 +324,8 @@ Selectors:Register("shopping.activeListEntries", {
                         x       = meta.x,
                         y       = meta.y,
                         faction = meta.faction,
+                        note    = meta.note,   -- exception(nullable): a curated note, on some vendors only
+                        otherSide = HDG.VendorRank.OtherSide(meta.faction, state.session.identity.factionGroup),
                     } or nil,
                     -- Wishlist (no npcID) render hint: where the catalog says it sells.
                     availableFrom = (not entry.npcID)
@@ -448,14 +463,23 @@ local function _appendAhSection(rows, ah, ahCollapsed)
     end
 end
 
+-- What to know before travelling to a vendor: it belongs to the other side (nothing else
+-- about it matters then), else its curated note ("Dragonflight Timewalking only").
+local ONLY_SIDE = { A = "SHOP_VENDOR_ALLIANCE", H = "SHOP_VENDOR_HORDE" }
+local function _vendorNeedsText(vendor)
+    if vendor.otherSide then return HDG.Locale:Get(ONLY_SIDE[vendor.faction]) end
+    return vendor.note
+end
+
 -- Append vendor header + (when expanded) per-item rows for one vendor.
 local function _appendVendorSection(rows, npcID, v, zoneName, vendorCollapsed)
     local vCollapsed = vendorCollapsed[npcID] == true
     rows[#rows + 1] = {
         kind = "vendor", npcID = npcID,
-        name = v.vendor and v.vendor.name or "?",
+        name = v.vendor.name,
         zone = zoneName, collapsed = vCollapsed,
         itemCount = #v.items,
+        needs = _vendorNeedsText(v.vendor),
     }
     if vCollapsed then return end
     for _, item in ipairs(v.items) do

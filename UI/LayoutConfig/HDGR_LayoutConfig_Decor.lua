@@ -220,6 +220,16 @@ LC.sections["decor.detailMeta"] = {
     gap       = "xs",   -- tightened from "sm": covers the stored+craftable+tagged case (Wishlist now lives in the note column)
     order     = 10,
 }
+-- The vendor's note, under the Collected line. A section, not a widget of detailMeta: it
+-- stands in for the two recipe rows, which fill the card and only crafted decor has
+-- (decor a vendor sells is never headlined as crafted).
+LC.sections["decor.vendorNoteRow"] = {
+    ["in"]    = "decor.detailMeta",
+    layout    = "vertical",
+    height    = 28,
+    order     = 35,
+    visible   = "decor.selectedItem.hasVendorNote",
+}
 LC.sections["decor.noteCard"] = {
     ["in"]    = "decor.detailCardRow",
     layout    = "vertical",
@@ -245,9 +255,10 @@ LC.sections["decor.fortuneRow"] = {
     ["in"]    = "decor.detailBody",
     layout    = "vertical",
     gap       = "xs",
-    height    = 40,   -- FIXED: a height-less section is treated as "fill" (flex) and would
-                      -- steal half of detailBody's slack from the detail cards. 40px fits the
-                      -- 2-line block (header 14 + cells 18 + gap).
+    height    = 34,   -- FIXED: a height-less section is treated as "fill" (flex) and would
+                      -- steal half of detailBody's slack from the detail cards. 34px is the
+                      -- 2-line block (header 14 + cells 18 + gap) and no more: the card above
+                      -- needs the rest for a vendor note.
     order     = 25,
     visible   = "decor.fortune.visible",   -- collapses entirely for non-special items
 }
@@ -597,6 +608,12 @@ LC.widgets["decorDetailPanel.itemSource"] = {
     -- wrap-enabled labels. (auto-height isn't supported for wrapped FontStrings.)
     text = "", wrap = true, height = 28, order = 20,
     binding = "decor.selectedItem.sourceLabel",
+}
+LC.widgets["decorDetailPanel.vendorNote"] = {
+    tooltip = false,
+    kind = "label", role = "TextWarning", ["in"] = "decor.vendorNoteRow", font = "small",
+    text = "", wrap = true, height = 28, order = 10,
+    binding = "decor.selectedItem.vendorNote",
 }
 LC.widgets["decorDetailPanel.itemStatus"] = {
     tooltip = false,

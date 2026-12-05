@@ -45,7 +45,8 @@ end
 --   qty "x12"      -- right 60,  caption fontstring
 --   chips strip    -- right 92,  inline-colored caption fontstring
 --   name fontstring -- one line, up to the chips
---   needs line      -- under the name, on an item its vendor won't sell yet
+--   needs line      -- under the name, on an item its vendor won't sell yet (a vendor
+--                      row has one too, for what to know before travelling there)
 --   icon 16x16     -- left 4
 --   name leading-edge -- left 24
 -- Zone-row anchor budget:
@@ -54,8 +55,9 @@ end
 
 local A = HDG.Constants.ACTIONS
 
--- An item row is one line, plus a second when its vendor won't sell it yet. The first
--- line's parts hang off the row's top edge, so they stay put when the second is there.
+-- An item or vendor row is one line, plus a second when something stands between the
+-- player and buying. The first line's parts hang off the row's top edge, so they stay put
+-- when the second is there.
 local LINE_H, NEEDS_H = 20, 14
 local LINE_MID = -LINE_H / 2
 local HEADER_H = { zone = 22, ahHeader = 22 }   -- taller, for their buttons
@@ -64,7 +66,19 @@ local HEADER_H = { zone = 22, ahHeader = 22 }   -- taller, for their buttons
 -- differed the end of the list scrolled short, cutting the last row off.
 local function _rowHeight(_index, ed)
     if HEADER_H[ed.kind] then return HEADER_H[ed.kind] end
-    return ed.needs and LINE_H + NEEDS_H or LINE_H  -- exception(nullable): only an item its vendor won't sell yet
+    return ed.needs and LINE_H + NEEDS_H or LINE_H  -- exception(nullable): only where something stands in the way
+end
+
+-- The second line, in yellow, under an item's or a vendor's name.
+local function _showNeeds(row, text)
+    if not row._needsFs then
+        local needs = HDG.UI.RowText(row, "caption", "TextWarning", "LEFT")
+        needs:SetPoint("TOPLEFT", row, "TOPLEFT", 24, -LINE_H)
+        needs:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -LINE_H)
+        needs:SetWordWrap(false)
+        row._needsFs = needs
+    end
+    row._needsFs:SetText(text or "")  -- exception(nullable): only where something stands in the way
 end
 
 local function _ensureItemChrome(row)
@@ -103,12 +117,6 @@ local function _ensureItemChrome(row)
     del:Hide()
     row._deleteBtn = del
 
-    local needs = HDG.UI.RowText(row, "caption", "TextWarning", "LEFT")
-    needs:SetPoint("TOPLEFT", row, "TOPLEFT", 24, -LINE_H)
-    needs:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -LINE_H)
-    needs:SetWordWrap(false)
-    row._needsFs = needs
-
     row._shoppingItemChromeBuilt = true
 end
 
@@ -122,10 +130,10 @@ local function _ensureZonePin(row)
 end
 
 local function _hideAllChrome(row)
+    if row._needsFs then row._needsFs:SetText("") end  -- exception(nullable): built by the first item or vendor the row shows
     if row._shoppingItemChromeBuilt then
         row._iconTex:Hide()
         row._chipsFs:SetText("")
-        row._needsFs:SetText("")
         row._minusBtn:Hide()
         row._plusBtn:Hide()
         row._deleteBtn:Hide()
@@ -147,7 +155,7 @@ local function _showItemChrome(row, ed)
     row._iconTex:Show()
     -- Chips -- reuse Acquire's exact same renderer (single derivation point).
     row._chipsFs:SetText(HDG.UI.GateChips(ed.itemID))
-    row._needsFs:SetText(ed.needs or "")  -- exception(nullable): only an item its vendor won't sell yet
+    _showNeeds(row, ed.needs)
     -- Wire +/- and X. Only (itemID, npcID) are captured per Configure; qty is NOT
     -- snapshotted -- the buttons dispatch a relative ADJUST_QTY intent so rapid
     -- clicks accumulate against current state (re-render is deferred a frame, so a
@@ -383,12 +391,13 @@ local function _configureZoneRow(row, ed)
 end
 
 local function _configureVendorRow(row, ed)
-    row._nameFs:SetPoint("LEFT", row, "LEFT", 16, 0)
-    row._nameFs:SetPoint("RIGHT", row, "RIGHT", -80, 0)
-    row._rightFs:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    row._nameFs:SetPoint("LEFT", row, "TOPLEFT", 16, LINE_MID)
+    row._nameFs:SetPoint("RIGHT", row, "TOPRIGHT", -80, LINE_MID)
+    row._rightFs:SetPoint("RIGHT", row, "TOPRIGHT", -8, LINE_MID)
     row._nameFs:SetText(HDG.Theme:ColorCode("semantic.accent")
         .. HDG.UI.CollapsePrefix(ed.collapsed) .. ed.name .. "|r")
     row._rightFs:SetText("(" .. ed.itemCount .. " items)")
+    _showNeeds(row, ed.needs)
     row:SetScript("OnClick", function()
         HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.SHOPPING_TOGGLE_EXPANDED,
             payload = { bucket = "vendors", key = ed.npcID } })
@@ -606,22 +615,24 @@ local function _importShoppingList(value)
     end
 end
 
--- True when moving an entry from one vendor to another only changes WHICH
--- housing neighborhood you walk into -- both ends stand in Founder's Point or
--- Razorwind Shores.
+-- May an entry that already has a vendor be moved to another one? This is the whole
+-- safety rule for re-resolving a list, and there are two moves it allows:
 --
--- This is the whole safety rule for re-resolving a list that already has
--- vendors on it. An entry pointing at a vendor anywhere else was either bought
--- deliberately from that merchant or is only sold there, and the neighborhood
--- toggle has no business moving it. Inside the pair, moving is free: 18
--- merchants stand in both, so it is usually the same person and always the
--- same stock.
-local function _isNeighborhoodMove(fromNpc, toNpc)
+--   * Between the housing neighborhoods. 18 merchants stand in both, so it is usually
+--     the same person and always the same stock: only which one you walk into changes.
+--   * Off the other side's vendor, to one this character can buy from. The list is
+--     account-wide, so a character of the other side moves it back the same way.
+--
+-- An entry pointing at a vendor anywhere else was either bought deliberately from that
+-- merchant or is only sold there, and stays put.
+local function _mayMove(fromNpc, toNpc, side)
     local Aug  = HDG.StaticData.VendorAugment
     local from, to = Aug:Get(fromNpc), Aug:Get(toNpc)
     if not (from and to) then return false end  -- exception(nullable): vendor not in VendorAugment -- unroutable, so not ours to move
     local N = HDG.Constants.NEIGHBORHOOD_MAP_IDS
-    return N[from.mapID] == true and N[to.mapID] == true
+    if N[from.mapID] and N[to.mapID] then return true end
+    local OtherSide = HDG.VendorRank.OtherSide
+    return OtherSide(from.faction, side) and not OtherSide(to.faction, side)
 end
 
 -- Resolve + persist vendor npcIDs for a list's entries, so vendor-buyable items
@@ -631,9 +642,9 @@ end
 -- has swept (sweepGeneration 0 = no baked vendors yet).
 --
 -- Runs for entries that ALREADY have a vendor too, not only blanks: flipping the
--- neighborhood toggle has to move a list that was resolved under the old
--- preference. `_isNeighborhoodMove` is what keeps that from touching anything
--- else on the list.
+-- neighborhood toggle, or logging in on the other side, has to move a list that was
+-- resolved before it. `_mayMove` is what keeps that from touching anything else on
+-- the list.
 function ShoppingController:_EnrichListVendors(listID)
     local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
     if state.session.resolvers.catalog.tick == 0 then return end  -- exception(nullable): catalog not swept yet
@@ -642,13 +653,14 @@ function ShoppingController:_EnrichListVendors(listID)
     local prefFaction  = HDG.Selectors:Call("shopping.neighborhood", state, {})
     local preferredMap = prefFaction
         and HDG.Constants.NEIGHBORHOOD_MAP_BY_FACTION[prefFaction] or nil
+    local side = state.session.identity.factionGroup
     local res, n = {}, 0
     for _, entry in ipairs(list.items) do
         local row = HDG.HousingCatalogObserver:GetRow(entry.itemID)
-        local best = HDG.VendorRank.Pick(row, preferredMap, state.session.identity.factionGroup)
+        local best = HDG.VendorRank.Pick(row, preferredMap, side)
         local npc  = best and best.npcID
         if npc and npc ~= entry.npcID
-           and (not entry.npcID or _isNeighborhoodMove(entry.npcID, npc)) then
+           and (not entry.npcID or _mayMove(entry.npcID, npc, side)) then
             res[entry.itemID] = npc; n = n + 1
         end
     end
