@@ -5,7 +5,7 @@
 -- through Theme / Palette and wire clicks off the row's own envelope):
 --   recipeSourcesListRow   -- profHeader / recipe (By Recipe), expHeader / teacher (By Teacher)
 --   recipeSourcesDetailRow -- the detail's flattened cards: info, section, reagents,
---                             cardHead, line, place, teach, blank
+--                             cardHead, line, place, teach, blank, send (Auctionator)
 -- Click and tooltip handlers are module-level and read what the paint stamped on
 -- the frame (row._ed, button._place ...): rows repaint on every scroll, and a
 -- closure per paint was garbage each time.
@@ -294,7 +294,7 @@ HDG.Rows:Register("recipeSourcesListRow", {
 
 -- ===== Detail rows =========================================================
 
-local DETAIL_HEIGHT = { info = 62, section = 24, reagents = 40, cardHead = 26, place = 24, teach = 36, blank = 60 }
+local DETAIL_HEIGHT = { info = 62, section = 24, reagents = 40, cardHead = 26, place = 24, teach = 36, blank = 60, send = 26 }
 local LINE_HEIGHT, LINE_PAD = 14, 6
 local DETAIL_TEXTS = { "_chip", "_badge", "_main", "_sub", "_third", "_right", "_main2", "_sub2" }
 local INFO_ICON, REAGENT_ICON, TEACH_ICON = 52, 30, 18   -- the info icon fills the 62px info row
@@ -320,6 +320,7 @@ local function _layoutDetailRow(row)
     row._sub2  = HDG.UI.RowText(row, "caption", "TextDim", "LEFT")
     row._btnA  = HDG.UI.RowButton(row, "")
     row._btnB  = HDG.UI.RowButton(row, "")
+    row._btnC  = HDG.UI.RowButton(row, "")   -- the send row's third button
 end
 
 local function _resetButton(b)
@@ -339,6 +340,7 @@ local function _resetDetailRow(row)
     row._icon2:ClearAllPoints()
     _resetButton(row._btnA)
     _resetButton(row._btnB)
+    _resetButton(row._btnC)
     row:SetAlpha(1)
     row._ed = nil
 end
@@ -522,10 +524,57 @@ local function _paintBlank(row, ed)
     row._main:SetText(HDG.Theme:ColorCode("text.dim") .. ed.text .. "|r")
 end
 
+-- ----- send to Auctionator -----
+-- The Auction House's detail: one button per list (selector: _sendRow), right-aligned in
+-- the selector's order. A button at 0 stays, in the disabled look; its tooltip says why.
+
+local SEND_BUTTON_W = { none = 96, mine = 108, all = 60 }
+local SEND_LIST = "HDG Recipes"
+
+local function _onSend(self)
+    local scope = self._scope
+    local n, present = HDG.UI.SendReagentsToAuctionator(SEND_LIST, scope.items)
+    if not present then return HDG.Log:Info("queue", L("RS_AUCTIONATOR_MISSING")) end
+    if n > 0 then HDG.Log:Info("queue", L("RS_SEND_SENT"):format(n)) end
+    if scope.loading > 0 then HDG.Log:Info("queue", L("RS_SEND_LOADING"):format(scope.loading)) end
+end
+
+local function _sendTip(self)
+    return { title = self._title, body = self._scope.tipBody, anchor = "ANCHOR_TOP" }
+end
+
+local function _wireSendButton(b, scope, title)
+    b._scope, b._title = scope, title
+    b:SetSize(SEND_BUTTON_W[scope.key], 18)
+    b:SetText(scope.text)
+    HDG.UI.SetEnabledLook(b, scope.count > 0)
+    HDG.TooltipEngine:Attach(b, _sendTip)
+    b:SetScript("OnClick", _onSend)
+    b:Show()
+end
+
+local function _paintSend(row, ed)
+    HDG.UI.PaintRowChrome(row, false)
+    row._main:SetPoint("LEFT", row, "LEFT", 6, 0)
+    row._main:SetText(ed.label)
+    if not ed.ready then
+        row._right:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+        row._right:SetText(ed.needsText)
+        return
+    end
+    local buttons = { row._btnA, row._btnB, row._btnC }
+    local anchor, point = row, "RIGHT"
+    for i = #ed.scopes, 1, -1 do
+        _wireSendButton(buttons[i], ed.scopes[i], ed.label)
+        buttons[i]:SetPoint("RIGHT", anchor, point, -4, 0)
+        anchor, point = buttons[i], "LEFT"
+    end
+end
+
 local DETAIL_PAINT = {
     info = _paintInfo, section = _paintSection, reagents = _paintReagents,
     cardHead = _paintCardHead, line = _paintLine, place = _paintPlace,
-    teach = _paintTeach, blank = _paintBlank,
+    teach = _paintTeach, blank = _paintBlank, send = _paintSend,
 }
 
 local function _detailRowFactory(_template)

@@ -18,13 +18,10 @@ New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://ww
 
 ---
 
-## What's New in v3.51.0
+## What's New in v3.52.0
 
-- **The Shopping List warns you about the vendor too.** Under a vendor's name it says when they're only there for a Timewalking week or a holiday, or when they only sell to the other faction. Thanks to CombatWombatt23 for the feedback.
-- **The Shopping List can be made taller or shorter.** Drag the handle on its bottom edge; it keeps the height you leave it at. Thanks to CombatWombatt23 for the idea.
-- **The Shopping List sends each character to their own faction's vendor.** Decor with a vendor on each side, such as the High Arakkoan Shelf, stayed with the vendor of whoever added it.
-- **The Decor tab shows a vendor's note.** When there's something to know before you travel, the decor's details say so: Xydan is there for Dragonflight Timewalking only, for example.
-- **Vendor fixes.** Xaldrass's pin is in the right place in The Waking Shores, Sellemental is on the map (the pin is the Mail Tube in Legion's Dalaran), and six neighborhood vendors now say which neighborhood they stand in, such as "Founder's Point only".
+- **Send decor recipes to Auctionator.** In Recipe Sources' By Teacher view, select the Auction House: its details have three buttons. Not learned sends the recipes nobody on your account knows, the button with your character's name sends the ones its professions are missing, and All sends every recipe sold there. Each fills an Auctionator shopping list called "HDG Recipes". Thanks to CombatWombatt23 for the idea.
+- **23 decor recipes now list the Auction House as a source, up from 8.** Every decor recipe that can be traded is included, such as the drops from Heavy Trunks, Eversong Treasures and Voidstorm Treasures.
 
 ## The Decor Catalog
 
@@ -58,7 +55,7 @@ New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://ww
 
 - **Recipes** -- browse craftable decor across professions and expansions. Filter by **Known / Ready / Unknown** -- "Ready" buckets recipes by how much of the materials you already hold, and "Unknown" finds recipes *nobody on your account* has yet. Queue crafts, preview the result in 3D, and see a materials panel (totals or per-recipe, direct or fully raw, bucketed by source) with an AH cost estimate.
 - **Warehouse** -- track lumber and every reagent (bag / bank / warband bank, separately), how much you need for your queue *and* for all uncollected recipes, and a "Used In" cross-reference so you know what's worth farming. Lumber tracker auto-pops when you harvest lumber. Hovering any material lists every character holding some, so you know where your stock actually is. A title-bar badge tracks your account-wide Essence of Lumber, with a per-character mouseover.
-- **Recipe Sources** -- where to learn every decor recipe: every trainer, vendor, drop and quest with prices, rep requirements, waypoints and a map, filters by profession, expansion, source, zone, reputation and currency, and a By Teacher view with what each trainer and vendor teaches and which of your alts need training.
+- **Recipe Sources** -- where to learn every decor recipe: every trainer, vendor, drop and quest with prices, rep requirements, waypoints and a map, filters by profession, expansion, source, zone, reputation and currency, and a By Teacher view with what each trainer and vendor teaches and which of your alts need training. The recipes sold on the Auction House go to Auctionator as a shopping list: the ones nobody on your account knows, the ones your character's professions are missing, or all of them.
 - **Alts** -- an account-wide grid of your best skill in every profession across every expansion, with per-character detail and decor-recipe completeness so you always know which alt to log in.
 
 ## Lumber Tracker & Radar
@@ -126,7 +123,7 @@ A companion window injects into Blizzard's House Editor so you can **place decor
 ---
 
 **Author:** Vamoose
-**Version:** 3.51.0
+**Version:** 3.52.0
 **Game Version:** 12.1.5, 12.1.7 (Midnight)
 **Source / Issues:** https://github.com/VamooseDevelopment/housing-decor-guide
 **Discord:** https://discord.gg/RWZaxJaHFP

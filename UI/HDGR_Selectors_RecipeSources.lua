@@ -228,7 +228,8 @@ end
 local function _buildSource(src, prof, b)
     local s = { kind = src.kind, label = _kindLabel(src.kind), tier = src.tier,
                 costText = HDG.Format.FormatRecipeCost(src), costKeys = _costKeys(src),
-                factionID = src.factionID, minRep = src.minRep, questID = src.questID, notes = src.notes }
+                factionID = src.factionID, minRep = src.minRep, questID = src.questID, notes = src.notes,
+                recipeItem = src.recipeItem }   -- an auction source's item: what Auctionator searches for
     if src.factionID then  -- exception(optional): most sources carry no rep gate
         s.repName = HDG.Constants.REP_FACTIONS[src.factionID].name   -- strict: Phase 1 added every augment faction
     end
@@ -1268,7 +1269,7 @@ Selectors:Register("recipeSources.hasCurrentZones", {
 -- ============================================================================
 -- Detail: one scrollbox of rows, each card flattened into rows
 -- ============================================================================
--- kinds: info, section, reagents, cardHead, line, place, teach, blank.
+-- kinds: info, section, reagents, cardHead, line, place, teach, blank, send.
 -- A line's `tone` picks its color in the row factory (text / dim / rep / met / quest /
 -- miss) and `lines` sizes it for wrapped text. A cardHead or place carrying map fields
 -- shows Waypoint / Map.
@@ -1590,17 +1591,89 @@ local function _appendTeaches(rows, t, K)
     for _, r in ipairs(list) do rows[#rows + 1] = _teachRow(r, K) end
 end
 
+-- ----- Send to Auctionator (the Auction House's detail) -----
+-- Three buttons, each sending the AH's recipe items as one Auctionator shopping list:
+--   none -- nobody on the account knows the recipe
+--   mine -- this character's professions, not known by this character. Its professions
+--           are the ones HDG holds for it: a window opened, or a decor recipe the
+--           spellbook pass filed (ProfessionScanner), so the tooltip names them.
+--   all  -- every recipe the AH sells
+-- Auctionator searches by name, so each item's name comes through ItemNameResolver in
+-- the client's language; one still loading is counted, not sent.
+
+local SEND_SCOPES = { "none", "mine", "all" }
+
+local function _inSendScope(key, m, K, mine)
+    if key == "none" then return _knownState(K, m.itemID) == "none" end
+    if key == "mine" then return mine[m.profession] == true and not K.mine[m.itemID] end
+    return true
+end
+
+local function _profList(mine)
+    local names = {}
+    for name in pairs(mine) do names[#names + 1] = name end
+    table.sort(names)
+    return table.concat(names, ", ")
+end
+
+-- The tooltip's first line says what the button sends; the item names follow.
+local function _sendIntro(key, charName, mine)
+    if key == "mine" then
+        if next(mine) == nil then return HDG.Locale:Get("RS_SEND_TIP_MINE_NONE"):format(charName) end
+        return HDG.Locale:Get("RS_SEND_TIP_MINE"):format(charName, _profList(mine))
+    end
+    return HDG.Locale:Get(key == "none" and "RS_SEND_TIP_NONE" or "RS_SEND_TIP_ALL")
+end
+
+local function _addSendItem(scope, r)
+    local name, resolved = HDG.ItemNameResolver:ResolveName(r.source.recipeItem)
+    scope.count = scope.count + 1
+    if not resolved then
+        scope.loading = scope.loading + 1
+        return
+    end
+    scope.items[#scope.items + 1] = { id = r.source.recipeItem, qty = 1 }
+    scope.names[#scope.names + 1] = name
+end
+
+local function _sendScope(key, list, K, mine, charName)
+    local scope = { key = key, count = 0, loading = 0, items = {}, names = {} }
+    for _, r in ipairs(list) do
+        if _inSendScope(key, r.model, K, mine) then _addSendItem(scope, r) end
+    end
+    local label = key == "mine" and charName or HDG.Locale:Get(key == "none" and "RS_SEND_NOT_LEARNED" or "RS_SEND_ALL")
+    scope.text = HDG.Locale:Get("RS_SEND_COUNT"):format(label, scope.count)
+    scope.tipBody = _sendIntro(key, charName, mine)
+    if #scope.names > 0 then scope.tipBody = scope.tipBody .. "\n\n" .. table.concat(scope.names, "\n") end
+    return scope
+end
+
+local function _byModelName(a, b) return _byName(a.model, b.model) end
+
+local function _sendRow(state, t, K)
+    local list = { unpack(t.recipes) }
+    table.sort(list, _byModelName)
+    local mine, charName = _myProfessions(state), state.session.identity.name
+    local scopes = {}
+    for i, key in ipairs(SEND_SCOPES) do scopes[i] = _sendScope(key, list, K, mine, charName) end
+    return { kind = "send", key = "send", label = HDG.Locale:Get("RS_SEND_TO_AUCTIONATOR"),
+             ready = state.session.prices.auctionatorLoaded, needsText = HDG.Locale:Get("RS_SEND_NEEDS_AUCTIONATOR"),
+             scopes = scopes }
+end
+
 Selectors:Register("recipeSources.teacherDetailRows", {
-    reads = { "session.resolvers.staticData.tick" },
+    reads = { "session.resolvers.staticData.tick", "session.itemNames.names", "session.prices.auctionatorLoaded",
+              "session.identity.name", "session.identity.charKey", "account.characters.*.professions" },
     calls = { "recipeSources.selectedTeacher", "recipeSources.charsNeedingByProfExp", "recipeSources.topDecorCrafterByProf",
               "recipes.knowledge" },
     fn = function(state, ctx)
         local t = Selectors:Call("recipeSources.selectedTeacher", state, ctx)
         if not t then return { _blankRow("RS_PICK_TEACHER") } end
-        local rows = {}
+        local rows, K = {}, Selectors:Call("recipes.knowledge", state, ctx)
         _appendTeacherCard(rows, t, Selectors:Call("recipeSources.charsNeedingByProfExp", state, ctx),
             Selectors:Call("recipeSources.topDecorCrafterByProf", state, ctx))
-        _appendTeaches(rows, t, Selectors:Call("recipes.knowledge", state, ctx))
+        if t.kind == "auction" then rows[#rows + 1] = _sendRow(state, t, K) end
+        _appendTeaches(rows, t, K)
         return rows
     end,
 })

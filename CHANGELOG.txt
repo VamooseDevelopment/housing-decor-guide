@@ -1,3 +1,21 @@
+## [3.52.0] - 2026-12-09 (December 2026)
+
+### Added
+- **Send decor recipes to Auctionator.** In Recipe Sources' By Teacher view, select the Auction
+  House: its details have three buttons. Not learned sends the recipes nobody on your account
+  knows, the button with your character's name sends the ones its professions are missing, and
+  All sends every recipe sold there. Each fills an Auctionator shopping list called "HDG
+  Recipes". Thanks to CombatWombatt23 for the idea.
+
+### Changed
+- **23 decor recipes now list the Auction House as a source, up from 8.** Every decor recipe that
+  can be traded is included, such as the drops from Heavy Trunks, Eversong Treasures and
+  Voidstorm Treasures.
+
+### Fixed
+- **Entropic Illuminant's note no longer says the recipe binds when picked up.** It can be traded
+  and is sold on the Auction House.
+
 ## [3.51.0] - 2026-12-05 (December 2026)
 
 ### Added
