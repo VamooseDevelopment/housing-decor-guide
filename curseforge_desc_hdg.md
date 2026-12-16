@@ -18,10 +18,14 @@ New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://ww
 
 ---
 
-## What's New in v3.52.0
+## What's New in v3.53.0
 
-- **Send decor recipes to Auctionator.** In Recipe Sources' By Teacher view, select the Auction House: its details have three buttons. Not learned sends the recipes nobody on your account knows, the button with your character's name sends the ones its professions are missing, and All sends every recipe sold there. Each fills an Auctionator shopping list called "HDG Recipes". Thanks to CombatWombatt23 for the idea.
-- **23 decor recipes now list the Auction House as a source, up from 8.** Every decor recipe that can be traded is included, such as the drops from Heavy Trunks, Eversong Treasures and Voidstorm Treasures.
+- **The 179 decor new in 12.1.7 are in Housing Decor Guide's own data.** All but two have their full style: the Styles tab filters them by colour, material, culture, mood and room, and the decor search finds them by what they look like. The Feast of Winter Veil pieces are under Winter Veil in the Decor tab's Seasonal filter.
+- **Decor Quests has the quests behind eight decor rewards new in 12.1.7**, among them The Coreway Advance in Khaz Algar, Up to the Citadel in Twilight Highlands and four druid artifact chains, marked Druid only.
+- **Decor recipes match 12.1.7.** 25 Alchemy decor recipes need fewer reagents, and Mogul's plans and profits use the new amounts. Arcanist's Research Board, new in 12.1.7, is in the recipe lists, taught by Professor Pallin in Dalaran.
+- **House > Pets knows the five battle pets new in 12.1.7**, with their sizes.
+- **Golden Lotus and Army of the Light decor shows your reputation progress**, like other reputation decor.
+- **Housing Decor Guide is filed under Housing in the game's AddOns list**, in the client's own language.
 
 ## The Decor Catalog
 
@@ -123,7 +127,7 @@ A companion window injects into Blizzard's House Editor so you can **place decor
 ---
 
 **Author:** Vamoose
-**Version:** 3.52.0
+**Version:** 3.53.0
 **Game Version:** 12.1.5, 12.1.7 (Midnight)
 **Source / Issues:** https://github.com/VamooseDevelopment/housing-decor-guide
 **Discord:** https://discord.gg/RWZaxJaHFP

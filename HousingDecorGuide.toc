@@ -2,11 +2,21 @@
 ## Title: Vamoose's Housing Decor Guide
 ## Notes: Track, craft, preview, and acquire housing decorations across all professions
 ## Author: Vamoose
-## Version: 3.52.0
+## Version: 3.53.0
 ## SavedVariables: HDG_DB
 ## SavedVariablesPerCharacter: HDG_DB_CURRENT_PROFILE
 ## IconTexture: Interface\AddOns\HousingDecorGuide\textures\Vamoose_HDG_400_trans
-## Category-enUS: Housing
+## Category: Housing
+## Category-deDE: Behausung
+## Category-esES: Hogares
+## Category-esMX: Viviendas
+## Category-frFR: Logis
+## Category-itIT: Alloggi
+## Category-koKR: 하우징
+## Category-ptBR: Moradia
+## Category-ruRU: Жилье
+## Category-zhCN: 住宅
+## Category-zhTW: 房屋
 ## DefaultState: enabled
 ## AddonCompartmentFunc: HDGR_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: HDGR_OnAddonCompartmentEnter

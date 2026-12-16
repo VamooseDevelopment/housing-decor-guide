@@ -1,3 +1,32 @@
+## [3.53.0] - 2026-12-17 (December 2026)
+
+### Changed
+- **The 179 decor new in 12.1.7 are in Housing Decor Guide's own data.** All but two have their
+  full style: the Styles tab filters them by colour, material, culture, mood and room, and the
+  decor search finds them by what they look like. Shifty Chest and The Ornament of Midnight are
+  still read from their names. The Feast of Winter Veil pieces are under Winter Veil in the Decor
+  tab's Seasonal filter.
+- **Decor Quests has the quests behind eight decor rewards new in 12.1.7.** The Coreway Advance in
+  Khaz Algar, Up to the Citadel in Twilight Highlands, A Sledgehammer of a Solution, and four
+  druid artifact chains (Claws of Ursoc, Fangs of Ashamane, Scythe of Elune, G'Hanir, the Mother
+  Tree), marked Druid only.
+- **Decor recipes match 12.1.7.** 25 Alchemy decor recipes need fewer reagents (the Stoppered
+  Black Potion takes 3 Ironwood Lumber, down from 10), and Mogul's plans and profits use the new
+  amounts. Arcanist's Research Board, new in 12.1.7, is in the recipe lists, taught by Professor
+  Pallin in Dalaran. Rusting Bolted Bench and Shredderwheel Storage Chest now need Blacksmithing 80
+  and cost 200 gold to learn. Draenethyst String Lights names its seller on both sides: Ged'kah in
+  Warspear and Bob in Stormshield.
+- **House > Pets knows the five battle pets new in 12.1.7.** Slayer's Faithful Tracker,
+  Inquisitor's Messenger, Hex-Cursed Manifestation and Zyg'ee from the Talebound, and the Petite
+  Snow Buddy, with their sizes. Jingles and the Timeless Mechanical Dragonling get a size for the
+  first time.
+- **Golden Lotus and Army of the Light decor shows your reputation progress.** Their decor, sold by
+  Jaluu the Generous in the Vale of Eternal Blossoms and Vindicator Jaelaana on Argus, shows where
+  you stand with the reputation, like other reputation decor.
+- **Housing Decor Guide is filed under Housing in the game's AddOns list,** in the client's own
+  language (Behausung in German), so it sits with other housing addons whatever language the game
+  is in.
+
 ## [3.52.0] - 2026-12-09 (December 2026)
 
 ### Added

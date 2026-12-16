@@ -1321,7 +1321,7 @@ HDG.Constants = {
         SHOPPING_LIST_ACTIVATE     = "HDGR_SHOPPING_LIST_ACTIVATE",     -- payload: { id }
         SHOPPING_LIST_CLEAR        = "HDGR_SHOPPING_LIST_CLEAR",        -- payload: { id }
         SHOPPING_LIST_SET_META     = "HDGR_SHOPPING_LIST_SET_META",     -- payload: { id, key, value }
-        SHOPPING_LIST_IMPORT       = "HDGR_SHOPPING_LIST_IMPORT",       -- payload: { encoded }
+        SHOPPING_LIST_IMPORT       = "HDGR_SHOPPING_LIST_IMPORT",       -- payload: { encoded, name? }  (name: the public API's list name, kept whole)
         SHOPPING_ITEM_ADD          = "HDGR_SHOPPING_ITEM_ADD",          -- payload: { listID?, itemID, npcID?, qty? }
         SHOPPING_TOGGLE_EXPANDED   = "HDGR_SHOPPING_TOGGLE_EXPANDED",   -- payload: { bucket = "zones"|"vendors"|"wishList", key? }
         SHOPPING_ITEM_REMOVE       = "HDGR_SHOPPING_ITEM_REMOVE",       -- payload: { listID?, itemID, npcID? }
@@ -1804,6 +1804,7 @@ HDG.Constants.REP_FACTIONS = {
     [2766] = { name = "Brawl'gar Arena",            faction = "H", friendship = true },  -- the Brawler's Guild's ranks, Horde's (Alliance's is 2767); verified Faction.db2 2026-12-01
 
     -- Neutral (both factions)
+    [1269] = { name = "The Golden Lotus",           faction = "N" },  -- Faction.db2 says "Golden Lotus"; the catalog text, which this name matches, says "The Golden Lotus" (2026-12-16)
     [1271] = { name = "Order of the Cloud Serpent", faction = "N" },
     [1273] = { name = "Jogu the Drunk",             faction = "N" },
     [1275] = { name = "Ella",                       faction = "N" },
@@ -1814,6 +1815,7 @@ HDG.Constants.REP_FACTIONS = {
     [1828] = { name = "Highmountain Tribe",         faction = "N" },
     [1859] = { name = "The Nightfallen",            faction = "N" },
     [1883] = { name = "Dreamweavers",               faction = "N" },
+    [2165] = { name = "Army of the Light",          faction = "N" },  -- the 12.1.7 Lightforged decor at Vindicator Jaelaana; verified Faction.db2 12.1.7.71423
     [2391] = { name = "Rustbolt Resistance",        faction = "N" },
     [2507] = { name = "Dragonscale Expedition",     faction = "N" },
     [2510] = { name = "Valdrakken Accord",          faction = "N" },

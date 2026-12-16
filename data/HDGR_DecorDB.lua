@@ -16,11 +16,11 @@ HDGR_DecorDB = {
         expansion = "Classic Alchemy",
         expansionID = 2485,
         reagents = {
-            [245586] = { name = "Ironwood Lumber", qty = 40 },
-            [12808] = { name = "Essence of Undeath", qty = 16 },
-            [12360] = { name = "Arcanite Bar", qty = 12 },
-            [13468] = { name = "Black Lotus", qty = 8 },
             [3371] = { name = "Crystal Vial", qty = 6 },
+            [12360] = { name = "Arcanite Bar", qty = 2 },
+            [12808] = { name = "Essence of Undeath", qty = 3 },
+            [13468] = { name = "Black Lotus", qty = 1 },
+            [245586] = { name = "Ironwood Lumber", qty = 8 },
         },
     },
     [56118] = { -- Stoppered Black Potion
@@ -33,10 +33,10 @@ HDGR_DecorDB = {
         expansion = "Classic Alchemy",
         expansionID = 2485,
         reagents = {
-            [245586] = { name = "Ironwood Lumber", qty = 10 },
-            [20520] = { name = "Dark Rune", qty = 2 },
             [2325] = { name = "Black Dye", qty = 2 },
             [3371] = { name = "Crystal Vial", qty = 1 },
+            [20520] = { name = "Dark Rune", qty = 1 },
+            [245586] = { name = "Ironwood Lumber", qty = 3 },
         },
     },
     -- EXPANSION: Outland Alchemy
@@ -50,10 +50,10 @@ HDGR_DecorDB = {
         expansion = "Outland Alchemy",
         expansionID = 2484,
         reagents = {
-            [242691] = { name = "Olemba Lumber", qty = 6 },
-            [34440] = { name = "Mad Alchemist's Potion", qty = 5 },
-            [23449] = { name = "Khorium Bar", qty = 4 },
             [3371] = { name = "Crystal Vial", qty = 1 },
+            [23449] = { name = "Khorium Bar", qty = 1 },
+            [34440] = { name = "Mad Alchemist's Potion", qty = 2 },
+            [242691] = { name = "Olemba Lumber", qty = 3 },
         },
     },
     [57004] = { -- Shadow Council Torch
@@ -66,10 +66,10 @@ HDGR_DecorDB = {
         expansion = "Outland Alchemy",
         expansionID = 2484,
         reagents = {
-            [242691] = { name = "Olemba Lumber", qty = 16 },
-            [22861] = { name = "Flask of Blinding Light", qty = 4 },
-            [23573] = { name = "Hardened Adamantite Bar", qty = 3 },
-            [21884] = { name = "Primal Fire", qty = 4 },
+            [21884] = { name = "Primal Fire", qty = 2 },
+            [22861] = { name = "Flask of Blinding Light", qty = 2 },
+            [23573] = { name = "Hardened Adamantite Bar", qty = 1 },
+            [242691] = { name = "Olemba Lumber", qty = 6 },
         },
     },
     [57003] = { -- Stranglekelp Sack
@@ -82,9 +82,9 @@ HDGR_DecorDB = {
         expansion = "Outland Alchemy",
         expansionID = 2484,
         reagents = {
-            [242691] = { name = "Olemba Lumber", qty = 8 },
-            [3820] = { name = "Stranglekelp", qty = 10 },
-            [21840] = { name = "Bolt of Netherweave", qty = 4 },
+            [3820] = { name = "Stranglekelp", qty = 6 },
+            [21840] = { name = "Bolt of Netherweave", qty = 3 },
+            [242691] = { name = "Olemba Lumber", qty = 4 },
         },
     },
     [57005] = { -- Arakkoan Alchemist's Bottle
@@ -97,10 +97,10 @@ HDGR_DecorDB = {
         expansion = "Outland Alchemy",
         expansionID = 2484,
         reagents = {
-            [242691] = { name = "Olemba Lumber", qty = 10 },
-            [22789] = { name = "Terocone", qty = 5 },
-            [22785] = { name = "Felweed", qty = 3 },
             [3371] = { name = "Crystal Vial", qty = 1 },
+            [22785] = { name = "Felweed", qty = 3 },
+            [22789] = { name = "Terocone", qty = 3 },
+            [242691] = { name = "Olemba Lumber", qty = 5 },
         },
     },
     [57006] = { -- Arakkoan Alchemist's Concoction
@@ -113,11 +113,11 @@ HDGR_DecorDB = {
         expansion = "Outland Alchemy",
         expansionID = 2484,
         reagents = {
-            [242691] = { name = "Olemba Lumber", qty = 15 },
-            [22794] = { name = "Fel Lotus", qty = 2 },
-            [22793] = { name = "Mana Thistle", qty = 7 },
-            [22791] = { name = "Netherbloom", qty = 6 },
             [3371] = { name = "Crystal Vial", qty = 1 },
+            [22791] = { name = "Netherbloom", qty = 3 },
+            [22793] = { name = "Mana Thistle", qty = 3 },
+            [22794] = { name = "Fel Lotus", qty = 1 },
+            [242691] = { name = "Olemba Lumber", qty = 5 },
         },
     },
     -- EXPANSION: Northrend Alchemy
@@ -131,12 +131,12 @@ HDGR_DecorDB = {
         expansion = "Northrend Alchemy",
         expansionID = 2483,
         reagents = {
-            [251762] = { name = "Coldwind Lumber", qty = 40 },
-            [40077] = { name = "Crazy Alchemist's Potion", qty = 5 },
-            [33447] = { name = "Runic Healing Potion", qty = 10 },
-            [36908] = { name = "Frost Lotus", qty = 5 },
-            [35625] = { name = "Eternal Life", qty = 2 },
+            [33447] = { name = "Runic Healing Potion", qty = 4 },
+            [35625] = { name = "Eternal Life", qty = 1 },
+            [36908] = { name = "Frost Lotus", qty = 2 },
+            [40077] = { name = "Crazy Alchemist's Potion", qty = 4 },
             [43102] = { name = "Frozen Orb", qty = 1 },
+            [251762] = { name = "Coldwind Lumber", qty = 12 },
         },
     },
     [56367] = { -- San'layn Blood Orb
@@ -149,11 +149,11 @@ HDGR_DecorDB = {
         expansion = "Northrend Alchemy",
         expansionID = 2483,
         reagents = {
-            [251762] = { name = "Coldwind Lumber", qty = 20 },
-            [36905] = { name = "Lichbloom", qty = 10 },
-            [35627] = { name = "Eternal Shadow", qty = 4 },
-            [36908] = { name = "Frost Lotus", qty = 3 },
             [3371] = { name = "Crystal Vial", qty = 1 },
+            [35627] = { name = "Eternal Shadow", qty = 3 },
+            [36905] = { name = "Lichbloom", qty = 8 },
+            [36908] = { name = "Frost Lotus", qty = 1 },
+            [251762] = { name = "Coldwind Lumber", qty = 8 },
         },
     },
     -- EXPANSION: Cataclysm Alchemy
@@ -167,11 +167,11 @@ HDGR_DecorDB = {
         expansion = "Cataclysm Alchemy",
         expansionID = 2482,
         reagents = {
-            [251764] = { name = "Ashwood Lumber", qty = 30 },
-            [54849] = { name = "Obsidium Bar", qty = 16 },
-            [52326] = { name = "Volatile Water", qty = 40 },
-            [56850] = { name = "Deepstone Oil", qty = 6 },
+            [52326] = { name = "Volatile Water", qty = 15 },
+            [54849] = { name = "Obsidium Bar", qty = 10 },
+            [56850] = { name = "Deepstone Oil", qty = 4 },
             [69237] = { name = "Living Ember", qty = 1 },
+            [251764] = { name = "Ashwood Lumber", qty = 15 },
         },
     },
     [56864] = { -- Gilnean Green Potion
@@ -184,11 +184,11 @@ HDGR_DecorDB = {
         expansion = "Cataclysm Alchemy",
         expansionID = 2482,
         reagents = {
-            [251764] = { name = "Ashwood Lumber", qty = 10 },
-            [52329] = { name = "Volatile Life", qty = 5 },
-            [52988] = { name = "Whiptail", qty = 5 },
-            [52985] = { name = "Azshara's Veil", qty = 3 },
             [3371] = { name = "Crystal Vial", qty = 1 },
+            [52329] = { name = "Volatile Life", qty = 2 },
+            [52985] = { name = "Azshara's Veil", qty = 2 },
+            [52988] = { name = "Whiptail", qty = 2 },
+            [251764] = { name = "Ashwood Lumber", qty = 3 },
         },
     },
     -- EXPANSION: Pandaria Alchemy
@@ -202,11 +202,11 @@ HDGR_DecorDB = {
         expansion = "Pandaria Alchemy",
         expansionID = 2481,
         reagents = {
-            [251763] = { name = "Bamboo Lumber", qty = 16 },
-            [72234] = { name = "Green Tea Leaf", qty = 12 },
-            [76098] = { name = "Master Mana Potion", qty = 5 },
-            [72238] = { name = "Golden Lotus", qty = 3 },
             [3371] = { name = "Crystal Vial", qty = 1 },
+            [72234] = { name = "Green Tea Leaf", qty = 8 },
+            [72238] = { name = "Golden Lotus", qty = 2 },
+            [76098] = { name = "Master Mana Potion", qty = 4 },
+            [251763] = { name = "Bamboo Lumber", qty = 10 },
         },
     },
     [56054] = { -- Pandaren Alchemist's Retort
@@ -219,10 +219,10 @@ HDGR_DecorDB = {
         expansion = "Pandaria Alchemy",
         expansionID = 2481,
         reagents = {
-            [251763] = { name = "Bamboo Lumber", qty = 6 },
-            [72096] = { name = "Ghost Iron Bar", qty = 6 },
-            [72237] = { name = "Rain Poppy", qty = 8 },
-            [76061] = { name = "Spirit of Harmony", qty = 2 },
+            [72096] = { name = "Ghost Iron Bar", qty = 4 },
+            [72237] = { name = "Rain Poppy", qty = 4 },
+            [76061] = { name = "Spirit of Harmony", qty = 1 },
+            [251763] = { name = "Bamboo Lumber", qty = 5 },
         },
     },
     -- EXPANSION: Draenor Alchemy
@@ -236,10 +236,10 @@ HDGR_DecorDB = {
         expansion = "Draenor Alchemy",
         expansionID = 2480,
         reagents = {
-            [251766] = { name = "Shadowmoon Lumber", qty = 25 },
-            [127759] = { name = "Felblight", qty = 15 },
-            [109119] = { name = "True Iron Ore", qty = 10 },
-            [108996] = { name = "Alchemical Catalyst", qty = 20 },
+            [108996] = { name = "Alchemical Catalyst", qty = 8 },
+            [109119] = { name = "True Iron Ore", qty = 6 },
+            [127759] = { name = "Felblight", qty = 8 },
+            [251766] = { name = "Shadowmoon Lumber", qty = 12 },
         },
     },
     [56035] = { -- Wine Barrel
@@ -252,10 +252,10 @@ HDGR_DecorDB = {
         expansion = "Draenor Alchemy",
         expansionID = 2480,
         reagents = {
-            [251766] = { name = "Shadowmoon Lumber", qty = 16 },
-            [113262] = { name = "Sorcerous Water", qty = 6 },
+            [108996] = { name = "Alchemical Catalyst", qty = 4 },
+            [113262] = { name = "Sorcerous Water", qty = 4 },
             [117454] = { name = "Gorgrond Grapes", qty = 6 },
-            [108996] = { name = "Alchemical Catalyst", qty = 10 },
+            [251766] = { name = "Shadowmoon Lumber", qty = 12 },
         },
     },
     -- EXPANSION: Legion Alchemy
@@ -269,11 +269,11 @@ HDGR_DecorDB = {
         expansion = "Legion Alchemy",
         expansionID = 2479,
         reagents = {
-            [251767] = { name = "Fel-Touched Lumber", qty = 50 },
-            [124461] = { name = "Demonsteel Bar", qty = 25 },
-            [124106] = { name = "Felwort", qty = 5 },
-            [127835] = { name = "Ancient Mana Potion", qty = 15 },
-            [127838] = { name = "Sylvan Elixir", qty = 20 },
+            [124106] = { name = "Felwort", qty = 4 },
+            [124461] = { name = "Demonsteel Bar", qty = 8 },
+            [127835] = { name = "Ancient Mana Potion", qty = 10 },
+            [127838] = { name = "Sylvan Elixir", qty = 10 },
+            [251767] = { name = "Fel-Touched Lumber", qty = 20 },
         },
     },
     [56166] = { -- Starry Scrying Pool
@@ -286,10 +286,10 @@ HDGR_DecorDB = {
         expansion = "Legion Alchemy",
         expansionID = 2479,
         reagents = {
-            [251767] = { name = "Fel-Touched Lumber", qty = 18 },
-            [124440] = { name = "Arkhana", qty = 12 },
             [124105] = { name = "Starlight Rose", qty = 2 },
+            [124440] = { name = "Arkhana", qty = 8 },
             [127835] = { name = "Ancient Mana Potion", qty = 5 },
+            [251767] = { name = "Fel-Touched Lumber", qty = 12 },
         },
     },
     -- EXPANSION: Kul Tiran Alchemy / Zandalari Alchemy
@@ -303,10 +303,10 @@ HDGR_DecorDB = {
         expansion = "Kul Tiran Alchemy / Zandalari Alchemy",
         expansionID = 2478,
         reagents = {
-            [251768] = { name = "Darkpine Lumber", qty = 5 },
             [3371] = { name = "Crystal Vial", qty = 1 },
-            [152511] = { name = "Sea Stalk", qty = 8 },
-            [152576] = { name = "Tidespray Linen", qty = 4 },
+            [152511] = { name = "Sea Stalk", qty = 6 },
+            [152576] = { name = "Tidespray Linen", qty = 2 },
+            [251768] = { name = "Darkpine Lumber", qty = 3 },
         },
     },
     [56165] = { -- Zandalari Bottle Shipment
@@ -319,9 +319,9 @@ HDGR_DecorDB = {
         expansion = "Kul Tiran Alchemy / Zandalari Alchemy",
         expansionID = 2478,
         reagents = {
-            [251768] = { name = "Darkpine Lumber", qty = 12 },
             [3371] = { name = "Crystal Vial", qty = 3 },
-            [152510] = { name = "Anchor Weed", qty = 3 },
+            [152510] = { name = "Anchor Weed", qty = 1 },
+            [251768] = { name = "Darkpine Lumber", qty = 6 },
         },
     },
     -- EXPANSION: Shadowlands Alchemy
@@ -335,10 +335,10 @@ HDGR_DecorDB = {
         expansion = "Shadowlands Alchemy",
         expansionID = 2750,
         reagents = {
-            [251772] = { name = "Arden Lumber", qty = 9 },
-            [171289] = { name = "Ground Widowbloom", qty = 4 },
-            [183953] = { name = "Sealing Wax", qty = 6 },
+            [171289] = { name = "Ground Widowbloom", qty = 3 },
             [173202] = { name = "Shrouded Cloth", qty = 2 },
+            [183953] = { name = "Sealing Wax", qty = 6 },
+            [251772] = { name = "Arden Lumber", qty = 5 },
         },
     },
     [56157] = { -- Veil-Secured Animacone
@@ -351,10 +351,10 @@ HDGR_DecorDB = {
         expansion = "Shadowlands Alchemy",
         expansionID = 2750,
         reagents = {
-            [251772] = { name = "Arden Lumber", qty = 12 },
-            [171292] = { name = "Ground Nightshade", qty = 3 },
+            [171292] = { name = "Ground Nightshade", qty = 2 },
+            [173170] = { name = "Essence of Rebirth", qty = 1 },
             [177061] = { name = "Twilight Bark", qty = 2 },
-            [173170] = { name = "Essence of Rebirth", qty = 2 },
+            [251772] = { name = "Arden Lumber", qty = 6 },
         },
     },
     [1316323] = { -- Venthyr Alchemy Rack
@@ -384,10 +384,10 @@ HDGR_DecorDB = {
         expansion = "Dragon Isles Alchemy",
         expansionID = 2823,
         reagents = {
-            [251773] = { name = "Dragonpine Lumber", qty = 7 },
-            [194874] = { name = "Scribe's Fastened Quill", qty = 1 },
             [191384] = { name = "Aerated Mana Potion", qty = 3 },
             [191474] = { name = "Draconic Vial", qty = 1 },
+            [194874] = { name = "Scribe's Fastened Quill", qty = 1 },
+            [251773] = { name = "Dragonpine Lumber", qty = 5 },
         },
     },
     [56146] = { -- Verdant Valdrakken Vase
@@ -400,11 +400,11 @@ HDGR_DecorDB = {
         expansion = "Dragon Isles Alchemy",
         expansionID = 2823,
         reagents = {
-            [251773] = { name = "Dragonpine Lumber", qty = 28 },
-            [190316] = { name = "Awakened Earth", qty = 4 },
-            [190312] = { name = "Khaz'gorite Ore", qty = 3 },
-            [191496] = { name = "Omnium Draconis", qty = 6 },
-            [192883] = { name = "Glossy Stone", qty = 6 },
+            [190312] = { name = "Khaz'gorite Ore", qty = 1 },
+            [190316] = { name = "Awakened Earth", qty = 1 },
+            [191496] = { name = "Omnium Draconis", qty = 2 },
+            [192883] = { name = "Glossy Stone", qty = 4 },
+            [251773] = { name = "Dragonpine Lumber", qty = 10 },
         },
     },
     -- EXPANSION: Khaz Algar Alchemy
@@ -418,11 +418,11 @@ HDGR_DecorDB = {
         expansion = "Khaz Algar Alchemy",
         expansionID = 2871,
         reagents = {
-            [248012] = { name = "Dornic Fir Lumber", qty = 34 },
-            [221758] = { name = "Profaned Tinderbox", qty = 4 },
-            [226205] = { name = "Distilled Algari Freshwater", qty = 12 },
-            [213610] = { name = "Crystalline Powder", qty = 6 },
             [212563] = { name = "Harmonious Horticulture", qty = 1 },
+            [213610] = { name = "Crystalline Powder", qty = 2 },
+            [221758] = { name = "Profaned Tinderbox", qty = 2 },
+            [226205] = { name = "Distilled Algari Freshwater", qty = 8 },
+            [248012] = { name = "Dornic Fir Lumber", qty = 20 },
         },
     },
     [56144] = { -- Nerubian Alchemist's Retort
@@ -435,10 +435,10 @@ HDGR_DecorDB = {
         expansion = "Khaz Algar Alchemy",
         expansionID = 2871,
         reagents = {
-            [248012] = { name = "Dornic Fir Lumber", qty = 8 },
-            [221763] = { name = "Viridian Charmcap", qty = 2 },
             [211806] = { name = "Gilded Vial", qty = 1 },
-            [212245] = { name = "Slumbering Soul Serum", qty = 3 },
+            [212245] = { name = "Slumbering Soul Serum", qty = 2 },
+            [221763] = { name = "Viridian Charmcap", qty = 2 },
+            [248012] = { name = "Dornic Fir Lumber", qty = 4 },
         },
     },
     -- EXPANSION: Midnight Alchemy
@@ -3247,6 +3247,23 @@ HDGR_DecorDB = {
             [151565] = { name = "Astral Glory", qty = 15 },
             [151567] = { name = "Lightweave Cloth", qty = 5 },
             [251767] = { name = "Fel-Touched Lumber", qty = 20 },
+        },
+    },
+    [1317428] = { -- Arcanist's Research Board
+        name = "Arcanist's Research Board",
+        spellID = 1317428,
+        itemID = 284644,
+        decorID = 27219,
+        profession = "Inscription",
+        category = "House Decor",
+        expansion = "Legion Inscription",
+        expansionID = 2508,
+        reagents = {
+            [123918] = { name = "Leystone Ore", qty = 1 },
+            [127037] = { name = "Runic Catgut", qty = 5 },
+            [129032] = { name = "Roseate Pigment", qty = 15 },
+            [129034] = { name = "Sallow Pigment", qty = 5 },
+            [251767] = { name = "Fel-Touched Lumber", qty = 10 },
         },
     },
     -- EXPANSION: Kul Tiran Inscription / Zandalari Inscription

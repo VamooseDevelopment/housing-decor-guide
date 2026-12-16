@@ -6333,6 +6333,11 @@ HDG.Actions:Register{ name = "SHOPPING_LIST_IMPORT",
         -- any user-driven action fires).
         local decoded = HDG.ShoppingCodec.Decode(payload.encoded)
         if decoded then
+            -- A list HDG builds itself (the public API) names it as given. The
+            -- share string carries ASCII only -- its rule for a string pasted in
+            -- from outside, which stays -- and would strip an accented or
+            -- Cyrillic house name. Numbered below like any other name.
+            if payload.name then decoded.name = payload.name end
             local lists = state.account.vendorShoppingLists
             -- Re-import of the SAME source collection (matched by meta.url) replaces
             -- that list in place -- keeps its id so it stays active/selected -- rather
