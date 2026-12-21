@@ -1507,6 +1507,15 @@ HDGR_SchemeConstants = setmetatable({}, { __index = function(t, name)
     return scheme
 end })
 
+-- A scheme's swatch for the Config tab's theme list: five palette colours and
+-- whether it builds native buttons. Read from the palette alone, so listing every
+-- theme never builds (and keeps) every scheme above.
+function HDGR_SchemeSwatch(name)
+    local p = Palettes[name]()
+    return { panel = p.panel, header = p.panel_header, text = p.text, accent = p.accent,
+             border = p.border, nativeButtons = p.nativeButtons == true }
+end
+
 -- Display metadata for the slash command + Config tab buttons.
 -- ColorblindSafe first (accessibility default). `order` is the list of every
 -- scheme; HDGR_SchemeConstants builds them on demand.

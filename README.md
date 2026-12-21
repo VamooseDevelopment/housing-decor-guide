@@ -128,8 +128,8 @@ placement-cost display, and dye variants handled for you.
   window, ping chat, and play a sound (each toggle optional).
 - **Your Data** -- collection KPIs, achievement progress, and full
   crafting/farming history.
-- **Config** -- multiple color themes with a live preview, UI scaling, and
-  account profiles.
+- **Config** -- every setting in one tab: the full list of color themes with a
+  sample of each, UI scaling, font and language, and each window's options.
 
 ## Integrations (all optional)
 

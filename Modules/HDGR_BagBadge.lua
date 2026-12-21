@@ -1,8 +1,8 @@
 -- HDGR_BagBadge.lua
 -- ============================================================================
--- Marks bag slots that hold a decor reagent with a small HDG logo in the
--- TOP-RIGHT corner of the item icon. Companion to the tooltip decorator: the
--- tooltip flags reagents on hover; this flags them at a glance.
+-- Marks bag slots that hold a decor reagent, or an item a vendor takes for a decor
+-- recipe, with a small HDG logo in the TOP-RIGHT corner of the item icon. Companion
+-- to the tooltip decorator: the tooltip says why on hover; this flags them at a glance.
 --
 -- One provider is active, chosen by which bag UI is loaded:
 --   * Baganator -> Baganator.API.RegisterCornerWidget (native corner widget;
@@ -16,8 +16,8 @@
 -- self.icon:SetTexture inside BankPanelItemButtonMixin:Refresh, bypassing the helper
 -- above, so it gets its own post-hook on that Refresh.
 --
--- Gated by the BAG_BADGE config (Helpers section). Reagent membership is static
--- data, so it's memoised to a per-itemID boolean -> the per-slot check is O(1).
+-- Gated by the BAG_BADGE config (Config > Tooltips & Bags). Both answers are memoised
+-- lookups, so the per-slot check is O(1).
 
 HDG = HDG or {}
 
@@ -30,7 +30,6 @@ local BADGE_SIZE = 16
 -- recipes.reagentUsers is memoized over recipes.db (shipped recipes plus the player's
 -- scans), the same source as the tooltip line, so a bag slot's lookup is a table read.
 local function isDecorReagent(itemID)
-    if not itemID then return false end
     local byReagent = HDG.Selectors:Call("recipes.reagentUsers", HDG.Store:GetState(), {})
     if byReagent[itemID] then return true end
     -- Tiered reagents: recipes list one quality tier, the player may hold
@@ -41,6 +40,13 @@ local function isDecorReagent(itemID)
         if byReagent[v] then return true end
     end
     return false
+end
+
+-- A reagent, or the price of a decor recipe (the Secrets of Draenor books; reganart on
+-- Discord): the same two the tooltip names.
+local function usedForDecor(itemID)
+    if not itemID then return false end
+    return isDecorReagent(itemID) or HDG.StaticData.RecipeSources:CountBoughtWith(itemID) > 0
 end
 
 local function enabled()
@@ -92,10 +98,10 @@ local function bagItemID(button)
     return nil
 end
 
--- Shows the badge when itemID is a decor reagent, else hides one already made: pooled
+-- Shows the badge when decor crafting uses itemID, else hides one already made: pooled
 -- buttons are reused for other slots, so an empty or plain slot clears the last occupant's.
 local function paintBadge(button, itemID)
-    if itemID and isDecorReagent(itemID) then
+    if usedForDecor(itemID) then
         local badge = ensureBadge(button)
         badge._outline:Show()
         badge:Show()
@@ -123,12 +129,12 @@ end
 local function installBaganator()
     local Baganator = _G.Baganator   -- exception(boundary): optional third-party addon global
     Baganator.API.RegisterCornerWidget(
-        "HDG decor reagent",            -- label (shown in Baganator's corner settings)
-        "hdg_decor_reagent",            -- id
+        "HDG decor crafting item",      -- label (shown in Baganator's corner settings)
+        "hdg_decor_reagent",            -- id: unchanged, Baganator keeps the player's corner setting under it
         function(_, details)            -- onUpdate -> return true to show
             if not enabled() then return false end
             local id = details.itemID or (details.itemLink and C_Item.GetItemInfoInstant(details.itemLink))
-            return isDecorReagent(id) and true or false
+            return usedForDecor(id)
         end,
         function(itemButton)            -- onInit -> create the corner frame
             local f = CreateFrame("Frame", nil, itemButton)

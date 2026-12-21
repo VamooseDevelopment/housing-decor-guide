@@ -8,9 +8,8 @@ __MACOSX
 .mcp.json
 .plan
 .superpowers/
-.claude/settings.local.json
-.claude/scheduled_tasks.lock
-.claude/worktrees/
+# Agents keep their notes in the workspace .claude/agent-memory (scaffold plan 2026-12-11, ruling 4).
+.claude/
 .claude/agent-memory/
 *.tmp
 *.bak
@@ -35,3 +34,5 @@ testing/
 # Local notes for Claude -- private. The pipeline doc lives in the workspace repo
 # (housingdecorguide-tools/PIPELINES.md); this repo is public.
 /CLAUDE.md
+# The gate writes its step timings at the repo root when run from in here.
+.gate-timings.json

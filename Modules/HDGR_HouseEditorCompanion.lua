@@ -78,8 +78,32 @@ local function _addToShopping(self)
     HDG.Log:Notify("success", ('"%s" added to your shopping list.'):format(name))
 end
 
+-- What the catalog would charge for this card's decor, as cost components, or
+-- nil when HDG does not offer it there (12.2 only; HousingCatalogObserver:BuyFromUIInfo).
+-- Read at hover and click, never in the grid's selectors: they stay pure.
+local function _catalogPrice(itemID)
+    local row = HDG.HousingCatalogObserver:GetRow(itemID)   -- exception(nullable): catalog cold
+    local info = row and HDG.HousingCatalogObserver:BuyFromUIInfo(row.decorID)   -- exception(nullable): not offered
+    return info and HDG.MerchantObserver:BuyInfoCosts(info)
+end
+
+-- Right-click: buy it from the catalog when the game sells it there (the
+-- quantity picker, as at a vendor), else onto the shopping list (owner, 2026-12-19).
+-- A price not read yet opens nothing, as at a vendor: HDG does not buy what it
+-- cannot price.
+local function _companionRightClick(self)
+    local itemID = self._placeItemID
+    local price = itemID and _catalogPrice(itemID)   -- exception(nullable): not offered
+    if not price then return _addToShopping(self) end
+    if #price == 0 then
+        HDG.Log:Notify("warn", HDG.Locale:Get("MERCHANT_REFUSE_UNREAD"):format(self._placeName))
+        return
+    end
+    HDG.QuantityPicker:OpenCatalog(itemID)
+end
+
 local function _companionCellClick(self, button)
-    if button == "RightButton" then return _addToShopping(self) end
+    if button == "RightButton" then return _companionRightClick(self) end
     local entryID = self._placeEntryID
     if not entryID then return end          -- non-placeable cell (catalog miss)
     local name = self._placeName or "this decor"
@@ -372,6 +396,8 @@ local function _companionCellTooltipDef(self)
     -- Hover-time observer read; byItemID is O(1) (ADR-031 facade).
     if self._placeItemID then
         local row = HDG.HousingCatalogObserver:GetRow(self._placeItemID)
+        local acquired = row and HDG.Format.AcquiredLine(row)   -- exception(nullable): unswept item / undated decor
+        if acquired then lines[#lines + 1] = { text = acquired, r = 1, g = 1, b = 1 } end
         local vendors = row and row.vendors  -- exception(nullable): unswept item / no vendor source
         if vendors and #vendors > 0 then
             local v = vendors[1]
@@ -380,16 +406,26 @@ local function _companionCellTooltipDef(self)
             lines[#lines + 1] = { text = "Vendor: " .. v.name .. where .. more, r = 0.55, g = 0.78, b = 1 }
         end
     end
+    -- The catalog price, in the client's words ("Price: %s"), when right-click buys it.
+    local price = self._placeItemID and _catalogPrice(self._placeItemID)   -- exception(nullable): not offered
+    if price then
+        local text = #price > 0 and HDG.MerchantWallet.FormatCosts(price, 1) or _G.RETRIEVING_ITEM_INFO
+        lines[#lines + 1] = { text = _G.HOUSING_DECOR_PRICE_FORMAT:format(text), r = 1, g = 1, b = 1 }
+    end
     -- Click hints with the housing-hotkey mouse glyphs (same source of truth
     -- as the decor browser rows: TE.ClickHintLines).
     if self._placeEntryID or self._placeItemID then
         HDG.TooltipEngine.AppendClickHints(lines, {
             leftText  = self._placeEntryID and "Place" or nil,
-            rightText = self._placeItemID and "Add to shopping list" or nil,
+            rightText = self._placeItemID and (price and _G.HOUSING_DECOR_BUY_FROM_UI_PURCHASE or "Add to shopping list") or nil,
         })
     end
     return { title = self._placeName, extraLines = lines }
 end
+
+-- Test helpers: a card's click and tooltip, without a CardGrid to host the cell.
+HDG.HouseEditorCompanion._CellClick      = _companionCellClick
+HDG.HouseEditorCompanion._CellTooltipDef = _companionCellTooltipDef
 
 -- ============================================================================
 -- CardGrid cell kind: companion grid items. Used by BOTH the main grid and

@@ -64,6 +64,14 @@ function UI.WireVendorNav(rootFrame, waypointId, mapId, vendorOf)
     UI.OnClick(rootFrame, mapId, function() UI.ShowVendorOnMap(vendorOf()) end)
 end
 
+-- The Achievement window at an achievement. ShowUIPanel refuses insecure callers in
+-- combat (CheckProtectedFunctionsAllowed) and blames the addon by name in the red
+-- error, so a click in combat does nothing.
+function UI.OpenAchievement(achievementID)
+    if InCombatLockdown() then return end
+    ShowAchievementFrameForAchievement(achievementID)  -- canonical Blizzard path (same as SetItemRef)
+end
+
 -- ===== Hyperlinks in a label ===============================================
 -- A label's |H links live on its parent frame: mouse and hyperlinks on there,
 -- the click and enter handlers set, and the tooltip hidden on leave.

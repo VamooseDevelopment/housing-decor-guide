@@ -299,12 +299,15 @@ HDGR_CollectionDefinitions = {
         resolver = "neighborhood",
     },
 
+    -- 12.2 dates every copy (Recently Acquired, from the game); before it, HDG's own
+    -- record of first learns. The id stays: saved pins and the Collections order use it.
     ["recently-learned"] = {
-        displayName = "Recently Learned",
+        displayName = HDG.Constants.IS_122 and "Recently Acquired" or "Recently Learned",
         icon = "Interface\\Icons\\INV_Misc_Book_09",
         tier = "collection",
         color = { r = 0.9, g = 0.7, b = 0.2 },
-        description = "Decor items recently added to your house chest.",
+        description = HDG.Constants.IS_122 and "The decor you got most recently, newest first."
+            or "Decor items recently added to your house chest.",
         resolver = "recently-learned",
     },
 }

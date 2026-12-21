@@ -85,37 +85,54 @@ local _CREDITS_OUTRO = "Want to contribute? Join us on Discord or report issues 
 
 -- Alphabetically sorted by name (case-insensitive). Names with no verified
 -- note have note=nil; the row factory renders name only in that case.
--- FLAG for Vamoose: Blixie / blue / Rosemaryn / Saffyre / Scubadog have no
--- confirmed notes -- please verify these are real contributors and supply notes.
+-- FLAG for Vamoose: Blixie / Rosemaryn / Saffyre / Scubadog have no confirmed
+-- notes (none in the changelog or the HDG channel back to 2026-11-14).
+-- Added 2026-12-22 from the changelog's thanks and the HDG Discord channel.
 local _CONTRIBUTORS = {
-    { name = "Abased",        note = "Feature requests & testing" },
-    { name = "Antrium",       note = "Feature requests (Frugal / sortable views)" },
-    { name = "BaronKarza",    note = "Colorblind Safe theme suggestion & testing" },
-    { name = "Blixie",        note = nil },
-    { name = "Blue",          note = "Plot-facing maps & testing (used in the Move Planner)" },
-    { name = "Boggle",        note = "Title-bar logo artwork & feature suggestion" },
-    { name = "Castianna",     note = "Bug reports" },
-    { name = "Daxxlia",       note = "Testing & feedback" },
-    { name = "Discomanco",    note = "Warband grouping debugging & testing" },
-    { name = "Edengonedark",  note = "Feature suggestions" },
-    { name = "Filurina",      note = "Quality variant bug report" },
-    { name = "Fracture93",    note = "Goblin Mode feature suggestion" },
-    { name = "GnuclearGnome", note = "Bug reports & UI feedback" },
-    { name = "Gravebait",     note = "Feature suggestions" },
-    { name = "Hydra",         note = "Bug reports & testing" },
-    { name = "JodouKast",     note = "Community support & feature ideas" },
-    { name = "Katsmiaou",     note = "Feature suggestions" },
-    { name = "KeeperHarvest", note = "Detailed vendor audit & bug reports" },
-    { name = "Madailein",     note = "New HDG logo artwork (the house-and-spiral emblem)" },
-    { name = "Medivha",       note = "Detailed trainer & vendor data audit" },
-    { name = "Nunuman",       note = "Korean localization testing & bug reports" },
-    { name = "pxspin",        note = "Found the bugs, dreamed up the features, never stopped testing" },
-    { name = "ReganB",        note = nil },
-    { name = "Rosemaryn",     note = nil },
-    { name = "Rylls",         note = "Bug reports & UX feedback" },
-    { name = "Saffyre",       note = nil },
-    { name = "Scubadog",      note = nil },
-    { name = "Tzunamis",      note = "Trainer NPC ID bug report" },
+    { name = "Abased",          note = "Feature requests & testing" },
+    { name = "Alora",           note = "Bug report (purchase tracking)" },
+    { name = "Antrium",         note = "Feature requests (Frugal / sortable views)" },
+    { name = "Arduanne",        note = "The PvP decor list" },
+    { name = "armaniko",        note = "Feature request" },
+    { name = "BaronKarza",      note = "Colorblind Safe theme suggestion & testing" },
+    { name = "Blixie",          note = nil },
+    { name = "Blue",            note = "Plot-facing maps & testing (used in the Move Planner)" },
+    { name = "Boggle",          note = "Title-bar logo artwork, bug reports & a feature suggestion" },
+    { name = "Castianna",       note = "Bug reports" },
+    { name = "CombatWombatt23", note = "Shopping List & Auctionator ideas, vendor fixes" },
+    { name = "Daxxlia",         note = "Testing & feedback" },
+    { name = "Deadi",           note = "Goblin Mode feature suggestion" },
+    { name = "Discomanco",      note = "Warband grouping debugging & testing" },
+    { name = "Edengonedark",    note = "Feature suggestions" },
+    { name = "Filurina",        note = "Quality variant bug report" },
+    { name = "Fracture93",      note = "Goblin Mode feature suggestion" },
+    { name = "GnuclearGnome",   note = "Bug reports & UI feedback" },
+    { name = "Gravebait",       note = "Feature suggestions" },
+    { name = "Haisul",          note = "Vendor faction fix" },
+    { name = "Hydra",           note = "Bug reports & testing" },
+    { name = "JodouKast",       note = "Community support & feature ideas" },
+    { name = "Katsmiaou",       note = "Feature suggestions" },
+    { name = "KeeperHarvest",   note = "Detailed vendor audit & bug reports" },
+    { name = "KevinW",          note = "Decor source bug reports" },
+    { name = "lobharvey",       note = "Vendor marks bug report" },
+    { name = "Madailein",       note = "New HDG logo artwork & bug reports" },
+    { name = "Medivha",         note = "Detailed trainer & vendor data audit" },
+    { name = "Nunuman",         note = "Korean localization testing & bug reports" },
+    { name = "Panseit",         note = "Panseit's Blizzard UI theme" },
+    { name = "pxspin",          note = "Found the bugs, dreamed up the features, never stopped testing" },
+    { name = "reganart",        note = "Vendor bug reports, feature requests & the room catalog request" },
+    { name = "Rosemaryn",       note = nil },
+    { name = "Rylls",           note = "Bug reports & UX feedback" },
+    { name = "Saffyre",         note = nil },
+    { name = "Scubadog",        note = nil },
+    { name = "Soul",            note = "Bug reports & ideas (shopping lists, blueprints)" },
+    { name = "Synthea",         note = "Style Curator bug report" },
+    { name = "TMcGee92102",     note = "Bank counts request" },
+    { name = "txcreek",         note = "Bug reports & testing" },
+    { name = "Tzunamis",        note = "Trainer NPC ID bug report" },
+    { name = "Vectality",       note = "Feature suggestions & bug reports" },
+    { name = "Windgrace90",     note = "Dye count suggestion" },
+    { name = "wofw68",          note = "Bank marks suggestion" },
 }
 
 Selectors:Register("config.creditsRows", {
@@ -131,3 +148,133 @@ Selectors:Register("config.creditsRows", {
     end,
 })
 
+
+-- ===== Settings sections (Config tab) =======================================
+-- One section shows at a time: its body's visible gate and its entry in the
+-- section list both read session.ui.config.section.
+for _, sec in ipairs(HDG.Constants.CONFIG_SECTIONS) do
+    local key = sec.key
+    Selectors:Register("config.sectionIs_" .. key, {
+        reads = {"session.ui.config.section"},
+        fn = function(state) return state.session.ui.config.section == key end,
+    })
+end
+
+local _SECTION_TITLE = {}
+for _, sec in ipairs(HDG.Constants.CONFIG_SECTIONS) do _SECTION_TITLE[sec.key] = sec.title end
+
+Selectors:Register("config.sectionTitle", {
+    reads = {"session.ui.config.section"},
+    fn = function(state)
+        return HDG.Locale:Get(_SECTION_TITLE[state.session.ui.config.section])
+    end,
+})
+
+-- ===== Setting values =========================================================
+-- On/off settings, each read by its checkbox. (Theme decorations and Debug mode
+-- already have config.themeDecorations and config.debug.)
+local _FLAGS = {
+    "showMinimapButton", "showCompartment", "showProfessionButtons", "hideInCombat",
+    "hidePvpDecor",
+    "zoneScannerEnabled", "zoneScannerPopup", "zoneScannerPopupShopping", "zoneScannerChat", "zoneScannerSound",
+    "catalogTooltip", "tooltipDecorTag", "materialTooltipItemData", "bagBadge",
+    "merchantDecorOverlay", "merchantQtyPicker", "merchantVendorSidebar", "catalogDecorOverlay",
+    "autoDepositLumber", "mockTSM",
+}
+for _, key in ipairs(_FLAGS) do
+    Selectors:Register("config.opt_" .. key, {
+        reads = {"account.config." .. key},
+        fn = function(state) return state.account.config[key] == true end,
+    })
+end
+
+-- The current pick of each dropdown setting.
+for _, key in ipairs({ "waypointProvider", "fontFamily", "locale" }) do
+    Selectors:Register("config.opt_" .. key, {
+        reads = {"account.config." .. key},
+        fn = function(state) return state.account.config[key] end,
+    })
+end
+
+Selectors:Register("config.waypointMenuItems", {
+    reads = {},
+    fn = function()
+        return {
+            { value = "auto",     text = "Auto (TomTom if loaded, else Blizzard)" },
+            { value = "tomtom",   text = "TomTom (falls back to Blizzard if not installed)" },
+            { value = "blizzard", text = "Blizzard" },
+        }
+    end,
+})
+
+Selectors:Register("config.fontMenuItems", {
+    reads = {},
+    fn = function()
+        return {
+            { value = "default", text = "Default (locale)" },
+            { value = "arialn",  text = "Arial Narrow" },
+        }
+    end,
+})
+
+-- The locales HDG ships, from the Locale module's registry (static after load).
+Selectors:Register("config.localeMenuItems", {
+    reads = {},
+    fn = function()
+        local out = {}
+        for _, entry in ipairs(HDG.Locale:GetAvailableLocales()) do
+            out[#out + 1] = { value = entry.key, text = entry.label }
+        end
+        return out
+    end,
+})
+
+-- Quest Tracker: Full or Compact, as two buttons.
+for _, style in ipairs({ "full", "compact" }) do
+    Selectors:Register("config.trackerStyleIs_" .. style, {
+        reads = {"account.config.decorQuestTrackerStyle"},
+        fn = function(state) return state.account.config.decorQuestTrackerStyle == style end,
+    })
+end
+
+-- ===== Theme list ==============================================================
+-- Every theme, in HDGR_SchemeMeta's order, two to a row, dark ones then light
+-- ones. A swatch carries the theme's own colours (read from its palette, not a
+-- built scheme). Panseit's Blizzard UI builds native buttons, so switching to or
+-- from it needs a reload: its entry says so.
+local LIGHT_PANEL = 0.5   -- a panel brighter than this is a light theme
+
+local function _isLight(swatch)
+    local c = swatch.panel
+    return (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) > LIGHT_PANEL
+end
+
+local function _themeEntry(meta, name, current)
+    local swatch = HDG.StaticData.Schemes:Swatch(name)
+    return { value = name, label = meta.labels[name], swatch = swatch,
+             current = name == current, needsReload = swatch.nativeButtons }
+end
+
+local function _pairRows(rows, entries)
+    for i = 1, #entries, 2 do
+        rows[#rows + 1] = { kind = "pair", left = entries[i], right = entries[i + 1] }
+    end
+end
+
+Selectors:Register("config.themeRows", {
+    reads = {"account.config.scheme", "session.resolvers.staticData.tick"},
+    fn = function(state)
+        local meta = HDG.StaticData.Schemes:GetMeta()
+        local dark, light = {}, {}
+        for _, name in ipairs(meta.order) do
+            local entry = _themeEntry(meta, name, state.account.config.scheme)
+            local family = _isLight(entry.swatch) and light or dark
+            family[#family + 1] = entry
+        end
+        local rows = { { kind = "family", text = HDG.Locale:Get("CFG_THEMES_DARK") } }
+        _pairRows(rows, dark)
+        rows[#rows + 1] = { kind = "family", text = HDG.Locale:Get("CFG_THEMES_LIGHT") }
+        _pairRows(rows, light)
+        return rows
+    end,
+})

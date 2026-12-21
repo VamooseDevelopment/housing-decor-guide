@@ -3,64 +3,99 @@
 -- Per-tab LayoutConfig file. Mutates HDG.LayoutConfig at file-load time
 -- after the main UI/HDGR_LayoutConfig.lua has assembled the base table.
 --
--- Config tab layout: settings (left) + theme preview (right).
---   configPanel         (col 1) -- Appearance, Auction, About, Danger Zone
---   themeInspectorPanel (col 2) -- player-facing theme preview
+-- Config tab: every HDG setting (owner 2026-12-22). They left Blizzard's Options
+-- pages, whose shared rows carried HDG's name onto other pages there (Social's
+-- Discord rows: a FORBIDDEN popup). Mockup: docs/mockups/config_settings_lab.html.
+--   configNavPanel (col 1) -- the section list (HDG.Constants.CONFIG_SECTIONS)
+--   configPanel    (col 2) -- one section at a time, titled by the section
 --
--- Widget substitutions (kind not registered):
---   scaleSlider  -> +/- button pair dispatching CONFIG_SET{key="scale"}
---   pillGroup    -> individual kind="button" per pill
+-- A settings row: the label on the left and its control in a column at
+-- CONTROL_X. A checkbox row is one checkbox (labelLeft) that ends at the column,
+-- so the whole row clicks and its explanation shows on hover; a dropdown, button
+-- pair or -/+ row carries its explanation on the control.
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+
+local CONTROL_X  = 340   -- where the control column starts, from the body's left edge
+local CONTROL_W  = 220
+local CHECK_SIZE = 24
+local INDENT     = 18    -- a sub-option (Zone Scanner's) sits this far in
+local ROW_H      = 24
 
 -- ===== View ==================================================================
 
 LC.window.views.config = {
     controllers = { "config" },
-    width    = "auto",       -- 4 + 600 + 4 + 320 + 4 = 932
+    width    = "auto",       -- 4 + 160 + 4 + 600 + 4 = 772
     height   = "auto",
-    columns  = { 600, 320 },  -- settings (left) + single-column Theme Preview (right)
-    -- Body row sized for the Theme Preview column (the taller of the two):
-    -- panel header (34) + lg padding (16) + content [5 group headers @16 + 17
-    -- sample rows @14 + 2 button rows @26 = 370, + 23 sm gaps @4 = 92 -> 462] = 512.
-    -- Adjust if rows/categories change.
-    rows     = { 516 },      -- chrome/status rows removed (HDG-ADR-025 slots)
+    columns  = { 160, 600 },  -- section list + the section on show
+    -- Tallest section: Appearance -- the panel header (34) + padding (16) + the
+    -- Theme heading (20) + the theme list (330) + four rows (4 x 24) + gaps.
+    rows     = { 560 },
     cells    = {
-        body      = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
-        inspector = { col = 2, row = 1, colSpan = 1, rowSpan = 1 },
+        nav  = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
+        body = { col = 2, row = 1, colSpan = 1, rowSpan = 1 },
     },
 }
 
 -- ===== Panels ================================================================
+
+local HEADER_SLOT = {
+    height = 34, layout = "horizontal", gap = "md",
+    padding = { top = 0, right = "xl", bottom = 0, left = "xl" },
+    chrome = "PanelHeader",
+}
+
+LC.panels.configNavPanel = {
+    kind = "panel",
+    cell = { config = "nav" },
+    visibleInViews = { "config" },
+    slots = { header = HEADER_SLOT },
+}
+
 LC.panels.configPanel = {
     kind = "panel",
     cell = { config = "body" },
     visibleInViews = { "config" },
-    slots = {
-        header = {
-            height = 34, layout = "horizontal", gap = "md",
-            padding = { top = 0, right = "xl", bottom = 0, left = "xl" },
-            chrome = "PanelHeader",
-        },
-    },
+    slots = { header = HEADER_SLOT },
 }
 
--- Theme preview panel: right column.
-LC.panels.themeInspectorPanel = {
-    kind = "panel",
-    cell = { config = "inspector" },
-    visibleInViews = { "config" },
-    slots = {
-        header = {
-            height = 34, layout = "horizontal", gap = "md",
-            padding = { top = 0, right = "xl", bottom = 0, left = "xl" },
-            chrome = "PanelHeader",
-        },
-    },
+LC.widgets["configNavPanel.title"] = {
+    tooltip = false,
+    kind = "label", ["in"] = "configNavPanel", slot = "header",
+    text = "locale:CFG_SETTINGS_INDEX", font = "heading",
+    height = 18, width = "fill", order = 10,
 }
 
--- ===== Sections -- configPanel body ==========================================
+-- The section on show names the panel.
+LC.widgets["configPanel.title"] = {
+    tooltip = false,
+    kind = "label", ["in"] = "configPanel", slot = "header",
+    text = "", font = "heading",
+    height = 18, width = "fill", order = 10,
+    binding = "config.sectionTitle",
+}
+
+-- ===== Section list ==========================================================
+-- One button per section; ConfigController wires each to UI_SET_TRANSIENT.
+
+LC.sections["configNav.body"] = {
+    ["in"] = "configNavPanel", layout = "vertical",
+    padding = "sm", gap = 2, order = 10,
+}
+
+for i, sec in ipairs(HDG.Constants.CONFIG_SECTIONS) do
+    LC.widgets["configNavPanel.sec_" .. sec.key] = {
+        tooltip = false,
+        kind = "button", ["in"] = "configNav.body", font = "body", variant = "tertiary",
+        text = "locale:" .. sec.title, width = "fill", height = ROW_H, order = i * 10,
+        binding = { active = "config.sectionIs_" .. sec.key },
+    }
+end
+
+-- ===== Section bodies ========================================================
+
 LC.sections["config.body"] = {
     ["in"]  = "configPanel",
     layout  = "vertical",
@@ -69,305 +104,298 @@ LC.sections["config.body"] = {
     order   = 10,
 }
 
--- ---- Appearance section header + content ------------------------------------
+for i, sec in ipairs(HDG.Constants.CONFIG_SECTIONS) do
+    LC.sections["config.sec_" .. sec.key] = {
+        ["in"] = "config.body", layout = "vertical",
+        -- About holds the credits list, which takes what the window has left.
+        height = sec.key == "about" and "fill" or "content",
+        gap = 6, order = i * 10,
+        visible = "config.sectionIs_" .. sec.key,
+    }
+end
 
-LC.sections["config.appearanceHeader"] = {
-    ["in"] = "config.body", layout = "horizontal",
-    height = 20, gap = "md", order = 10,
-}
-LC.sections["config.appearance"] = {
-    ["in"] = "config.body", layout = "vertical",
-    height = "content",   -- prevent flex distribution (Layout.lua:509)
-    gap = 8, order = 11,
-}
--- Theme row inside appearance
-LC.sections["config.themeRow"] = {
-    ["in"] = "config.appearance", layout = "horizontal",
-    height = 24, gap = "md", order = 10,
-}
--- Theme decorations row: under the theme picker it belongs to
-LC.sections["config.decorationsRow"] = {
-    ["in"] = "config.appearance", layout = "horizontal",
-    height = 24, gap = "md", order = 15,
-}
--- Scale row inside appearance
-LC.sections["config.scaleRow"] = {
-    ["in"] = "config.appearance", layout = "horizontal",
-    height = 24, gap = "md", order = 20,
+-- ===== Row helpers ===========================================================
+-- Each row is its own horizontal section inside a section body; `order` places
+-- it. Widget ids are configPanel.<id>.
+
+local function _row(parent, id, order, height)
+    local sectionID = "config.row_" .. id
+    LC.sections[sectionID] = {
+        ["in"] = parent, layout = "horizontal",
+        height = height or ROW_H, gap = 0, order = order,
+    }
+    return sectionID
+end
+
+-- A gold sub-heading inside a section (Lists, Quest Tracker, Danger Zone, ...).
+local function addGroup(parent, id, textKey, order)
+    LC.widgets["configPanel." .. id] = {
+        tooltip = false,
+        kind = "label", role = "TextHeading", ["in"] = _row(parent, id, order, 20),
+        text = "locale:" .. textKey, font = "small",
+        width = "fill", height = 16, order = 10,
+    }
+end
+
+-- A setting's label and its checkbox in the control column. `set` names the
+-- config key the click sets (CONFIG_SET); without it ConfigController wires it.
+local function addCheck(parent, id, def, order)
+    local rowID = _row(parent, id, order)
+    local indent = def.indent and INDENT or 0
+    if def.indent then
+        LC.widgets["configPanel." .. id .. "Indent"] = {
+            tooltip = false, kind = "spacer", ["in"] = rowID,
+            width = INDENT, height = ROW_H, order = 5,
+        }
+    end
+    LC.widgets["configPanel." .. id] = {
+        tooltip = def.tip,
+        kind = "checkbox", ["in"] = rowID, font = "body", labelLeft = true,
+        text = "locale:" .. def.label, width = CONTROL_X + CHECK_SIZE - indent, height = ROW_H, order = 10,
+        binding = { checked = def.checked },
+        setConfig = def.set and { key = def.set } or nil,   -- exception(optional): checkbox setConfig declared in specFields; absent = controller-wired
+    }
+end
+
+-- A setting's label and its dropdown in the control column, set declaratively.
+local function addDropdown(parent, id, def, order)
+    local rowID = _row(parent, id, order, 26)
+    LC.widgets["configPanel." .. id .. "Label"] = {
+        tooltip = false,
+        kind = "label", ["in"] = rowID, font = "body",
+        text = "locale:" .. def.label, width = CONTROL_X, height = 22, order = 10,
+    }
+    LC.widgets["configPanel." .. id] = {
+        tooltip = def.tip,
+        -- height=25: WowStyle2DropdownTemplate native height; shrinking misaligns the Background atlas.
+        kind = "dropdown", ["in"] = rowID, width = CONTROL_W, height = 25, order = 20,
+        binding   = { menu = def.menu, current = def.current },
+        setConfig = { key = def.set },
+    }
+end
+
+-- A button on its own row; a hint beside it when given.
+local function addButton(parent, id, def, order)
+    local rowID = _row(parent, id, order, 26)
+    if def.indent then
+        LC.widgets["configPanel." .. id .. "Indent"] = {
+            tooltip = false, kind = "spacer", ["in"] = rowID,
+            width = INDENT, height = ROW_H, order = 5,
+        }
+    end
+    LC.widgets["configPanel." .. id] = {
+        tooltip = def.tip,
+        kind = "button", ["in"] = rowID, font = "body", variant = def.variant,
+        text = "locale:" .. def.text, width = def.width, height = 24, order = 10,
+        textTone = def.textTone,
+    }
+    if def.hint then
+        LC.widgets["configPanel." .. id .. "Hint"] = {
+            tooltip = false,
+            kind = "label", role = "TextDim", ["in"] = rowID, font = "caption",
+            text = "locale:" .. def.hint, width = "fill", height = 14, order = 20,
+        }
+    end
+end
+
+local function _section(key) return "config.sec_" .. key end
+
+-- ===== Appearance ============================================================
+
+addGroup(_section("appearance"), "themeGroup", "CFG_THEME_LABEL", 10)
+
+-- Every theme with a swatch of its colours, two to a row (ConfigController's
+-- configThemeRow). A click sets the theme.
+LC.widgets["configPanel.themeList"] = {
+    tooltip = false,
+    kind = "scrollbox", ["in"] = _row(_section("appearance"), "themeList", 20, 330),
+    binding = "config.themeRows",
+    rowKind = "configThemeRow",
+    spacing = 2,
+    width = "fill", height = 330, order = 10,
 }
 
--- ---- Lumber Tracker section header + content --------------------------------
+addCheck(_section("appearance"), "themeDecorationsToggle", {
+    label = "CFG_THEME_DECORATIONS", tip = { recipe = "ThemeDecorations" },
+    checked = "config.themeDecorations", set = "themeDecorations",
+}, 30)
 
-LC.sections["config.lumberHeader"] = {
-    ["in"] = "config.body", layout = "horizontal",
-    height = 20, gap = "md", order = 20,
-}
-LC.sections["config.lumber"] = {
-    ["in"] = "config.body", layout = "vertical",
-    height = "content",   -- prevent flex distribution
-    gap = 8, order = 21,
-}
-LC.sections["config.lumberAutoShowRow"] = {
-    ["in"] = "config.lumber", layout = "horizontal",
-    height = 24, gap = "md", order = 10,
-}
+-- HDG window scale: -/+ (CONFIG_SCALE_STEP clamps).
+do
+    local rowID = _row(_section("appearance"), "scale", 40)
+    local tip = { recipe = "CfgScale" }
+    LC.widgets["configPanel.scaleLabel"] = {
+        tooltip = false,
+        kind = "label", ["in"] = rowID, font = "body",
+        text = "locale:CFG_SCALE_LABEL", width = CONTROL_X, height = 22, order = 10,
+    }
+    LC.widgets["configPanel.scaleDecBtn"] = {
+        tooltip = tip,
+        kind = "button", ["in"] = rowID, font = "small",
+        text = "-", width = 24, height = 22, order = 20, variant = "tertiary",
+    }
+    LC.widgets["configPanel.scaleValue"] = {
+        tooltip = false,
+        kind = "label", ["in"] = rowID, font = "body", justifyH = "CENTER",
+        text = "1.0", width = 40, height = 22, order = 30,
+        binding = "config.scale",
+    }
+    LC.widgets["configPanel.scaleIncBtn"] = {
+        tooltip = tip,
+        kind = "button", ["in"] = rowID, font = "small",
+        text = "+", width = 24, height = 22, order = 40, variant = "tertiary",
+    }
+end
 
--- ---- Auction / Shopping section: REMOVED (moved to Goblin header/footer) -----
--- See the widget-section note below; no auction sections remain on Config.
+addDropdown(_section("appearance"), "fontDropdown", {
+    label = "CFG_FONT_LABEL", tip = { recipe = "CfgFont" },
+    menu = "config.fontMenuItems", current = "config.opt_fontFamily", set = "fontFamily",
+}, 50)
+addDropdown(_section("appearance"), "localeDropdown", {
+    label = "CFG_LOCALE_LABEL", tip = { recipe = "CfgLocale" },
+    menu = "config.localeMenuItems", current = "config.opt_locale", set = "locale",
+}, 60)
 
--- ---- About section header + content -----------------------------------------
+-- ===== General ===============================================================
 
-LC.sections["config.aboutHeader"] = {
-    ["in"] = "config.body", layout = "horizontal",
-    height = 20, gap = "md", order = 30,
-}
-LC.sections["config.about"] = {
-    ["in"] = "config.body", layout = "vertical",
-    height = "content",   -- prevent flex distribution
-    gap = 8, order = 31,
-}
-LC.sections["config.tutorialRow"] = {
-    ["in"] = "config.about", layout = "horizontal",
-    height = 28, gap = "sm", order = 5,
-}
-LC.sections["config.discordRow"] = {
-    ["in"] = "config.about", layout = "horizontal",
-    height = 28, gap = "sm", order = 10,
-}
-LC.sections["config.coffeeRow"] = {
-    ["in"] = "config.about", layout = "horizontal",
-    height = 28, gap = "sm", order = 20,
-}
--- (config.otherSettingsRow removed: the button moved to the Config title bar.)
+local function addFlag(parent, id, key, labelKey, recipe, order, indent)
+    addCheck(parent, id, {
+        label = labelKey, tip = { recipe = recipe },
+        checked = "config.opt_" .. key, set = key, indent = indent,
+    }, order)
+end
 
--- ---- Danger Zone section header + content -----------------------------------
+addFlag(_section("general"), "showMinimapToggle", "showMinimapButton", "CFG_OPT_SHOW_MINIMAP", "CfgShowMinimap", 10)
+addButton(_section("general"), "minimapResetBtn", {
+    text = "CFG_MINIMAP_RESET_BTN", tip = { recipe = "CfgMinimapReset" },
+    width = "auto", indent = true, variant = "tertiary",
+}, 20)
+addFlag(_section("general"), "compartmentToggle", "showCompartment", "CFG_OPT_COMPARTMENT", "CfgCompartment", 30)
+addFlag(_section("general"), "professionButtonsToggle", "showProfessionButtons", "CFG_OPT_PROFESSION_BUTTONS", "CfgProfessionButtons", 40)
+addFlag(_section("general"), "hideInCombatToggle", "hideInCombat", "CFG_OPT_HIDE_IN_COMBAT", "CfgHideInCombat", 50)
+addDropdown(_section("general"), "waypointDropdown", {
+    label = "CFG_WAYPOINT_LABEL", tip = { recipe = "CfgWaypoint" },
+    menu = "config.waypointMenuItems", current = "config.opt_waypointProvider", set = "waypointProvider",
+}, 60)
 
-LC.sections["config.dangerHeader"] = {
-    ["in"] = "config.body", layout = "horizontal",
-    height = 20, gap = "md", order = 40,
-}
-LC.sections["config.danger"] = {
-    ["in"] = "config.body", layout = "vertical",
-    height = "content",   -- prevent flex distribution
-    gap = 8, order = 41,
-}
-LC.sections["config.collectionResetRow"] = {
-    ["in"] = "config.danger", layout = "horizontal",
-    height = 28, gap = "md", order = 10,
-}
-LC.sections["config.hardResetRow"] = {
-    ["in"] = "config.danger", layout = "horizontal",
-    height = 28, gap = "md", order = 20,
-}
+-- ===== Lists & Quest Tracker =================================================
 
--- ---- Special Thanks section header + scrollbox ------------------------------
--- Scrollbox absorbs remaining vertical space in config.body (height="fill").
--- Content scrolls when contributor list exceeds available height.
+addGroup(_section("questTracker"), "listsGroup", "CFG_GRP_LISTS", 10)
+addFlag(_section("questTracker"), "hidePvpToggle", "hidePvpDecor", "CFG_OPT_HIDE_PVP", "CfgHidePvp", 20)
+addGroup(_section("questTracker"), "trackerGroup", "CFG_GRP_QUEST_TRACKER", 30)
 
-LC.sections["config.creditsHeader"] = {
-    ["in"] = "config.body", layout = "horizontal",
-    height = 20, gap = "md", order = 50,
+-- Full or Compact, as two buttons (ConfigController: picking Compact folds an
+-- open tracker too).
+do
+    local rowID = _row(_section("questTracker"), "trackerStyle", 40)
+    local tip = { recipe = "CfgTrackerStyle" }
+    LC.widgets["configPanel.trackerStyleLabel"] = {
+        tooltip = false,
+        kind = "label", ["in"] = rowID, font = "body",
+        text = "locale:CFG_GRP_QUEST_TRACKER", width = CONTROL_X, height = 22, order = 10,
+    }
+    for i, style in ipairs({ "full", "compact" }) do
+        LC.widgets["configPanel.trackerStyle_" .. style] = {
+            tooltip = tip,
+            kind = "button", ["in"] = rowID, font = "body", variant = "tertiary",
+            text = "locale:CFG_TRACKER_" .. style:upper(), width = CONTROL_W / 2, height = 22, order = 10 + i * 10,
+            binding = { active = "config.trackerStyleIs_" .. style },
+        }
+    end
+end
+
+-- ===== Zone Scanner ==========================================================
+-- The four alert options show while the scanner is on (they do nothing without it).
+
+addFlag(_section("zoneScanner"), "zoneEnabledToggle", "zoneScannerEnabled", "CFG_OPT_ZONE_ENABLED", "CfgZoneEnabled", 10)
+LC.sections["config.zoneAlerts"] = {
+    ["in"] = _section("zoneScanner"), layout = "vertical",
+    height = "content", gap = 6, order = 20,
+    visible = "config.opt_zoneScannerEnabled",
 }
+addFlag("config.zoneAlerts", "zonePopupToggle", "zoneScannerPopup", "CFG_OPT_ZONE_POPUP", "CfgZonePopup", 10, true)
+addFlag("config.zoneAlerts", "zonePopupShoppingToggle", "zoneScannerPopupShopping", "CFG_OPT_ZONE_POPUP_SHOPPING", "CfgZonePopupShopping", 20, true)
+addFlag("config.zoneAlerts", "zoneChatToggle", "zoneScannerChat", "CFG_OPT_ZONE_CHAT", "CfgZoneChat", 30, true)
+addFlag("config.zoneAlerts", "zoneSoundToggle", "zoneScannerSound", "CFG_OPT_ZONE_SOUND", "CfgZoneSound", 40, true)
+
+-- ===== Tooltips & Bags =======================================================
+
+addGroup(_section("tooltips"), "tooltipsGroup", "CFG_GRP_TOOLTIPS", 10)
+addFlag(_section("tooltips"), "catalogTooltipToggle", "catalogTooltip", "CFG_OPT_CATALOG_TOOLTIP", "CfgCatalogTooltip", 20)
+addFlag(_section("tooltips"), "decorTagToggle", "tooltipDecorTag", "CFG_OPT_DECOR_TAG", "CfgDecorTag", 30)
+addFlag(_section("tooltips"), "materialItemDataToggle", "materialTooltipItemData", "CFG_OPT_MATERIAL_ITEM_DATA", "CfgMaterialItemData", 40)
+addGroup(_section("tooltips"), "bagsGroup", "CFG_GRP_BAGS", 50)
+addFlag(_section("tooltips"), "bagBadgeToggle", "bagBadge", "CFG_OPT_BAG_BADGE", "CfgBagBadge", 60)
+
+-- ===== Vendors & Catalog =====================================================
+
+addGroup(_section("vendors"), "vendorsGroup", "CFG_GRP_VENDORS", 10)
+addFlag(_section("vendors"), "merchantOverlayToggle", "merchantDecorOverlay", "CFG_OPT_MERCHANT_OVERLAY", "CfgMerchantOverlay", 20)
+addFlag(_section("vendors"), "merchantQtyPickerToggle", "merchantQtyPicker", "CFG_MERCHANT_QTY_PICKER", "CfgMerchantQtyPicker", 30)
+addFlag(_section("vendors"), "merchantSidebarToggle", "merchantVendorSidebar", "CFG_MERCHANT_VENDOR_SIDEBAR", "CfgMerchantVendorSidebar", 40)
+addGroup(_section("vendors"), "catalogGroup", "CFG_GRP_CATALOG", 50)
+addFlag(_section("vendors"), "catalogOverlayToggle", "catalogDecorOverlay", "CFG_OPT_CATALOG_OVERLAY", "CfgCatalogOverlay", 60)
+
+-- ===== Lumber ================================================================
+
+addFlag(_section("lumber"), "autoDepositToggle", "autoDepositLumber", "CFG_OPT_AUTO_DEPOSIT_LUMBER", "CfgAutoDepositLumber", 10)
+-- The Lumber Tracker's auto-open lives on account.lumber.config, outside the
+-- config schema: the Warehouse tab's selector and toggle action, wired in
+-- ConfigController.
+addCheck(_section("lumber"), "lumberAutoShowToggle", {
+    label = "WARE_AUTOSHOW_TOGGLE", tip = { recipe = "LumberAutoShow" },
+    checked = "warehouse.autoShowLumber",
+}, 20)
+
+-- ===== Advanced ==============================================================
+
+addCheck(_section("advanced"), "debugToggle", {
+    label = "CFG_OPT_DEBUG", tip = { recipe = "CfgDebug" },
+    checked = "config.debug", set = "debug",
+}, 10)
+addFlag(_section("advanced"), "mockTsmToggle", "mockTSM", "CFG_OPT_MOCK_TSM", "CfgMockTsm", 20)
+addGroup(_section("advanced"), "dangerGroup", "CFG_DANGER_SECTION", 30)
+addButton(_section("advanced"), "resetAllBtn", {
+    text = "CFG_RESET_ALL_BTN", tip = { recipe = "CfgResetAll" },
+    width = "auto", variant = "tertiary",
+}, 40)
+-- Collection reset: one click dispatches COLLECTION_RESET + ReconcileFull.
+addButton(_section("advanced"), "collectionResetBtn", {
+    text = "CFG_COLLECTION_RESET_BTN", tip = { recipe = "ConfigCollectionReset" },
+    width = 200, hint = "CFG_COLLECTION_RESET_HINT", variant = "tertiary",
+}, 50)
+-- Hard reset: click again within 5 seconds to confirm.
+addButton(_section("advanced"), "hardReset", {
+    text = "CFG_HARD_RESET_BTN", tip = { recipe = "WarnHardReset" },
+    width = 200, hint = "CFG_HARD_RESET_HINT", textTone = "error",
+}, 60)
+
+-- ===== About =================================================================
+
+local function addLink(id, def, order)
+    LC.widgets["configPanel." .. id] = {
+        tooltip = { recipe = def.recipe },
+        kind = "linkRow", ["in"] = _row(_section("about"), id, order, 28),
+        icon = def.icon, iconAtlas = def.iconAtlas,
+        label = "locale:" .. def.label, url = def.url,
+        width = "fill", height = 24, order = 10,
+    }
+end
+
+addLink("tutorialLink", { recipe = "Tutorial", icon = HDG.Constants.TUTORIAL_TEXTURE,
+    label = "TUTORIAL_LABEL", url = HDG.Constants.TUTORIAL_URL }, 10)
+addLink("discordLink", { recipe = "Discord", icon = HDG.Constants.DISCORD_TEXTURE,
+    label = "CFG_DISCORD_LABEL", url = HDG.Constants.DISCORD_URL }, 20)
+addLink("coffeeLink", { recipe = "Coffee", iconAtlas = "auctionhouse-icon-coin",
+    label = "CFG_COFFEE_LABEL", url = HDG.Constants.COFFEE_URL }, 30)
+addGroup(_section("about"), "creditsGroup", "CFG_CREDITS_SECTION", 40)
+
+-- Credits: static rows from config.creditsRows; takes the rest of the section
+-- and scrolls.
 LC.sections["config.credits"] = {
-    ["in"] = "config.body", layout = "vertical",
-    height = "fill",   -- absorbs remaining space after content sections
-    gap = 0, order = 51,
+    ["in"] = _section("about"), layout = "vertical",
+    height = "fill", gap = 0, order = 50,
 }
-
--- ===== Widgets ===============================================================
-
-LC.widgets["configPanel.title"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "configPanel", slot = "header",
-    text = "locale:CFG_PANEL_TITLE", font = "heading",
-    height = 18, width = "auto", order = 10,
-}
--- Spacer: title (left) -> Main Settings button (right).
-LC.widgets["configPanel.headerSpacer"] = {
-    tooltip = false,
-    kind = "spacer", ["in"] = "configPanel", slot = "header",
-    width = "fill", height = 22, order = 15,
-}
--- Main Settings: opens HDG's category in the Blizzard Settings menu.
--- Lives in the title bar (right). Wired in ConfigController (same widget name).
-LC.widgets["configPanel.otherSettingsBtn"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "configPanel", slot = "header", font = "small",
-    text = "locale:CFG_MAIN_SETTINGS_BTN", width = "auto", height = 22, order = 20, variant = "tertiary",
-}
-
--- ---- Appearance section ------------------------------------------------------
-
-LC.widgets["configPanel.appearanceSectionLabel"] = {
-    tooltip = false,
-    kind = "label", role = "TextHeading", ["in"] = "config.appearanceHeader",
-    text = "locale:CFG_APPEARANCE_SECTION", font = "small",
-    width = "fill", height = 16, order = 10,
-}
-
--- Theme row: label + dropdown. Dispatches CONFIG_SET{key="scheme"}.
-LC.widgets["configPanel.themeLabel"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "config.themeRow", font = "body",
-    text = "locale:CFG_THEME_LABEL", width = 120, height = 22, order = 10,
-}
-LC.widgets["configPanel.themeDropdown"] = {
-    tooltip = false,
-    kind = "dropdown", ["in"] = "config.themeRow",
-    -- height=25: WowStyle2DropdownTemplate native height; shrinking misaligns the Background atlas.
-    width = 240, height = 25, order = 20,
-    placeholder = "locale:CFG_THEME_PLACEHOLDER",
-    binding   = { menu = "config.themeMenuItems", current = "config.theme" },
-    setConfig = { key = "scheme" },
-}
-
--- Theme decorations: a seasonal theme's title-bar art (Winter Veil's snow, holly and
--- baubles). ConfigController dispatches CONFIG_SET{key="themeDecorations"}; the
--- window's overlay (UI.AttachWindowDecorations) follows the config.
-LC.widgets["configPanel.themeDecorationsToggle"] = {
-    tooltip = { recipe = "ThemeDecorations" },
-    kind = "checkbox", ["in"] = "config.decorationsRow", font = "body",
-    text = "locale:CFG_THEME_DECORATIONS", width = 240, height = 22, order = 10,
-    binding = { checked = "config.themeDecorations" },
-}
-
--- (Font picker lives in Blizzard Settings -> Advanced, below Language.)
-
--- Scale row: label + +/- pair. Quick-access surface; same CONFIG_SET{key="scale"} as Blizzard Settings.
-LC.widgets["configPanel.scaleLabel"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "config.scaleRow", font = "body",
-    text = "locale:CFG_SCALE_LABEL", width = 120, height = 22, order = 10,
-}
-LC.widgets["configPanel.scaleDecBtn"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "config.scaleRow", font = "small",
-    text = "-", width = 24, height = 22, order = 20, variant = "tertiary",
-}
-LC.widgets["configPanel.scaleValue"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "config.scaleRow", font = "body",
-    text = "1.0", width = 40, height = 22, order = 30,
-    binding = "config.scale",
-}
-LC.widgets["configPanel.scaleIncBtn"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "config.scaleRow", font = "small",
-    text = "+", width = 24, height = 22, order = 40, variant = "tertiary",
-}
-
--- ---- Lumber Tracker section --------------------------------------------------
--- Auto-open toggle. Mirrors the Warehouse-tab toggle: same selector
--- (warehouse.autoShowLumber) + same action (LUMBER_AUTOSHOW_TOGGLE), so the two
--- stay in sync automatically via the binding engine.
-LC.widgets["configPanel.lumberSectionLabel"] = {
-    tooltip = false,
-    kind = "label", role = "TextHeading", ["in"] = "config.lumberHeader",
-    text = "locale:CFG_LUMBER_SECTION", font = "small",
-    width = "fill", height = 16, order = 10,
-}
-LC.widgets["configPanel.lumberAutoShowToggle"] = {
-    tooltip = { recipe = "LumberAutoShow" },
-    kind = "checkbox", ["in"] = "config.lumberAutoShowRow", font = "body",
-    text = "locale:WARE_AUTOSHOW_TOGGLE", width = 240, height = 22, order = 10,
-    binding = { checked = "warehouse.autoShowLumber" },
-}
-
--- ---- Auction / Shopping ------------------------------------------------------
--- Relocated 2026-06: the price-source selector + "Refresh from AH" now live in the
--- Goblin (Mogul) header, and the direct-cache freshness line sits in the Goblin
--- footer beside the item count. The TSM-mode pills were retired (TSM_PRICE_MODE
--- still defaults via config). Nothing auction-related remains on the Config tab.
-
--- ---- About section ----------------------------------------------------------
-
-LC.widgets["configPanel.aboutSectionLabel"] = {
-    tooltip = false,
-    kind = "label", role = "TextHeading", ["in"] = "config.aboutHeader",
-    text = "locale:CFG_ABOUT_SECTION", font = "small",
-    width = "fill", height = 16, order = 10,
-}
-
--- Tutorial video link (also on the House tab, under the day's title).
-LC.widgets["configPanel.tutorialLink"] = {
-    tooltip = { recipe = "Tutorial" },
-    kind = "linkRow", ["in"] = "config.tutorialRow",
-    icon  = HDG.Constants.TUTORIAL_TEXTURE,
-    label = "locale:TUTORIAL_LABEL",
-    url   = HDG.Constants.TUTORIAL_URL,
-    width = "fill", height = 24, order = 10,
-}
-
--- Discord link.
-LC.widgets["configPanel.discordLink"] = {
-    tooltip = { recipe = "Discord" },
-    kind = "linkRow", ["in"] = "config.discordRow",
-    icon  = HDG.Constants.DISCORD_TEXTURE,
-    label = "locale:CFG_DISCORD_LABEL",
-    url   = HDG.Constants.DISCORD_URL,
-    width = "fill", height = 24, order = 10,
-}
-
--- Coffee link.
-LC.widgets["configPanel.coffeeLink"] = {
-    tooltip = { recipe = "Coffee" },
-    kind = "linkRow", ["in"] = "config.coffeeRow",
-    iconAtlas = "auctionhouse-icon-coin",
-    label = "locale:CFG_COFFEE_LABEL",
-    url   = HDG.Constants.COFFEE_URL,
-    width = "fill", height = 24, order = 10,
-}
-
--- (Other Settings button moved to the Config title bar as "Main Settings".)
-
--- ---- Danger Zone section ----------------------------------------------------
-
-LC.widgets["configPanel.dangerSectionLabel"] = {
-    tooltip = false,
-    kind = "label", role = "TextHeading", ["in"] = "config.dangerHeader",
-    text = "locale:CFG_DANGER_SECTION", font = "small",
-    width = "fill", height = 16, order = 10,
-}
-
--- Collection reset: single click dispatches COLLECTION_RESET + ReconcileFull.
-LC.widgets["configPanel.collectionResetBtn"] = {
-    tooltip = { recipe = "ConfigCollectionReset" },
-    kind = "button", ["in"] = "config.collectionResetRow", font = "body",
-    text = "locale:CFG_COLLECTION_RESET_BTN", width = 200, height = 24, order = 10,
-    variant = "tertiary",
-}
-LC.widgets["configPanel.collectionResetHint"] = {
-    tooltip = false,
-    kind = "label", role = "TextDim", ["in"] = "config.collectionResetRow", font = "caption",
-    text = "locale:CFG_COLLECTION_RESET_HINT",
-    width = "fill", height = 14, order = 20,
-}
-
--- Hard reset (click-again confirm).
-LC.widgets["configPanel.hardReset"] = {
-    tooltip = { recipe = "WarnHardReset" },
-    kind = "button", ["in"] = "config.hardResetRow", font = "body",
-    text = "locale:CFG_HARD_RESET_BTN", width = 160, height = 24, order = 10,
-    textTone = "error",
-}
-LC.widgets["configPanel.hardResetHint"] = {
-    tooltip = false,
-    kind = "label", role = "TextDim", ["in"] = "config.hardResetRow", font = "caption",
-    text = "locale:CFG_HARD_RESET_HINT",
-    width = "fill", height = 14, order = 20,
-}
-
--- ---- Special Thanks section -------------------------------------------------
-
-LC.widgets["configPanel.creditsSectionLabel"] = {
-    tooltip = false,
-    kind = "label", role = "TextHeading", ["in"] = "config.creditsHeader",
-    text = "locale:CFG_CREDITS_SECTION", font = "small",
-    width = "fill", height = 16, order = 10,
-}
-
--- Credits scrollbox: static row list from config.creditsRows selector.
--- height="fill" absorbed by config.credits section; scrolls when list overflows.
 LC.widgets["configPanel.creditsScroll"] = {
     tooltip = false,
     kind = "scrollbox", ["in"] = "config.credits",
@@ -375,113 +403,4 @@ LC.widgets["configPanel.creditsScroll"] = {
     rowKind = "configCreditRow",
     spacing = 2,
     width = "fill", height = "fill", order = 10,
-}
-
--- ===== Theme Preview (right column) ==========================================
--- Player-facing preview: Text / Items / Status / Surfaces groups.
--- Dev-only tokens (inverse, link_hover, ghost/tertiary) are excluded.
--- Widget key convention:
---   text rows  : themeInspectorPanel.sample_<token>   (Theme:GetColor("text." .. token))
---   ui rows    : themeInspectorPanel.uisample_<safe>  (Theme:GetColor(row.token))
-
--- inspector.body: single vertical column holding the curated preview.
-LC.sections["inspector.body"] = {
-    ["in"]  = "themeInspectorPanel",
-    layout  = "vertical",
-    padding = "lg",
-    gap     = "sm",
-    order   = 10,
-}
-
--- Helper: text-color sample row (painted via Theme:GetColor("text." .. tokenKey)).
-local function addTextSample(sectionID, tokenKey, friendlyLabel, order)
-    LC.sections[sectionID] = {
-        ["in"] = "inspector.body", layout = "horizontal",
-        height = 14, gap = "md", order = order,
-    }
-    LC.widgets["themeInspectorPanel.label_" .. tokenKey] = {
-        tooltip = false,
-        kind = "label", role = "TextDim", ["in"] = sectionID,
-        text = friendlyLabel, font = "caption",
-        width = 130, height = 14, order = 10,
-    }
-    LC.widgets["themeInspectorPanel.sample_" .. tokenKey] = {
-        tooltip = false,
-        kind = "label", role = "Text", ["in"] = sectionID,
-        text = "AaBbCc 1234567", font = "body",
-        width = "fill", height = 14, order = 20,
-    }
-end
-
--- Helper: UI-token sample row. "fg" paints text; "bg" builds a SetColorTexture swatch.
-local function addUISample(sectionID, dottedToken, friendlyLabel, fgOrBg, order)
-    local safe = dottedToken:gsub("%.", "_")
-    LC.sections[sectionID] = {
-        ["in"] = "inspector.body", layout = "horizontal",
-        height = 14, gap = "md", order = order,
-    }
-    LC.widgets["themeInspectorPanel.uilabel_" .. safe] = {
-        tooltip = false,
-        kind = "label", role = "TextDim", ["in"] = sectionID,
-        text = friendlyLabel, font = "caption",
-        width = 130, height = 14, order = 10,
-    }
-    LC.widgets["themeInspectorPanel.uisample_" .. safe] = {
-        tooltip = false,
-        kind = "label", role = "Text", ["in"] = sectionID,
-        text = (fgOrBg == "bg") and "" or "AaBbCc 1234567",
-        font = "body",
-        width = "fill", height = 14, order = 20,
-    }
-end
-
--- Helper: group header inside the inspector column.
-local function addGroupHeader(sectionID, widgetKey, headerText, order)
-    LC.sections[sectionID] = {
-        ["in"] = "inspector.body", layout = "horizontal",
-        height = 16, order = order,
-    }
-    LC.widgets["themeInspectorPanel." .. widgetKey] = {
-        tooltip = false,
-        kind = "label", role = "TextHeading", ["in"] = sectionID,
-        text = headerText, font = "small",
-        width = "fill", height = 14, order = 10,
-    }
-end
-
--- ----- Group: Text ----------------------------------------------------------
-addGroupHeader("inspector.textHeader", "textGroupHeader", "Text", 5)
-addTextSample("inspector.row_heading",  "heading",  "Headings",      11)
-addTextSample("inspector.row_primary",  "primary",  "Body text",     12)
-addTextSample("inspector.row_muted",    "muted",    "Muted text",    13)
-addTextSample("inspector.row_disabled", "disabled", "Disabled text", 14)
-addTextSample("inspector.row_link",     "link",     "Links",         15)
-addTextSample("inspector.row_numeric",  "numeric",  "Numbers",       16)
-
--- ----- Group: Items ---------------------------------------------------------
-addGroupHeader("inspector.itemsHeader", "itemsGroupHeader", "Items", 20)
-addTextSample("inspector.row_collected",   "collected",   "Collected",         21)
-addTextSample("inspector.row_uncollected", "uncollected", "Not yet collected", 22)
-
--- ----- Group: Status --------------------------------------------------------
-addGroupHeader("inspector.diagHeader", "diagGroupHeader", "Status", 30)
-addUISample("inspector.uirow_diag_error", "diag.error", "Errors",   "fg", 31)
-addUISample("inspector.uirow_diag_warn",  "diag.warn",  "Warnings", "fg", 32)
-addUISample("inspector.uirow_diag_info",  "diag.info",  "Info",     "fg", 33)
-addUISample("inspector.uirow_diag_hint",  "diag.hint",  "Hints",    "fg", 34)
-
--- ----- Group: Surfaces ------------------------------------------------------
-addGroupHeader("inspector.surfaceHeader", "surfaceGroupHeader", "Surfaces", 40)
-addUISample("inspector.uirow_tab_active_bg",      "tab.active.bg",      "Active tab",     "bg", 41)
-addUISample("inspector.uirow_surface_statusline", "surface.statusline", "Status bar",     "bg", 42)
-addUISample("inspector.uirow_popup_selected_bg",  "popup.selected.bg",  "Selected menu",  "bg", 43)
-addUISample("inspector.uirow_float_bg",           "float.bg",           "Tooltip",        "bg", 44)
-addUISample("inspector.uirow_float_border",       "float.border",       "Tooltip border", "fg", 45)
-
-
-LC.widgets["themeInspectorPanel.title"] = {
-    tooltip = false,
-    kind = "label", role = "TextHeading", ["in"] = "themeInspectorPanel", slot = "header",
-    text = "locale:CFG_THEME_PREVIEW_TITLE", font = "heading",
-    height = 18, width = "auto", order = 10,
 }

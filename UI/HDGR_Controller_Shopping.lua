@@ -131,6 +131,7 @@ end
 
 local function _hideAllChrome(row)
     if row._needsFs then row._needsFs:SetText("") end  -- exception(nullable): built by the first item or vendor the row shows
+    HDG.UI.HideTextLink(row._needsFs)
     if row._shoppingItemChromeBuilt then
         row._iconTex:Hide()
         row._chipsFs:SetText("")
@@ -156,6 +157,14 @@ local function _showItemChrome(row, ed)
     -- Chips -- reuse Acquire's exact same renderer (single derivation point).
     row._chipsFs:SetText(HDG.UI.GateChips(ed.itemID))
     _showNeeds(row, ed.needs)
+    -- An achievement it needs opens in the Achievement window (CombatWombatt23 on Discord,
+    -- 2026-12-19), as it does from a decor's source line.
+    local needsAch = ed.needsAchievementID
+    if needsAch then   -- exception(nullable): only a missing achievement has one
+        HDG.UI:ShowNameLink(row, row._needsFs, HDG.TooltipRecipes.ShopNeedsAchievement, function()
+            HDG.UI.OpenAchievement(needsAch)
+        end)
+    end
     -- Wire +/- and X. Only (itemID, npcID) are captured per Configure; qty is NOT
     -- snapshotted -- the buttons dispatch a relative ADJUST_QTY intent so rapid
     -- clicks accumulate against current state (re-render is deferred a frame, so a
@@ -488,7 +497,7 @@ local function _shoppingRowFactory(template)
             -- Reset shared state (pooled rows).
             row._nameFs:SetText("")
             row._rightFs:SetText("")
-            if row._nameLinkBtn then row._nameLinkBtn:Hide() end
+            HDG.UI.HideTextLink(row._nameFs)
             row._nameFs:ClearAllPoints()
             row._rightFs:ClearAllPoints()
             row:SetScript("OnClick", nil)

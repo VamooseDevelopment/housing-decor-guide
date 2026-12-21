@@ -81,6 +81,14 @@ local function reagentLine(itemID)
     return string.format("%sUsed in %d decor recipe%s", ACCENT_PREFIX(), n, n == 1 and "" or "s")
 end
 
+-- Recipe-price line: an item a vendor takes for a decor recipe (the Secrets of Draenor
+-- books; reganart on Discord), counted from the shipped recipe sources.
+local function recipePriceLine(itemID)
+    local n = HDG.StaticData.RecipeSources:CountBoughtWith(itemID)
+    if n == 0 then return nil end
+    return string.format("%sUsed to buy %d decor recipe%s", ACCENT_PREFIX(), n, n == 1 and "" or "s")
+end
+
 -- ===== Debug: icon marker inspector =========================================
 -- When debug mode is on, list every ADDON marker stuck to an item button by its
 -- /framestack-style name, so overlapping overlays (HDG's own mark, CanIMogIt's
@@ -188,6 +196,7 @@ function TD:DecorateItemTooltip(tooltip, tooltipData)
     if HDG.Config:Get("TOOLTIP_DECOR_TAG") then
         local d = decorLine(itemID);   if d then lines[#lines + 1] = d end
         local r = reagentLine(itemID); if r then lines[#lines + 1] = r end
+        local b = recipePriceLine(itemID); if b then lines[#lines + 1] = b end
     end
     local q = queueLine(itemID); if q then lines[#lines + 1] = q end
     local p = pickerLine(tooltip, itemID); if p then lines[#lines + 1] = p end

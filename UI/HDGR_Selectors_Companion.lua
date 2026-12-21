@@ -57,6 +57,9 @@ Selectors:Register("companion.windowPosition", {
 -- Cost-badge visibility toggle (header chip active-state + grid cell stamp).
 Selectors:DefinePath("companion.showCost", "account.ui.companion.showCost")
 
+-- Owned only (the rail checkbox's checked state; gridItems filters on it).
+Selectors:DefinePath("companion.ownedOnly", "account.ui.companion.ownedOnly")
+
 -- Per-mode active-state selectors for the mode rail (companion.isMode_<key>).
 Selectors:DefineEnum("companion.isMode", "session.ui.companion.mode",
     { "catalog", "styles", "rooms", "snapshots", "themes", "collections", "recent" })
@@ -828,7 +831,9 @@ Selectors:Register("companion.gridTotal", {
 -- dye mark: canCustomize on the undyed cell (palette), the variant's
 -- dyeColorIDs on a dyed one (one drop per dye), as Blizzard's tiles.
 -- Dye split: row.quantity is aggregate across variants (12.0.5 catalog API);
--- base undyed = aggregate - sum(dyed numStored). row nil = boundary (catalog not swept).
+-- base undyed = aggregate - sum(dyed numStored), plus the unredeemed copies:
+-- Blizzard counts them as in storage and a redemption gives the base variant
+-- (Blizzard_HousingCatalogUtil.GetEntryQuantity). row nil = boundary (catalog not swept).
 local function _emitDecorCells(out, itemID, row, needle)
     local name = (row and row.name) or ("Item " .. tostring(itemID))
     if needle and not name:lower():find(needle, 1, true) then return end
@@ -845,8 +850,8 @@ local function _emitDecorCells(out, itemID, row, needle)
     local dyed = row.dyedVariants or {}
     local dyedStored = 0
     for _, dv in ipairs(dyed) do dyedStored = dyedStored + (dv.numStored or 0) end
-    local baseQty = #dyed > 0 and math.max(0, (row.quantity or 0) - dyedStored)  -- exception(boundary): catalog struct field sparse
-                                or (row.quantity or 0)  -- exception(boundary): catalog struct field sparse
+    local stored = row.quantity or 0  -- exception(boundary): catalog struct field sparse
+    local baseQty = (#dyed > 0 and math.max(0, stored - dyedStored) or stored) + row.remainingRedeemable
     out[#out + 1] = {
         itemID         = itemID,
         name           = #dyed > 0 and (name .. " (Undyed)") or name,
@@ -905,6 +910,17 @@ local function _stampPlacement(out, state)
     return out
 end
 
+-- Owned only: the cards of decor you own (placed, in storage or not yet
+-- redeemed -- the catalog's isOwned), in every mode. A card of decor you have
+-- none of is the one it hides.
+local function _ownedCells(out)
+    local kept = {}
+    for _, ed in ipairs(out) do
+        if ed.isOwned then kept[#kept + 1] = ed end
+    end
+    return kept
+end
+
 -- Recent-mode grid: per-item placed/removed event groups of the selected
 -- session (selectedItemID = sessionID; defaults to newest). Cells carry the
 -- placement payload so recent items can be re-placed on click.
@@ -941,7 +957,7 @@ local function _gridRecentItems(state, needle)
                 removedCount   = ev.removed,
                 -- exception(boundary): row nil for unswept items -> entryID nil -> click no-ops
                 entryID        = row and row.entryID,
-                ownedQty       = row and row.quantity,
+                ownedQty       = row and (row.quantity + row.remainingRedeemable),   -- stored + unredeemed: Blizzard's storage count
                 numPlaced      = row and row.numPlaced,
                 allowIndoors   = row and row.isAllowedIndoors,
                 allowOutdoors  = row and row.isAllowedOutdoors,
@@ -1080,6 +1096,7 @@ Selectors:Register("companion.gridItems", {
         "session.ui.companion.selectedItemID",
         "session.ui.companion.search",
         "account.ui.companion.showCost",    -- cell cost-badge gate (stamped per cell)
+        "account.ui.companion.ownedOnly",   -- Owned only: drops decor you own none of
         "session.house.budget",             -- where you stand + budget left (stamped per cell)
         "account.recentActivity",
         "account.collections",
@@ -1111,6 +1128,7 @@ Selectors:Register("companion.gridItems", {
             out = bucket and _gridBucketItems(bucket, needle)
                           or _gridCollectionItems(state, needle)
         end
+        if state.account.ui.companion.ownedOnly then out = _ownedCells(out) end
         return _stampPlacement(out, state)
     end,
 })
@@ -1158,7 +1176,7 @@ Selectors:Register("companion.recentStrip", {
                 -- exception(boundary): row nil for unswept items -> entryID nil -> click no-ops
                 isOwned        = row and row.isOwned == true,
                 entryID        = row and row.entryID,
-                ownedQty       = row and row.quantity,
+                ownedQty       = row and (row.quantity + row.remainingRedeemable),   -- stored + unredeemed: Blizzard's storage count
                 numPlaced      = row and row.numPlaced,
                 -- ONE direction per action (+/- corner icon), not a count.
                 placedCount    = (a.kind == "placed")  and 1 or 0,

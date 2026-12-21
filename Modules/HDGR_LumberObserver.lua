@@ -26,7 +26,7 @@
 --      Armed on SESSION_START; bumps session.lumber.tick every 1s so the
 --      counter panel's duration + rate texts update between harvests.
 --      Cancels itself the tick after activeFarmingID clears.
---   5. Warband auto-deposit (opt-in, Helpers > Lumber)
+--   5. Warband auto-deposit (opt-in, Config > Lumber)
 --      On a banker open, if autoDepositLumber is set, moves all bag lumber into
 --      the Warband Bank via C_Container.UseContainerItem (command side; no dispatch).
 --
@@ -346,7 +346,7 @@ local function _enumerateDeposit(byType)
     return table.concat(parts, ", ")
 end
 
--- ===== Warband auto-deposit (opt-in, Helpers > Lumber) =======================
+-- ===== Warband auto-deposit (opt-in, Config > Lumber) =======================
 -- On a banker open, if "Auto-deposit lumber" is on and the Warband Bank is
 -- usable, move every lumber stack from bags into the Warband Bank. Pure
 -- side-effecting command (no dispatch). Harvest detection is suspended for the

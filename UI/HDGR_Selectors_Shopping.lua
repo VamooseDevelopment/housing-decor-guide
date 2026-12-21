@@ -402,35 +402,40 @@ function NEED.QUEST(tag, questID)
     return HDG.Locale:Get("SHOP_NEEDS_QUEST"):format(tag.text)
 end
 
+-- The achievement too: the row's line opens it.
 function NEED.ACH(tag)
     if not tag.achievementID or HDG.AchievementObserver:IsEarned(tag.achievementID) then return nil end  -- exception(nullable): a new patch's achievement ItemAugment has no ID for yet
-    return HDG.Locale:Get("SHOP_NEEDS_ACH"):format(tag.text)
+    return HDG.Locale:Get("SHOP_NEEDS_ACH"):format(tag.text), tag.achievementID
 end
 
 -- The first thing standing between the player and buying this item from its vendor, or
--- nil. A neighborhood vendor sells to anyone: a quest tag on its stock is another way to
--- get the piece, not a lock on buying it.
+-- nil, and the achievement when that is what it is. A neighborhood vendor sells to anyone:
+-- a quest tag on its stock is another way to get the piece, not a lock on buying it.
 local function _needsText(item)
     if HDG.Constants.NEIGHBORHOOD_MAP_IDS[item.vendor.mapID] then return nil end
     local catRow = HDG.HousingCatalogObserver:GetRow(item.itemID)
     if not catRow then return nil end  -- exception(nullable): the catalog has not loaded yet
     for _, tag in ipairs(catRow.sourceTags) do
         local need = NEED[tag.kind]
-        local text = need and need(tag, catRow.questID)  -- exception(nullable): most source kinds lock nothing
-        if text then return text end
+        if need then   -- exception(nullable): most source kinds lock nothing
+            local text, achievementID = need(tag, catRow.questID)
+            if text then return text, achievementID end
+        end
     end
     return nil
 end
 
 -- Per-item row envelope. Source chips via GateChips(itemID); no per-source flags in envelope.
 local function _buildShoppingItemRow(item, npcID)
+    local needs, needsAchievementID = _needsText(item)
     return {
         kind   = "item", itemID = item.itemID, npcID = npcID,
         qty    = item.qty,
         opens  = item.opens,
         iconID = item.iconID,
         gold   = item.gold,
-        needs  = _needsText(item),
+        needs  = needs,
+        needsAchievementID = needsAchievementID,
     }
 end
 

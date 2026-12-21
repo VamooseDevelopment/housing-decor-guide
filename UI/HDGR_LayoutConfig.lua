@@ -303,6 +303,18 @@ HDG.LayoutConfig.widgets["chromePanel.shoppingToggle"] = {
     width = 20, height = 20, size = 20, order = 96,
 }
 
+-- Config cog (owner 2026-12-22): between the cart and the close button, the same glyph
+-- as the other windows' cogs. Opens the Config tab at the section last shown there;
+-- ChromeController wires the OnClick. 28: the atlas is a 40px square with wide padding
+-- round the glyph, so at the toggles' 20 it read half their size (owner 2026-12-22); the
+-- bar centres it in its 32.
+HDG.LayoutConfig.widgets["chromePanel.settings"] = {
+    tooltip = { recipe = "SettingsCogMain" },
+    kind = "button", ["in"] = "chrome.body",
+    normalAtlas = "GM-icon-settings", highlightAtlas = "GM-icon-settings-hover",
+    width = 28, height = 28, size = 28, order = 98,
+}
+
 -- Close button: right-anchored via chrome.spacer slack absorber. Dispatches
 -- MAIN_WINDOW_TOGGLE so the window can be reopened from the slash command.
 HDG.LayoutConfig.widgets["chromePanel.close"] = {

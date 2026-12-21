@@ -85,37 +85,38 @@ local function NewConfig()
         -- catalogTooltip: append HDG's decor-sourcing block to the Housing
         -- catalog hover tooltip (HDG.CatalogTooltip). Surfaced under Helpers.
         catalogTooltip         = true,
-        -- bagBadge: mark decor-reagent bag slots with the HDG logo (Helpers).
+        -- bagBadge: mark bag and bank items decor crafting uses (reagents, and items a
+        -- vendor takes for a decor recipe) with the HDG logo (Config > Tooltips & Bags).
         bagBadge               = true,
-        -- merchantDecorOverlay: mark vendor decor with collected/needed icons (Helpers > Vendors).
+        -- merchantDecorOverlay: mark vendor decor with collected/needed icons (Config > Vendors & Catalog).
         merchantDecorOverlay   = true,
-        -- merchantQtyPicker: right-click decor at a vendor -> quantity picker (Helpers > Vendors).
+        -- merchantQtyPicker: right-click decor at a vendor -> quantity picker (Config > Vendors & Catalog).
         -- Ships OFF (opt-in): the picker changes right-click behaviour on every vendor decor row.
         merchantQtyPicker      = false,
         -- merchantQtyPickerAutoClose: the picker closes itself once every item is
         -- bought (its own tick box). Off = it stays open on "Close", as it always did.
         merchantQtyPickerAutoClose = false,
         -- merchantVendorSidebar: the shopping-list sidebar beside the vendor window,
-        -- shown when a vendor sells something on any list (Helpers > Vendors).
+        -- shown when a vendor sells something on any list (Config > Vendors & Catalog).
         merchantVendorSidebar  = true,
         -- materialTooltipItemData: render Blizzard's item tooltip above HDG's stock
         -- roster on material rows, which also lets other addons' item-data processors
         -- add their lines there. Ships OFF -- it makes every material hover much
         -- taller, the reason those rows were title-only to begin with.
         materialTooltipItemData = false,
-        -- catalogDecorOverlay: red plus on uncollected decor in Blizzard's catalog (Helpers > Catalog).
+        -- catalogDecorOverlay: red plus on uncollected decor in Blizzard's catalog (Config > Vendors & Catalog).
         catalogDecorOverlay    = true,
         -- autoDepositLumber: on a banker open with Warband Bank access, move all
-        -- lumber from bags into the Warband Bank (Helpers > Lumber). Opt-in default
+        -- lumber from bags into the Warband Bank (Config > Lumber). Opt-in default
         -- OFF -- it moves the player's items.
         autoDepositLumber      = false,
         -- hideInCombat: auto-hide all HDG windows on entering combat (restore on exit).
         hideInCombat           = true,
         -- hidePvpDecor: leave PvP decor (Constants.PVP_COST_KEYS) out of the Decor,
-        -- Acquire and Zone Scanner lists (Interface > Lists). Off: everything shows.
+        -- Acquire and Zone Scanner lists (Config > Lists & Quest Tracker). Off: everything shows.
         hidePvpDecor           = false,
-        -- decorQuestTrackerStyle: "full" | "compact" -- the Quest Tracker's look (Interface >
-        -- Quest Tracker, owner 10-30). Compact: the name and count, the step to head for and
+        -- decorQuestTrackerStyle: "full" | "compact" -- the Quest Tracker's look (Config >
+        -- Lists & Quest Tracker, owner 10-30). Compact: the name and count, the step to head for and
         -- its place line, no strip and no buttons; its arrow opens Full.
         decorQuestTrackerStyle = "full",
         -- showCompartment: gate the AddonCompartment click/enter handlers.
@@ -333,6 +334,12 @@ end
 -- session.ui.data.collapse_<group>). data.achievementsData reads this bucket.
 local function NewDataSessionUI()
     return {}
+end
+
+-- Config tab: the settings section on show (the section list on the left, or a
+-- window's settings cog through CONFIG_OPEN_SECTION).
+local function NewConfigSessionUI()
+    return { section = "appearance" }
 end
 
 -- Item name cache. Resolved names are written into `names` by the
@@ -594,6 +601,9 @@ local function NewCompanionAccountUI()
         -- Cost-badge toggle (header budget button). Account-wide so a player's
         -- choice survives /reload, logout and switching characters.
         showCost = true,
+        -- Owned only (the rail checkbox under Recent): the grid shows only decor
+        -- you own. Account-wide, as the cost toggle.
+        ownedOnly = false,
         -- Grid tile size (a Constants.COMPANION.TILE_PX key) and columns, set by
         -- the steppers beside the search box. New players start at L x 4.
         tileSize = "L",
@@ -816,6 +826,7 @@ local function NewSessionUI()
         data         = NewDataSessionUI(),         -- Your Data tab: achievement-group collapse
         blueprints   = NewBlueprintsSessionUI(),    -- Blueprints tab transients (12.1)
         menagerie    = NewMenagerieSessionUI(),     -- House > Pets (the Menagerie)
+        config       = NewConfigSessionUI(),        -- Tools > Config: the settings section on show
     }
 end
 
@@ -1671,6 +1682,7 @@ local function EnsureStateShape(state)
     state.account.ui.companion.launcher = state.account.ui.companion.launcher or { x = nil, y = nil }
     state.account.ui.companion.collapsedGroups = state.account.ui.companion.collapsedGroups or {}  -- exception(boundary): SV migration -- companion group folds added post-3.31
     if state.account.ui.companion.showCost == nil then state.account.ui.companion.showCost = true end  -- exception(boundary): SV migration -- cost toggle moved out of session state (false is a real value)
+    if state.account.ui.companion.ownedOnly == nil then state.account.ui.companion.ownedOnly = false end  -- exception(boundary): SV migration -- Owned only added 2026-12-19
     state.account.ui.companion.tileSize = state.account.ui.companion.tileSize or "L"  -- exception(boundary): SV migration -- tile size added 2026-11-07
     state.account.ui.companion.columns  = state.account.ui.companion.columns  or 4    -- exception(boundary): SV migration -- columns added 2026-11-07
     -- Recent Activity (HDG parity). boundary: SV migration -- guarantees the
@@ -1745,9 +1757,9 @@ function HDG.Store:GetConfig(key)
 end
 
 -- Returns a fresh table of the canonical NewConfig() defaults. Used by the
--- Blizzard Settings panel's "Reset all settings" button: iterate the keys
--- on the panel and dispatch CONFIG_SET per key with defaults[key] as the
--- value. NewConfig is the single source of truth for default values.
+-- Config tab's "Reset all settings to defaults": CONFIG_SET per key with
+-- defaults[key] as the value. NewConfig is the single source of truth for
+-- default values.
 function HDG.Store:GetDefaultConfig()
     return NewConfig()
 end
@@ -2127,6 +2139,16 @@ local function SwitchView(state, view)
     state.account.ui.view = view
     state.session.ui.decor.pinnedSortCounts = nil
 end
+
+-- A window's settings cog: the Config tab at its section. Sets the top tab and the
+-- section in one dispatch (the STYLES_OPEN_IMPORT shape); the caller opens the window.
+HDG.Actions:Register{ name = "CONFIG_OPEN_SECTION",
+    persists = true,  combatUnsafe = false,
+    invalidates = { "account.ui.view", "session.ui.decor.pinnedSortCounts", "session.ui.config.section" },
+    reduce = function(state, payload)
+        SwitchView(state, "config")
+        state.session.ui.config.section = payload.section
+    end }
 
 HDG.Actions:Register{ name = "UI_SET_PERSISTENT",
     persists = true,  combatUnsafe = false,
@@ -3172,6 +3194,14 @@ HDG.Actions:Register{ name = "COMPANION_TOGGLE_COST",
     reduce = function(state, payload)
         state.account.ui.companion.showCost =
             not state.account.ui.companion.showCost
+    end }
+
+HDG.Actions:Register{ name = "COMPANION_TOGGLE_OWNED_ONLY",
+    persists = true, combatUnsafe = false,
+    invalidates = { "account.ui.companion.ownedOnly" },
+    reduce = function(state, payload)
+        state.account.ui.companion.ownedOnly =
+            not state.account.ui.companion.ownedOnly
     end }
 
 -- Tile size and columns: the steppers clamp and step in the controller; the

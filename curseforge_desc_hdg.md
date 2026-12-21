@@ -18,15 +18,6 @@ New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://ww
 
 ---
 
-## What's New in v3.53.0
-
-- **The 179 decor new in 12.1.7 are in Housing Decor Guide's own data.** All but two have their full style: the Styles tab filters them by colour, material, culture, mood and room, and the decor search finds them by what they look like. The Feast of Winter Veil pieces are under Winter Veil in the Decor tab's Seasonal filter.
-- **Decor Quests has the quests behind eight decor rewards new in 12.1.7**, among them The Coreway Advance in Khaz Algar, Up to the Citadel in Twilight Highlands and four druid artifact chains, marked Druid only.
-- **Decor recipes match 12.1.7.** 25 Alchemy decor recipes need fewer reagents, and Mogul's plans and profits use the new amounts. Arcanist's Research Board, new in 12.1.7, is in the recipe lists, taught by Professor Pallin in Dalaran.
-- **House > Pets knows the five battle pets new in 12.1.7**, with their sizes.
-- **Golden Lotus and Army of the Light decor shows your reputation progress**, like other reputation decor.
-- **Housing Decor Guide is filed under Housing in the game's AddOns list**, in the client's own language.
-
 ## The Decor Catalog
 
 - **Every piece from the in-game Housing Catalog** in one searchable list -- favorites, a collected check, a craftable-recipe star, and dye-variant color dots at a glance.
@@ -34,7 +25,7 @@ New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://ww
 - **Filter menus** -- two rows of menus above the list: Collection, Type, Room, Sits on, Size (footprint and placement cost), Source (vendor / quest / achievement / reputation / crafted / ..., and crafted by profession), Expansion and Holiday, then Colour, Material, Shape, Motif, Palette, Finish, Glow, Mood, Style, Culture and Place, with condition, faction and indoor or outdoor under More. Tick any number of values in any number of menus; each value shows how many decor it would list, your active filters show as chips above the list, and Clear all resets them -- with a live "collected / shown" status readout.
 - **Best first or Every filter** -- Best first ranks the decor by how many of your ticked filters it fits, closest first, with each piece's score on its row and what the selected piece misses under the preview; Every filter lists only the decor that fits them all. **Find similar** ticks the selected decor's own object, colours, materials, moods and cultures.
 - **Sort** the list by name, newest expansion, budget cost or most owned.
-- **"New in <patch>"** -- when a patch or hotfix adds decor to the catalog, a "New in" button appears first on the What row (and in the Collection menu) so you can browse exactly what was added (and what you're still missing, with Uncollected ticked beside it).
+- **"New in" button** -- when a patch or hotfix adds decor to the catalog, a "New in" button appears first on the What row (and in the Collection menu) so you can browse exactly what was added (and what you're still missing, with Uncollected ticked beside it).
 - **Hide PvP decor** -- a setting that takes the decor bought with Honor or Marks of Honor out of the lists.
 - **Uncollected** toggle to focus on what you're missing; **Destroy Decor** toggle to manage stored duplicates, with a confirmed destroy dialog that counts each copy as the game takes it, or Ctrl-Shift-click a row to destroy one copy.
 - **3D model preview** of any piece -- rotate, zoom, swap the backdrop, and preview specific dye variants.
@@ -101,11 +92,11 @@ A companion window injects into Blizzard's House Editor so you can **place decor
 
 ## Tools
 
-- **Shopping** -- a floating, multi-list shopping manager grouped by zone and vendor, with "Waypoint All" and share/import codes. An item you can't buy yet says which reputation, quest or achievement it needs, and a vendor says when it's only there for Timewalking or a holiday, or only sells to the other faction. Each character is sent to a vendor their faction can buy from. Drag the bottom edge to make the window taller. Click an item to open its recipe, or its Decor entry if it isn't crafted. At a vendor, your lists open beside the vendor window with what your active list wants there, and "Buy All" buys it in one paced pass with gold or any other currency the vendor takes. Right-clicking a vendor's decor opens a quantity picker that shows your House Chest against the limit and how long a buy has left, and can close itself once it's done. Items come off the list as you buy them.
+- **Shopping** -- a floating, multi-list shopping manager grouped by zone and vendor, with "Waypoint All" and share/import codes. An item you can't buy yet says which reputation, quest or achievement it needs (click the achievement to open it), and a vendor says when it's only there for Timewalking or a holiday, or only sells to the other faction. Each character is sent to a vendor their faction can buy from. Drag the bottom edge to make the window taller. Click an item to open its recipe, or its Decor entry if it isn't crafted. At a vendor, your lists open beside the vendor window with what your active list wants there, and "Buy All" buys it in one paced pass with gold or any other currency the vendor takes. Right-clicking a vendor's decor opens a quantity picker that shows your House Chest against the limit and how long a buy has left, and can close itself once it's done. Items come off the list as you buy them.
 - **Zone alerts** -- entering a zone with a decor vendor (selling something you're missing or have listed) can pop a window, ping chat, and play a sound -- each toggle optional. The Zone Scanner window names the zone, shows a vendor's note when you hover its name (such as the Timewalking week that brings it), and a cart tick turns shopping-list matching on or off.
 - **Your Data** -- collection KPIs, achievement progress (decor, coupons, lumber milestones), and full crafting/farming history.
-- **Config** -- multiple color themes with a live preview (including a Winter Veil theme with snow, holly and baubles on the window), UI scaling, and account profiles.
-- **Helpers** -- optional collection marks on Blizzard's own windows: a collected/needed mark on vendor items (Krowi's Extended Vendor UI included) and in the Housing catalog, and a reagent mark on bag and bank slots, plus a decor-sourcing block on catalog tooltips. Each toggles under Settings > Helpers.
+- **Config** -- every setting in one tab, its sections listed down the left: the full list of color themes with a sample of each (including a Winter Veil theme with snow, holly and baubles on the window), UI scaling, font and language, and what each window and mark does. The cog in the title bar opens it, and each window's own cog opens its section.
+- **Helpers** -- optional collection marks on Blizzard's own windows: a collected/needed mark on vendor items (Krowi's Extended Vendor UI included) and in the Housing catalog, and a mark on bag and bank items that decor crafting uses (reagents, and items a vendor takes for a decor recipe), plus a decor-sourcing block on catalog tooltips. Each toggles on the Config tab.
 
 ## Integrations (all optional)
 
@@ -127,8 +118,6 @@ A companion window injects into Blizzard's House Editor so you can **place decor
 ---
 
 **Author:** Vamoose
-**Version:** 3.53.0
-**Game Version:** 12.1.5, 12.1.7 (Midnight)
 **Source / Issues:** https://github.com/VamooseDevelopment/housing-decor-guide
 **Discord:** https://discord.gg/RWZaxJaHFP
 **Video Tutorial:** https://www.youtube.com/watch?v=M26QR2qVF78

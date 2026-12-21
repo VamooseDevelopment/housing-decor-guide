@@ -12,7 +12,7 @@
 -- Surface: the default merchant frame. Hooks MerchantFrame_Update (the one
 -- canonical Blizzard merchant repaint) and reads collected state from the
 -- catalog observer (the same GetRow facade the tooltip uses). Gated by the
--- MERCHANT_DECOR_OVERLAY config (Helpers section).
+-- MERCHANT_DECOR_OVERLAY config (Config > Vendors & Catalog).
 --
 -- Krowi's Extended Vendor UI hides Blizzard's MerchantItem1-10 on the merchant tab
 -- and draws its own slots (KrowiEVU_MerchantItem<N>, built from the same

@@ -187,7 +187,7 @@ function HDG:OnInitialize()
         HDG.Theme:LoadScheme(schemeName)
     end
 
-    -- Register Blizzard Settings panel at ADDON_LOADED (infra is ready; no PLAYER_LOGIN race).
+    -- HDG's one-button page in Blizzard's Options window (Settings infra is ready at ADDON_LOADED).
     if HDG.InitSettingsPanel then  -- exception(boundary): file may not be loaded in minimal test builds
         HDG.InitSettingsPanel()
     end
@@ -257,7 +257,7 @@ HDG.BlizzardEvents:_internalSubscribe("PLAYER_LOGOUT", function()
     HDG.Store:Flush()
 end)
 
--- Wipe every HDG setting and reload (Settings > Hard reset, /hdg hardreset).
+-- Wipe every HDG setting and reload (Config > Advanced > Hard Reset, /hdg hardreset).
 -- HARD_RESET clears the account in place, but session data derived from it (the
 -- furnishing index, resolver caches) would keep the old account's shape for the
 -- rest of the session; the reload rebuilds all of it, as the button's hint says.

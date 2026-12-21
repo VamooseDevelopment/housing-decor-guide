@@ -201,9 +201,8 @@ Selectors:Register("holiday.winterVeilOfferDue", {
     end,
 })
 
--- (Font picker lives in Blizzard Settings -> Advanced, wired via BindSetting -- no
--- selector needed. The font face itself is resolved in Theme:BuildFontObjects from
--- account.config.fontFamily.)
+-- (The font picker is on the Config tab, Appearance: config.opt_fontFamily. The font
+-- face itself is resolved in Theme:BuildFontObjects from account.config.fontFamily.)
 
 -- Decor 3D-preview background picker (config-theme dropdown pattern). current =
 -- the chosen atlas name, or "default" = the dark bgTile backdrop (no atlas override).
@@ -237,41 +236,6 @@ Selectors:Register("config.scale", {
         return string.format("%.1f", state.account.config.scale)
     end,
 })
-
--- (config.themeLabel retired: kind="dropdown" auto-renders selected radio's text.)
-
--- Theme menu items from HDGR_SchemeMeta.order.
-Selectors:Register("config.themeMenuItems", {
-    reads = {"session.resolvers.staticData.tick"},
-    fn = function(state, ctx)
-        local meta = HDG.StaticData.Schemes:GetMeta()
-        local out = {}
-        if not meta or not meta.order then return out end
-        -- Featured: the "Housing Decor Guide" theme renders in its own signature
-        -- gold so it stands out as the addon's namesake. The gold is the Housing
-        -- scheme's OWN accent (a fixed brand cue here -- NOT the active scheme's
-        -- accent, which would change as you preview other themes). nullable: if
-        -- the scheme is somehow absent we just skip the tint (never crash the picker).
-        local FEATURED = "Housing"
-        local goldCode
-        local housing = HDG.StaticData.Schemes:Get(FEATURED)
-        if housing then
-            local a = housing.semantic.accent
-            goldCode = ("|cff%02x%02x%02x"):format(
-                math.floor(a.r * 255 + 0.5), math.floor(a.g * 255 + 0.5), math.floor(a.b * 255 + 0.5))
-        end
-        for _, name in ipairs(meta.order) do
-            local label = meta.labels and meta.labels[name] or name
-            if name == FEATURED and goldCode then
-                label = goldCode .. label .. "|r"
-            end
-            out[#out + 1] = { value = name, text = label }
-        end
-        return out
-    end,
-})
-
-
 
 -- ============================================================================
 -- Chrome (tab strip) selectors

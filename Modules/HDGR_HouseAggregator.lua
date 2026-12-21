@@ -480,6 +480,12 @@ function HA:CurrencyQuantity(currencyID)
     return info.quantity
 end
 
+-- A currency's info ({ name, iconFileID, quantity, ... }), or nil before the
+-- client has it: a catalog price names its currencies by ID alone.
+function HA:CurrencyInfo(currencyID)
+    return _G.C_CurrencyInfo.GetCurrencyInfo(currencyID)   -- exception(boundary): nil until the client has the currency
+end
+
 -- The currency ID inside a currency hyperlink (a vendor's extended cost).
 function HA:CurrencyIDFromLink(link)
     return _G.C_CurrencyInfo.GetCurrencyIDFromLink(link)

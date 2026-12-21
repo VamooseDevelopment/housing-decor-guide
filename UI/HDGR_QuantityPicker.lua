@@ -179,11 +179,17 @@ end
 -- window closing this one (UISpecialFrames) -- a run nobody can see or stop must
 -- not carry on. Hiding the whole UI (Alt+Z) fires OnHide too, but leaves the
 -- window's own shown flag set; a run carries on through that.
+-- A closed dialog: stop its run, end its watch. Safe to run twice.
+local function _teardown(f)
+    if HDG.BuyQueue:IsRunning() then HDG.BuyQueue:Cancel("picker closed") end
+    f:SetScript("OnUpdate", nil)
+    f._buying, f._done, f._stopping = false, false, false
+    f._src.closed()
+end
+
 local function _onHide(self)
     if self:IsShown() then return end
-    if HDG.BuyQueue:IsRunning() then HDG.BuyQueue:Cancel("picker closed") end
-    self:SetScript("OnUpdate", nil)
-    self._buying, self._done, self._stopping = false, false, false
+    _teardown(self)
 end
 
 local function _buildShell()
@@ -217,7 +223,7 @@ local function _buildHeader(f)
     local close = HDG.UI:CloseButton(f, 22, 12)
     close:SetPoint("TOPRIGHT", -6, -6)
     close:SetScript("OnClick", function()
-        QP._optedOut = true
+        if f._src.xOptsOut then QP._optedOut = true end
         QP:_Close()
     end)
     HDG.TooltipEngine:Attach(close, { recipe = "QtyPickerClose" })
@@ -240,14 +246,24 @@ local function _buildHeader(f)
     f._title = title
 end
 
+-- After a whole run the dialog offers Close, and a turn of a wheel or a chip
+-- starts the next pick from there. They used to stay dead until the dialog was
+-- opened again (Vamoose, PTR 2026-12-19: after buying some, the counters would
+-- not change for another buy).
+local function _pickAgain(f)
+    if not f._done then return end
+    f._done, f._buyStart, f._buyEnd = false, nil, nil
+end
+
 local function _buildWheels(f)
     local wheels = CreateFrame("Frame", nil, f)
     wheels:SetSize(WHEEL_COUNT * WHEEL_W + (WHEEL_COUNT - 1) * WHEEL_GAP, WHEEL_H)
     wheels:SetPoint("TOP", 0, -(14 + ICON + 8))
     f._digits = QP.DEFAULT_DIGITS()   -- Open() re-stamps this per dialog
-    f._numFS  = {}
+    f._numFS, f._cols = {}, {}
     local function step(i, dir)
-        if f._buying or f._done then return end   -- inert during a buy AND after one completes (button stays "Close")
+        if f._buying then return end   -- inert during a buy
+        _pickAgain(f)
         local v = f._digits[i] + (dir > 0 and 1 or -1)
         f._digits[i] = (v < 0) and 0 or (v > 9 and 9 or v)   -- clamp 0-9, no carry
         f._refresh()
@@ -255,19 +271,21 @@ local function _buildWheels(f)
     for i = 1, WHEEL_COUNT do
         local col, num = _digitColumn(wheels, step, i)
         col:SetPoint("LEFT", (i - 1) * (WHEEL_W + WHEEL_GAP), 0)
-        f._numFS[i] = num
+        f._numFS[i], f._cols[i] = num, col
     end
     f._wheels = wheels
 end
 
--- A chip dials its number into the wheels. Inert while a run goes, like the wheels.
+-- A chip dials its number into the wheels. Inert while a run goes, like the
+-- wheels, and after one it starts the next pick, as they do.
 local function _chip(f, setQty)
     local chip = CreateFrame("Button", nil, f)
     HDG.UI:EnsureChipChrome(chip)
     HDG.Theme:Register(chip, "Button", { variant = "chip" })
     chip:SetHeight(20)
     chip:SetScript("OnClick", function()
-        if f._buying or f._done then return end
+        if f._buying then return end
+        _pickAgain(f)
         f._digits = QP.Digits(setQty())
         f._refresh()
     end)
@@ -410,7 +428,8 @@ end
 local function _n(v) return _G.BreakUpLargeNumbers(v) end
 
 -- The wallet as the picker reads it: the snapshot MerchantObserver keeps, the
--- same numbers Buy All's confirm and the vendor sidebar show.
+-- same numbers Buy All's confirm and the vendor sidebar show. In the house
+-- editor it is kept for the catalog price being weighed (MerchantObserver:WatchCosts).
 local function _wallet() return HDG.Store:GetState().session.merchant.wallet end
 
 local function _qty(f) return QP.FromDigits(f._digits[1], f._digits[2], f._digits[3]) end
@@ -517,6 +536,10 @@ function QP:_RenderStatus()
     if f._buying then f._status:SetText(_runLine(f)); return end
     local lines = {}
     if f._buyStart then lines[1] = _resultLine(f) end
+    -- After a whole run the counters read 000 and still work (_pickAgain):
+    -- say so, or the dialog reads as finished (Vamoose, PTR 2026-12-19).
+    if f._done then lines[#lines + 1] = HDG.Locale:Get("QTYPICKER_BUY_MORE") end
+    if f._src.noteKey and not f._done then lines[#lines + 1] = HDG.Locale:Get(f._src.noteKey) end
     if #f._warnings > 0 and not f._done then
         lines[#lines + 1] = HDG.Theme:ColorCode("semantic.warning") .. table.concat(f._warnings, "\n") .. "|r"
     end
@@ -550,8 +573,14 @@ local function _refreshPick(f, stock)
     QP:_RenderStatus()
 end
 
+-- Hide() fires OnHide only on a dialog that was showing. One sitting on the
+-- house editor's frame was hidden with it when the editor closed, OnHide came
+-- while its own flag still read shown, and this Hide() fires nothing -- so the
+-- close tears down itself rather than leaving it to _onHide.
 function QP:_Close()
-    self._frame:Hide()   -- _onHide stops a running buy
+    local f = self._frame
+    f:Hide()
+    _teardown(f)
 end
 
 -- ===== Dialog: a run ==========================================================
@@ -566,6 +595,7 @@ end
 -- Every unit asked for arrived: wheels at 0, the tally, and Close.
 local function _finishDone(f)
     f._buying, f._done, f._stopping, f._stopReason = false, true, false, nil
+    f._digits = QP.Digits(0)   -- the wheels read 000, so the next turn counts from there
     _showQty(f, 0)
     f._buy:SetText(_G.CLOSE)
     f._buy:SetEnabled(true)
@@ -637,9 +667,9 @@ local function _startBuy(f, itemID)
     -- The slot is read now, not when the dialog opened: a filter or page change
     -- while it was open moves the item to another index, and buying by the old
     -- one bought whatever sat there.
-    local stock = HDG.Store:GetState().session.merchant.byItemID[itemID]   -- exception(nullable): the item can leave the vendor's list while the dialog is open
+    local stock = f._src.stock(itemID)   -- exception(nullable): the item can leave the vendor's list while the dialog is open
     if not stock then
-        f._refusal = HDG.Locale:Get("QTYPICKER_GONE")
+        f._refusal = HDG.Locale:Get(f._src.goneKey)
         f._buy:SetEnabled(false)
         QP:_RenderStatus()
         return
@@ -648,22 +678,98 @@ local function _startBuy(f, itemID)
     -- Refused now though Buy was live (the wallet moved since the last repaint):
     -- repaint, which greys Buy and names the reason.
     if not QP.Validate(qty, QP.Spend(stock.costs, qty, _wallet())) then f._refresh(); return end
-    -- itemID rides along so the queue can watch this item's bag count rise: decor
-    -- can land in bags as well as in decor storage.
-    local ok, why = HDG.BuyQueue:Enqueue({ { index = stock.index, itemID = itemID, qty = qty,
-                                             costs = stock.costs, name = stock.name } })
+    local ok, why = f._src.enqueue(stock, itemID, qty)
     if not ok then HDG.Log:Warn("merchant_buy", why); return end   -- reject: stay open to adjust
     _enterBuying(f, qty)
 end
 
--- ===== Open ===================================================================
--- Beside the vendor, over the vendor sidebar if it is showing (owner,
--- 2026-11-06: the sidebar's room is the better use of the screen). Re-anchored
--- on every open, so a drag lasts while the window is up.
-local function _place(f)
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", _G.MerchantFrame, "TOPRIGHT", HDG.Constants.VENDOR_SIDEBAR_GAP, 0)
+-- ===== Where the picker buys: its SOURCE ======================================
+-- The vendor (QP.VENDOR) or, on 12.2, Blizzard's catalog in the house editor
+-- (QP.CATALOG). The dialog is the same for both; a source says the item's price
+-- as it stands now, how much the shopping list still wants, where the dialog
+-- opens, how a pick becomes a run, and which action shuts it.
+--   stock(itemID)             { name, icon, costs, ... } now, or nil when it no longer sells it
+--   listWant(state, itemID)   what the active shopping list still wants of it
+--   parent()                  the frame the dialog sits on
+--   place(f)                  anchor the dialog; re-anchored on every open, so a drag lasts while it is up
+--   enqueue(stock, itemID, qty) -> ok, why
+--   opened(stock) / closed()  the dialog opened on this price / closed
+--   shut(actionType)          the action that closes the dialog
+--   xOptsOut                  the X also stands the picker down until the vendor reopens
+--   noteKey                   locale key of a line the pick always shows, or false
+--   goneKey                   locale key: the item stopped selling while the dialog was open
+--   xRecipe                   the X's tooltip: at a vendor the X also stands the picker down
+QP.VENDOR = {
+    stock    = function(itemID) return HDG.Store:GetState().session.merchant.byItemID[itemID] end,
+    listWant = function(state, itemID)
+        return QP.ListWant(HDG.Selectors:Call("merchant.stockedFromList", state, {}), itemID)
+    end,
+    parent   = function() return _G.UIParent end,
+    -- Beside the vendor, over the vendor sidebar if it is showing (owner,
+    -- 2026-11-06: the sidebar's room is the better use of the screen).
+    place    = function(f)
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", _G.MerchantFrame, "TOPRIGHT", HDG.Constants.VENDOR_SIDEBAR_GAP, 0)
+    end,
+    -- itemID rides along so the queue can watch this item's bag count rise: decor
+    -- can land in bags as well as in decor storage.
+    enqueue  = function(stock, itemID, qty)
+        return HDG.BuyQueue:Enqueue({ { index = stock.index, itemID = itemID, qty = qty,
+                                        costs = stock.costs, name = stock.name } })
+    end,
+    opened   = function() end,   -- the open vendor's wallet is kept already
+    closed   = function() end,
+    shut     = function(actionType)
+        return actionType == HDG.Constants.ACTIONS.MERCHANT_SET_STATE and not HDG.Store:GetState().session.merchant.open
+    end,
+    xOptsOut = true,
+    noteKey  = false,
+    goneKey  = "QTYPICKER_GONE",
+    xRecipe  = "QtyPickerClose",
+}
+
+-- The rows of the active list, as QP.ListWant reads them.
+local function _activeListRows(state)
+    local rows = {}
+    for _, e in ipairs(HDG.Selectors:Call("shopping.activeListEntries", state, {})) do rows[#rows + 1] = { entry = e } end
+    return rows
 end
+
+-- The house editor's catalog (12.2): right-click a card in the house editor
+-- window (HouseEditorCompanion). The editor hides UIParent while it is open
+-- (Blizzard_HouseEditor: a "full" panel), so the dialog sits on the editor's
+-- frame, beside HDG's window.
+QP.CATALOG = {
+    -- The price is read again at Buy, as at a vendor: it can stop being offered.
+    stock    = function(itemID)
+        local row = HDG.HousingCatalogObserver:GetRow(itemID)   -- exception(nullable): catalog cold
+        local info = row and HDG.HousingCatalogObserver:BuyFromUIInfo(row.decorID)   -- exception(nullable): not offered
+        if not info then return nil end
+        return { decorID = row.decorID, name = row.name, icon = row.iconTexture,
+                 costs = HDG.MerchantObserver:BuyInfoCosts(info) }
+    end,
+    listWant = function(state, itemID) return QP.ListWant(_activeListRows(state), itemID) end,
+    parent   = function() return _G.HouseEditorFrame end,
+    place    = function(f)
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", HDG.Window:EnsureCreated("companion"), "TOPRIGHT", HDG.Constants.VENDOR_SIDEBAR_GAP, 0)
+    end,
+    enqueue  = function(stock, itemID, qty)
+        return HDG.BuyQueue:EnqueueCatalog({ { decorID = stock.decorID, itemID = itemID, qty = qty,
+                                               costs = stock.costs, name = stock.name } })
+    end,
+    opened   = function(stock) HDG.MerchantObserver:WatchCosts(stock.costs) end,
+    closed   = function() HDG.MerchantObserver:WatchCosts(nil) end,
+    shut     = function(actionType)
+        return actionType == HDG.Constants.ACTIONS.PROJECTS_HOUSE_TICK and not HDG.Store:GetState().session.house.editorActive
+    end,
+    xOptsOut = false,
+    noteKey  = "QTYPICKER_NON_REFUNDABLE",   -- Blizzard's own confirm says so
+    goneKey  = "QTYPICKER_GONE_CATALOG",
+    xRecipe  = "QtyPickerCloseCatalog",
+}
+
+-- ===== Open ===================================================================
 
 local function _paintHeader(f, itemID, stock)
     f._title:SetText(stock.name or "?")   -- exception(nullable): MerchantItemInfo.name is nilable while a slot streams in
@@ -671,13 +777,18 @@ local function _paintHeader(f, itemID, stock)
     HDG.TooltipEngine:Attach(f._icon, { itemID = itemID })   -- the def is read live: re-attach per item
 end
 
-function QP:Open(itemID)
+local function _open(itemID, src)
     if HDG.BuyQueue:IsRunning() then return end   -- a buy is mid-flight; keep its picker
     local st    = HDG.Store:GetState()   -- exception(false-positive): top-level dialog open, not a row factory
-    local stock = st.session.merchant.byItemID[itemID]
+    local stock = src.stock(itemID)
     if not stock then return end          -- exception(nullable): slot vanished (page change) between right-click and open
 
     local f = QP._frame or _build()
+    f._src = src
+    f:SetParent(src.parent())
+    f:SetFrameStrata("DIALOG")   -- set again: a new parent can carry its own strata
+    HDG.TooltipEngine:Attach(f._xButton, { recipe = src.xRecipe })   -- the def is read live: re-attach per source
+    src.opened(stock)
     f._buying, f._done, f._stopping, f._stopReason = false, false, false, nil   -- fresh dialog: not in a buy
     f._buyStart, f._buyEnd = nil, nil                                          -- no run yet: no tally
     f:SetScript("OnUpdate", nil)
@@ -685,7 +796,7 @@ function QP:Open(itemID)
     _paintHeader(f, itemID, stock)
     -- Opens on what the active list still wants here, else on 1: nobody opens
     -- this dialog to buy nothing, and 000 left Buy reading "Buy 0".
-    f._listWant = QP.ListWant(HDG.Selectors:Call("merchant.stockedFromList", st, {}), itemID)
+    f._listWant = src.listWant(st, itemID)
     f._digits = f._listWant > 0 and QP.Digits(f._listWant) or QP.DEFAULT_DIGITS()
     -- Any price the vendor charges -- gold, a currency, items taken as payment, or
     -- a mix -- goes through the same spend list, so the dialog never branches on
@@ -697,10 +808,16 @@ function QP:Open(itemID)
         if f._buying then _stopRun(f); return end   -- "Stop": the picker refills with the remainder
         _startBuy(f, itemID)
     end
-    _place(f)
+    src.place(f)
     f._refresh()
     f:Show()
 end
+
+-- At the vendor: a right-click on a decor merchant row (MerchantObserver).
+function QP:Open(itemID) _open(itemID, QP.VENDOR) end
+
+-- In the house editor (12.2): a right-click on a card HDG can buy from the catalog.
+function QP:OpenCatalog(itemID) _open(itemID, QP.CATALOG) end
 
 -- React to the buy queue's progress and to the vendor closing (dismiss the
 -- picker when the merchant window goes away). Cheap no-op check when hidden.
@@ -722,8 +839,7 @@ HDG.Store:Subscribe(function(actionType)
         -- (owner, in-game 2026-11-06). Frozen during a run, where that lag would
         -- make the total after the buy dip and recover with every unit.
         _paintStorage(f, f._done and 0 or _qty(f))
-    elseif actionType == A.MERCHANT_SET_STATE
-       and not HDG.Store:GetState().session.merchant.open then
+    elseif f._src.shut(actionType) then
         QP:_Close()
     end
 end)

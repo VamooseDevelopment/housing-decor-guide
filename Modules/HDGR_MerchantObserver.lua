@@ -117,6 +117,44 @@ local function _readWallet(byItemID)
     return wallet
 end
 
+-- ===== Catalog prices (12.2): the same cost components ======================
+-- A buy-from-catalog price (HousingCatalogObserver:BuyFromUIInfo) as vendor cost
+-- components, so the picker, the wallet and the queue's pre-flight read it the
+-- way they read a vendor's. The same rule as a vendor slot: a part that is not
+-- readable yet -- the price not in, a currency or item not loaded -- makes the
+-- whole price unreadable, and an empty list buys nothing.
+local function _buyCurrencyCost(c)
+    local info = HDG.HouseAggregator:CurrencyInfo(c.currencyID)
+    if not info then return nil end   -- exception(boundary): currency not loaded yet
+    return { kind = "currency", key = "currency:" .. c.currencyID, id = c.currencyID,
+             amount = c.amount, name = info.name, icon = info.iconFileID }
+end
+
+local function _buyItemCost(c)
+    local name, known = HDG.ItemNameResolver:ResolveName(c.itemID)
+    local icon = HDG.ItemNameResolver:ResolveIcon(c.itemID)
+    if not (known and icon) then return nil end   -- exception(boundary): item still loading (the resolver asked)
+    return { kind = "item", key = "item:" .. c.itemID, id = c.itemID, amount = c.amount, name = name, icon = icon }
+end
+
+local function _appendBuyCosts(costs, list, build)
+    for _, c in ipairs(list) do
+        local cost = build(c)
+        if not cost then return false end
+        costs[#costs + 1] = cost
+    end
+    return true
+end
+
+function MO:BuyInfoCosts(info)
+    if not info.priceAvailable then return {} end
+    local costs = {}
+    if info.copperCost > 0 then costs[1] = { kind = "gold", key = W.GOLD_KEY, amount = info.copperCost } end
+    if not _appendBuyCosts(costs, info.currencies, _buyCurrencyCost) then return {} end
+    if not _appendBuyCosts(costs, info.items, _buyItemCost) then return {} end
+    return costs
+end
+
 local function _sameWallet(a, b)
     for key, have in pairs(a) do
         if b[key] ~= have then return false end
@@ -135,12 +173,23 @@ function MO:ScanNow()
     }})
 end
 
--- Money, currency or bags changed. Only the open vendor's wallet is kept, and an
--- unchanged one is not re-dispatched: a buy fires several of these per unit.
+-- The prices the quantity picker is weighing when no vendor is open: a catalog
+-- buy in the house editor (12.2). The wallet is kept for them the same way, in
+-- session.merchant.wallet, so the picker and the queue read one wallet whichever
+-- they buy from. nil stops watching.
+function MO:WatchCosts(costs)
+    self._watched = costs and { { costs = costs } }   -- exception(nullable): nil ends the watch
+    self:RefreshWallet()
+end
+
+-- Money, currency or bags changed. The open vendor's wallet is kept, or else the
+-- watched prices'; an unchanged one is not re-dispatched: a buy fires several of
+-- these per unit.
 function MO:RefreshWallet()
     local m = HDG.Store:GetState().session.merchant
-    if not m.open then return end
-    local wallet = _readWallet(m.byItemID)
+    local stocks = m.open and m.byItemID or self._watched   -- exception(nullable): nothing watched
+    if not stocks then return end
+    local wallet = _readWallet(stocks)
     if _sameWallet(wallet, m.wallet) then return end
     HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.MERCHANT_WALLET_SET, payload = { wallet = wallet } })
 end
@@ -261,7 +310,13 @@ function MO:_OnBuy(index, quantity)
     local itemID = GetMerchantItemID(index)
     if not itemID then return end   -- exception(boundary): slot emptied between the click and the hook
     -- No quantity = one of the vendor's stacks (MerchantFrame.lua's plain buy).
-    local asked = quantity or C_MerchantFrame.GetItemInfo(index).stackCount
+    self:ClaimPurchase(itemID, quantity or C_MerchantFrame.GetItemInfo(index).stackCount)
+end
+
+-- A purchase sent: credit the shopping list as its units land. The vendor's buy
+-- hook and the catalog's (HousingCatalogObserver) both claim here.
+function MO:ClaimPurchase(itemID, asked)
+    if not itemID then return end   -- exception(nullable): catalog decorID with no row yet
     local claim = self._pending[itemID]
     if claim then
         claim.asked, claim.at = claim.asked + asked, GetTime()

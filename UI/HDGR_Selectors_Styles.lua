@@ -678,14 +678,56 @@ _resolveNamePatternItems = function(collID, def, state)
     return items
 end
 
+-- Recently Learned before 12.2: first learns HDG saw while it ran, from
+-- account.craft.history learned events, newest first, one per decor.
+local function _recentlyLearned(items, state)
+    -- Entries are appended at the end (oldest first), so walk backward for newest-first.
+    -- craft.history.entries is factory-seeded (NewCraft) -> strict read.
+    local entries = state.account.craft.history.entries
+    local seen = {}
+    for i = #entries, 1, -1 do
+        local e = entries[i]
+        if e.eventType == "learned" and e.itemID and not seen[e.itemID] then
+            seen[e.itemID] = true
+            items[#items + 1] = e.itemID
+        end
+    end
+end
+
+-- Recently Acquired on 12.2: the game's own latest-copy dates, so every copy counts,
+-- from any character, with or without HDG running. The newest RECENTLY_ACQUIRED_MAX.
+local function _byLatestAcquired(a, b)
+    if a.latestAcquiredDateTime ~= b.latestAcquiredDateTime then
+        return a.latestAcquiredDateTime > b.latestAcquiredDateTime
+    end
+    return a.itemID < b.itemID
+end
+local function _recentlyAcquired(items)
+    local dated = {}
+    HDG.HousingCatalogObserver:IterateRows(function(_, row)
+        if row.latestAcquiredDateTime then dated[#dated + 1] = row end   -- exception(nullable): the game dates only some decor
+    end)
+    table.sort(dated, _byLatestAcquired)
+    for i = 1, math.min(#dated, HDG.Constants.RECENTLY_ACQUIRED_MAX) do items[i] = dated[i].itemID end
+end
+
+-- What a resolver's cached list was built from. 12.2's Recently Acquired reads the
+-- rows' dates, which a second copy moves without a learn or a catalog generation;
+-- the rest move with changeSeq.
+local function _resolverStamp(def, state)
+    if def.resolver == "recently-learned" and HDG.Constants.IS_122 then
+        return HDG.HousingCatalogObserver:AcquiredSeq()
+    end
+    return state.session.styles.changeSeq
+end
+
 -- Special resolver: "dyeable" = canCustomize; "trophies" = isUniqueTrophy;
 -- "neighborhood" = sold in a housing neighborhood (the Acquire filter's predicate);
--- "recently-learned" = decor from account.craft.history learned events, newest first.
--- Memoized against changeSeq (bumped on each learned CRAFT_HISTORY_PUSH, so this cache
--- refreshes the moment a decor is learned).
+-- "recently-learned" = Recently Learned, or on 12.2 Recently Acquired (above).
+-- Memoized against _resolverStamp.
 local _resolverItemsCache = {}          -- [collID] = { items = {...}, tick = N }
 _resolveSpecialItems = function(collID, def, state)
-    local tick = state.session.styles.changeSeq
+    local tick = _resolverStamp(def, state)
     local cached = _resolverItemsCache[collID]
     if cached and cached.tick == tick then return cached.items end
     if not HDG.HousingCatalogObserver:IsReady() then return {} end
@@ -704,19 +746,10 @@ _resolveSpecialItems = function(collID, def, state)
         HDG.HousingCatalogObserver:IterateRows(function(itemID, row)
             if HDG.HousingCatalogObserver:IsSoldInNeighborhood(row) then items[#items + 1] = itemID end
         end)
+    elseif def.resolver == "recently-learned" and HDG.Constants.IS_122 then
+        _recentlyAcquired(items)
     elseif def.resolver == "recently-learned" then
-        -- Decor most-recently added to the house chest, deduped by item. Entries are
-        -- appended at the end (oldest first), so walk backward for newest-first.
-        -- craft.history.entries is factory-seeded (NewCraft) -> strict read.
-        local entries = state.account.craft.history.entries
-        local seen = {}
-        for i = #entries, 1, -1 do
-            local e = entries[i]
-            if e.eventType == "learned" and e.itemID and not seen[e.itemID] then
-                seen[e.itemID] = true
-                items[#items + 1] = e.itemID
-            end
-        end
+        _recentlyLearned(items, state)
     end
     _resolverItemsCache[collID] = { items = items, tick = tick }
     return items

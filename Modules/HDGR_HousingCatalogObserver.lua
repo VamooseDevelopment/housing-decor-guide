@@ -48,6 +48,7 @@ R._settlingHasEntries = R._settlingHasEntries or false  -- exception(false-posit
 -- (_stageReuse). False before the first build, after a build without tag groups,
 -- and after a clear or a manual reload.
 R._rowsStamp = R._rowsStamp or false  -- exception(false-positive): idempotent module-load init
+R._acquiredSeq = R._acquiredSeq or 0  -- exception(false-positive): idempotent module-load init (R:AcquiredSeq)
 
 -- ===== Reconciler ============================================================
 -- Two entry points:
@@ -514,7 +515,8 @@ local function _entryTypeOK(entryType)
 end
 
 -- The count scalars a storage change moves, read off an entry's info. A row's own
--- first-acquisition bonus stands when the info leaves it out.
+-- first-acquisition bonus stands when the info leaves it out. A new copy also moves
+-- 12.2's acquired dates, which stay nil when the game has none: 0 would sort as dated.
 local function _countsOf(info, row)
     return {
         quantity                 = info.totalNumStored           or 0,  -- exception(boundary): Blizzard struct field sparse (row.quantity KEEPS its name; source is the 12.0.5 field)
@@ -523,10 +525,12 @@ local function _countsOf(info, row)
         destroyableInstanceCount = info.destroyableInstanceCount or 0,  -- exception(boundary): Blizzard struct field sparse
         firstAcquisitionBonus    = info.firstAcquisitionBonus
                                      or row.firstAcquisitionBonus or 0,  -- exception(boundary): Blizzard struct field sparse
+        earliestAcquiredDateTime = info.earliestAcquiredDateTime,
+        latestAcquiredDateTime   = info.latestAcquiredDateTime,
     }
 end
 
--- True when the five count scalars an entry event carries already match the row:
+-- True when the count scalars and dates an entry event carries already match the row:
 -- Blizzard fires HOUSING_STORAGE_ENTRY_UPDATED for every placement nudge, and a
 -- signal for an unchanged row rebuilt the whole Decor projection (about 6 MB per
 -- event with the Decor view showing, 2026-09-13 audit).
@@ -536,6 +540,8 @@ local function _countsMatch(row, counts)
        and row.remainingRedeemable      == counts.remainingRedeemable
        and row.destroyableInstanceCount == counts.destroyableInstanceCount
        and row.firstAcquisitionBonus    == counts.firstAcquisitionBonus
+       and row.earliestAcquiredDateTime == counts.earliestAcquiredDateTime
+       and row.latestAcquiredDateTime   == counts.latestAcquiredDateTime
 end
 
 -- The catalog-data events seen so far: a change since a build means its rows may
@@ -821,6 +827,7 @@ function R:_CommitSweep(result)
     R.byDecorID      = result.byDecorID
     R.byVendor       = result.byVendor
     R:_WriteReusedCounts(result)
+    R._acquiredSeq   = R._acquiredSeq + 1
     R._rowsStamp     = result.rowsStamp
     R._catalogSchemaVersion = HDG.Constants.CATALOG_SCHEMA_VERSION
     R._sweepInFlight = false
@@ -1184,6 +1191,9 @@ function R:BuildRow(info)
     row.remainingRedeemable      = info.remainingRedeemable      or 0  -- exception(boundary): Blizzard struct field sparse
     row.destroyableInstanceCount = info.destroyableInstanceCount or 0  -- exception(boundary): Blizzard struct field sparse
     row.firstAcquisitionBonus    = info.firstAcquisitionBonus    or 0  -- exception(boundary): Blizzard struct field sparse
+    -- When the first and the latest copy came (12.2; nil before 12.2 and on decor the game has no date for).
+    row.earliestAcquiredDateTime = info.earliestAcquiredDateTime
+    row.latestAcquiredDateTime   = info.latestAcquiredDateTime
 
     resolveCategoryName(row.categoryID)        -- warm the caches the row's names read
     resolveSubcategoryName(row.subcategoryID)
@@ -2646,6 +2656,67 @@ function R:OwnedTotal(itemID)
     return row.quantity + row.numPlaced + row.remainingRedeemable
 end
 
+-- ===== Buying from the catalog (12.2 PTR) ===================================
+-- 12.2 sells decor straight from the house editor's catalog, at its vendor's
+-- price: GetBuyFromUIInfoForDecor gives the price, PurchaseDecor buys one (it
+-- works only while the house editor is open). The buy info, or nil when HDG
+-- does not offer the decor that way:
+--   * a client before 12.2 (Constants.IS_122);
+--   * not eligible: the game sells it only once you have collected one;
+--   * a shop (Hearthsteel) item: it has market info, and Blizzard's own
+--     catalog leaves it out of buying the same way (HousingCatalogEntry:GetBuyFromUIInfo);
+--   * sold in stacks: the price is for the whole stack and one purchase brings
+--     stackCount units, but HDG counts one unit per purchase. No stacked decor
+--     has been seen; the debug line names one if it turns up.
+function R:BuyFromUIInfo(decorID)
+    if not HDG.Constants.IS_122 then return nil end
+    local CHC = _G.C_HousingCatalog
+    local info = CHC.GetBuyFromUIInfoForDecor(decorID)  -- exception(boundary): nil for decor with no vendor price
+    if not (info and info.isEligible) then return nil end
+    if CHC.GetMarketInfoForDecor(decorID) then return nil end  -- exception(boundary): nil unless it is a shop item
+    if info.stackCount ~= 1 then
+        HDG.Log:Debug("catalog_buy", ("decor %d sells in stacks of %d; not offered"):format(decorID, info.stackCount))
+        return nil
+    end
+    return info
+end
+
+-- One unit. The shopping-list credit is HookPurchases', so a purchase from
+-- Blizzard's own catalog counts the same as one from HDG's picker.
+function R:PurchaseDecor(decorID)
+    _G.C_HousingCatalog.PurchaseDecor(decorID)
+end
+
+-- A post-hook, as for BuyMerchantItem (MerchantObserver): it runs after the
+-- purchase and never touches its argument, so Blizzard's own buying stays
+-- untainted. 12.2 only: the function is not on live. Called once, at enable.
+-- 12.2's answer to a purchase. Every answer is logged: whether a success fires
+-- it at all was not seen (a probe before a timed buy printed nothing, 12-19).
+-- A refusal stops a catalog run at once with the game's reason; Blizzard's own
+-- storage frame does nothing with one.
+local function _resultName(result)
+    for name, value in pairs(Enum.HousingResult) do   -- exception(boundary): Blizzard enum
+        if value == result then return name end
+    end
+    return tostring(result)
+end
+
+function R:OnBuyResult(result)
+    local name = _resultName(result)
+    HDG.Log:Debug("catalog_buy", "buy result: " .. name)
+    if result == Enum.HousingResult.Success then return end
+    local map = _G.HousingResultToErrorText   -- exception(boundary): Blizzard global map, in Blizzard_HousingTemplates
+    local text = map and map[result]   -- exception(boundary): not every result has text (ItemPurchaseFailure has none on 71569)
+    HDG.BuyQueue:OnCatalogRefused(text or HDG.Locale:Get("CATALOG_BUY_REFUSED"):format(name))
+end
+
+function R:HookPurchases()
+    if not HDG.Constants.IS_122 then return end
+    hooksecurefunc(_G.C_HousingCatalog, "PurchaseDecor", function(decorID)
+        HDG.MerchantObserver:ClaimPurchase(R:GetItemIDByDecorID(decorID), 1)
+    end)
+end
+
 -- THE ITEM A BLUEPRINT MANIFEST ENTRY REFERS TO, or nil when it is not a thing
 -- you can go and get. Blueprint contents name their pieces by `recordID`, and
 -- what that ID MEANS depends on the entry's contentType -- which is the join
@@ -3052,6 +3123,7 @@ function R:UpsertRow(decorID, entry)
     local row = entry
     R.byDecorID[decorID] = row
     if row.itemID then R.byItemID[row.itemID] = row end
+    R._acquiredSeq = R._acquiredSeq + 1
 end
 
 function R:PatchCounts(decorID, counts)
@@ -3063,6 +3135,19 @@ function R:PatchCounts(decorID, counts)
     row.remainingRedeemable      = counts.remainingRedeemable      or 0  -- exception(boundary): Blizzard struct field sparse
     row.destroyableInstanceCount = counts.destroyableInstanceCount or 0  -- exception(boundary): Blizzard struct field sparse
     row.firstAcquisitionBonus    = counts.firstAcquisitionBonus    or 0  -- exception(boundary): Blizzard struct field sparse
+    if row.earliestAcquiredDateTime ~= counts.earliestAcquiredDateTime
+       or row.latestAcquiredDateTime ~= counts.latestAcquiredDateTime then
+        R._acquiredSeq = R._acquiredSeq + 1
+    end
+    row.earliestAcquiredDateTime = counts.earliestAcquiredDateTime
+    row.latestAcquiredDateTime   = counts.latestAcquiredDateTime
+end
+
+-- Moves whenever a row's acquired dates may have: a patch that changed them, an
+-- added row, a new index. 12.2's Recently Acquired caches its list on it, because a
+-- second copy moves a date without moving the catalog tick's value.
+function R:AcquiredSeq()
+    return R._acquiredSeq
 end
 
 function R:ClearStore()
@@ -3088,6 +3173,7 @@ HDG.Modules:Declare({
         catalog_refreshed = { user = true,  level = "success", duration = 5    },
         catalog_error     = { user = true,  level = "error",   duration = nil  },
         catalog_reconcile = { user = false, level = "warn"    },
+        catalog_buy       = { user = false, level = "debug"   },
     },
     blizzardEvents = {
         -- Queuing model: events dispatch CATALOG_REFRESH_QUEUED regardless of window state.
@@ -3095,6 +3181,8 @@ HDG.Modules:Declare({
         HOUSING_STORAGE_UPDATED              = { handler = "OnHousingStorageUpdated", debounce = 0.5 },
         HOUSING_STORAGE_ENTRY_UPDATED        = { handler = "OnHousingStorageEntryUpdated" },
         HOUSE_DECOR_ADDED_TO_CHEST           = { handler = "OnHouseDecorAddedToChest" },
+        -- 12.2's answer to PurchaseDecor. Declared on 12.2 only: elsewhere the engine would log a skip each login.
+        HOUSING_BUY_FROM_UI_RESPONSE         = HDG.Constants.IS_122 and { handler = "OnBuyFromUIResponse" } or nil,
         HOUSING_CATALOG_CATEGORY_UPDATED     = { handler = "OnHousingCatalogCategoryChange" },
         HOUSING_CATALOG_SUBCATEGORY_UPDATED  = { handler = "OnHousingCatalogSubcategoryChange" },
         -- (HOUSING_DECOR_PLACE_SUCCESS/REMOVED/etc. are NOT here: redundant with
@@ -3135,6 +3223,9 @@ HDG.Modules:Declare({
     OnHouseDecorAddedToChest = function(self, _decorGUID, decorID)
         R:NoteDecorArrival(decorID)
     end,
+    OnBuyFromUIResponse = function(self, result)
+        R:OnBuyResult(result)
+    end,
     OnHousingCatalogCategoryChange = function(self)
         -- Rare hotfix events. Same queuing semantics.
         HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.CATALOG_REFRESH_QUEUED,
@@ -3146,6 +3237,7 @@ HDG.Modules:Declare({
     end,
     onEnable = function(self)
         local A = HDG.Constants.ACTIONS
+        R:HookPurchases()
         -- UI_SET_PERSISTENT: load-on-demand trigger (filter on account.ui.view writes).
         -- Also handles row mutations (ROW_ADDED/REMOVED/COUNTS_UPDATED) and COLLECTION_RESET
         -- so byDecorID/byItemID stay consistent (observer = sole writer; reducer = no-op).

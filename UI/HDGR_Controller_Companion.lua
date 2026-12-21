@@ -414,6 +414,11 @@ function CompanionController:Wire(rootFrame)
         end)
     end
 
+    -- Owned only (rail checkbox): the binding paints the tick; a click flips it.
+    HDG.UI.OnClick(rootFrame, "companionPanel.ownedOnly", function()
+        HDG.Store:Dispatch({ type = A.COMPANION_TOGGLE_OWNED_ONLY, payload = {} })
+    end)
+
     -- Cost-badge toggle: state-dependent tooltip (read fresh on hover; not a static recipe).
     HDG.UI.OnClick(rootFrame, "companionPanel.costToggle", function()
         HDG.Store:Dispatch({ type = A.COMPANION_TOGGLE_COST, payload = {} })

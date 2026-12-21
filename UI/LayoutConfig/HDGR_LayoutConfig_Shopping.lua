@@ -145,7 +145,7 @@ LC.widgets["shoppingHeaderPanel.clickHints"] = {
     rightText = "locale:SHOP_HINT_RIGHT",
     width = 34, height = 16, order = 90,
 }
--- Settings cog (owner 2026-11-02, as the vendor sidebar's): Helpers > Vendors, where
+-- Settings cog (owner 2026-11-02, as the vendor sidebar's): Config > Vendors & Catalog, where
 -- the vendor sidebar, Buy All's quantity picker and the vendor marks are set.
 LC.widgets["shoppingHeaderPanel.settings"] = {
     tooltip = { recipe = "SettingsCogShopping" },

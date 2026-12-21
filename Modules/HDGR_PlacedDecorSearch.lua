@@ -3,6 +3,7 @@
 -- Adds a search box to Blizzard's Placed Decor panel
 -- (HouseEditorFrame.ExpertDecorModeFrame.PlacedDecorList) so a buried piece can
 -- be found and then selected / moved / removed with Blizzard's own controls.
+-- Only where the panel has no search of its own: 12.2 adds one (see Install).
 --
 -- WHY IT DIMS INSTEAD OF FILTERING -- this is the whole design, do not "improve" it:
 --
@@ -247,9 +248,18 @@ local function _createChrome(panel)
 end
 
 -- Idempotent: safe to call on every editor open.
+-- 12.2 (PTR, build 71569) gives the panel its own search box and filters, and
+-- builds the list as a tree of groups. Blizzard's search filters the list, which
+-- this one never could, so this one stands down: nothing is installed. On that
+-- tree the provider's GetSize and Enumerate also demand an excludeCollapsed
+-- argument; the poller's plain GetSize() raised on every tick.
 function PDS:Install()
     local panel = _panel()
     if not panel then return end          -- exception(boundary): editor addon not loaded yet
+    if panel.SearchBox then               -- exception(boundary): Blizzard's own search, 12.2 on
+        HDG.Log:Debug("placed_search", "Blizzard's panel has its own search; not installed")
+        return
+    end
     if not _chrome then
         _chrome = _createChrome(panel)
         HDG.Log:Debug("placed_search", "search box installed on Blizzard's Placed Decor panel")

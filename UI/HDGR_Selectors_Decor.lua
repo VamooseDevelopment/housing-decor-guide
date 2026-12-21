@@ -242,6 +242,8 @@ local SORT_KEYS = {
     newest = function(item) return -_expansionRank(item) end,
     cost   = function(item) return item.placementCost or 0 end,   -- exception(boundary): catalog struct field sparse
     owned  = function(item) return -HDG.HousingCatalogObserver:OwnedTotal(item.itemID) end,
+    -- 12.2: the latest copy first. Decor the game has no date for go last, by name.
+    acquired = function(item) return item.latestAcquiredDateTime and -item.latestAcquiredDateTime or math.huge end,  -- exception(nullable): the game dates only some decor
 }
 
 -- `items` in the chosen order: itself for "name" (how it arrived), a sorted copy otherwise.
@@ -275,6 +277,48 @@ local function _bandRow(fit, fitOf, count)
     return { variantKey = "band:" .. fit, isBand = true, name = label, fit = fit, fitOf = fitOf }
 end
 
+-- Sort: Acquired's headings, by the latest copy against the day's start (mockup
+-- signed off 2026-12-19): Today, Yesterday, This week, This month, Earlier, No date.
+local DAY = 86400
+local function _acquiredBand(item, today)
+    local ts = item.latestAcquiredDateTime
+    if not ts then return "NONE" end   -- exception(nullable): the game dates only some decor
+    if ts >= today then return "TODAY" end
+    if ts >= today - DAY then return "YESTERDAY" end
+    if ts >= today - 6 * DAY then return "WEEK" end
+    if ts >= today - 30 * DAY then return "MONTH" end
+    return "EARLIER"
+end
+
+-- Decor in acquired order, under a heading per band. Headings only with a second
+-- band, as Best first's: one "Today" over the whole list says nothing.
+local function _emitAcquiredRows(out, sorted, f)
+    local bands, last = 0, nil
+    for _, item in ipairs(sorted) do
+        local band = _acquiredBand(item, f.today)
+        if band ~= last then bands, last = bands + 1, band end
+    end
+    last = nil
+    for _, item in ipairs(sorted) do
+        local band = _acquiredBand(item, f.today)
+        if bands > 1 and band ~= last then
+            out[#out + 1] = { variantKey = "band:acq:" .. band, isBand = true,
+                              name = HDG.Locale:Get("DECOR_BAND_ACQ_" .. band) }
+            last = band
+        end
+        _emitDecorRows(out, item, _stampDecorRow(item, f), f.dyedOnly)
+    end
+end
+
+-- A list without fit headings, in the chosen order.
+local function _emitInOrder(out, items, f)
+    local sorted = _sortItems(items, f.sort)
+    if f.sort == "acquired" then return _emitAcquiredRows(out, sorted, f) end
+    for _, item in ipairs(sorted) do
+        _emitDecorRows(out, item, _stampDecorRow(item, f), f.dyedOnly)
+    end
+end
+
 -- Every filter: a decor is listed when it fits them all.
 local function _allRows(all, f)
     local out = {}
@@ -293,9 +337,7 @@ local function _allRows(all, f)
     for _, item in ipairs(all) do
         if f.passesBase(item) and _misses(item, f.units) == 0 then items[#items + 1] = item end
     end
-    for _, item in ipairs(_sortItems(items, f.sort)) do
-        _emitDecorRows(out, item, _stampDecorRow(item, f), f.dyedOnly)
-    end
+    _emitInOrder(out, items, f)
     return out
 end
 
@@ -324,7 +366,7 @@ local function _bestRows(all, f, hard, soft)
     end
     -- Headings and scores only when some decor falls short. Best first is the
     -- default, so a list in which every decor fits every filter reads as the
-    -- plain list it is.
+    -- plain list it is (Sort: Acquired's date headings included).
     local short = false
     for fit = of - 1, floor, -1 do
         if bands[fit] then short = true end
@@ -332,11 +374,12 @@ local function _bestRows(all, f, hard, soft)
     local out = {}
     for fit = of, floor, -1 do
         local band = bands[fit]
-        if band then   -- exception(nullable): no decor scored this fit
-            if short then out[#out + 1] = _bandRow(fit, of, #band) end
+        if band and not short then   -- exception(nullable): no decor scored this fit
+            _emitInOrder(out, band, f)
+        elseif band then
+            out[#out + 1] = _bandRow(fit, of, #band)
             for _, item in ipairs(_sortItems(band, f.sort)) do
-                local stamped = short and _stampDecorRow(item, f, fit, of) or _stampDecorRow(item, f)
-                _emitDecorRows(out, item, stamped, f.dyedOnly)
+                _emitDecorRows(out, item, _stampDecorRow(item, f, fit, of), f.dyedOnly)
             end
         end
     end
@@ -382,6 +425,8 @@ Selectors:Register("decor.matchingRows", {
             craftableState   = Selectors:Call("decor.craftableState",   state, ctx),
             destroyableCount = Selectors:Call("decor.destroyableCount", state, ctx),
             dyedOnly         = Selectors:Call("decor.filterTicks",      state, ctx)[HDG.DecorFilters.Tick("status", "dyed")] == true,
+            -- Sort: Acquired's Today / Yesterday. Kept until the list next rebuilds.
+            today            = HDG.Format.DayStart(_G.time()),  -- exception(boundary): wall clock for the date headings
         }
         if Selectors:Call("decor.match", state, ctx) == "best" then
             local hard, soft = _splitUnits(f.units)
@@ -785,6 +830,30 @@ Selectors:Register("decor.selectedItem.tagsLabel", {
         local accentCC = HDG.Theme:ColorCode("semantic.accent")
         local knownCC  = HDG.Theme:GetTextStateColorToken("known_self")
         return accentCC .. "Tags:|r " .. knownCC .. row.tagsLabel .. "|r"
+    end,
+})
+
+-- Acquired line (12.2's dates): "Acquired: today, 9:34 PM (first 3 Dec)", the first
+-- only when it came on an earlier day. "" when the game has no date for the decor.
+Selectors:Register("decor.selectedItem.acquiredLabel", {
+    reads = {"account.config.scheme", "session.resolvers.catalog.tick"},
+    calls = {"decor.selectedItemID"},
+    fn = function(state, ctx)
+        local id = Selectors:Call("decor.selectedItemID", state, ctx)
+        if not id then return "" end
+        local row = HDG.HousingCatalogObserver:GetRow(id)
+        if not (row and row.latestAcquiredDateTime) then return "" end   -- exception(nullable): the game dates only some decor
+        local Fmt = HDG.Format
+        local when = Fmt.AcquiredSpan(row.earliestAcquiredDateTime, row.latestAcquiredDateTime,
+                                      Fmt.DayStart(_G.time()))   -- exception(boundary): wall clock for today / yesterday
+        return HDG.Theme:ColorCode("semantic.accent") .. HDG.Locale:Get("DECOR_ACQUIRED") .. "|r "
+            .. HDG.Theme:ColorCode("text.primary") .. when .. "|r"
+    end,
+})
+Selectors:Register("decor.selectedItem.hasAcquired", {
+    calls = {"decor.selectedItem.acquiredLabel"},
+    fn = function(state, ctx)
+        return Selectors:Call("decor.selectedItem.acquiredLabel", state, ctx) ~= ""
     end,
 })
 

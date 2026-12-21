@@ -840,6 +840,7 @@ HDGR_ItemAugment = {
     [279508] = { sources = { { type = 2, questID = 93418, name = "The Venomous Abyss", detail = "The Coiled Isle" } } },
     [280050] = { sources = { { type = 2, questID = 95533, name = "The Aqir Swarm", detail = "Eversong Woods" } } },
     [280218] = { sources = { { type = 2, questID = 96099, name = "La'una's Fate", detail = "The Coiled Isle" } } },
+    [280846] = { sources = { { type = 1, name = "Souvenir Seeker (either neighborhood)" } } },
     [281213] = { sources = { { type = 4, name = "Kith'ix", detail = "Temple of Ula'tek" } } },
     [281372] = { sources = { { type = 12, name = "Blizzard Shop" } } },
     [281399] = { sources = { { type = 2, questID = 95305, name = "Synthesis Scrap", detail = "Uldaman" } } },

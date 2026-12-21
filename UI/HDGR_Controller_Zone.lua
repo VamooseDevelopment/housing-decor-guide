@@ -79,7 +79,7 @@ local function _hideAllChrome(row)
         row._zonePinBtn:Hide()
         row._zoneMapBtn:Hide()
     end
-    if row._nameLinkBtn then row._nameLinkBtn:Hide() end
+    HDG.UI.HideTextLink(row._nameFs)
 end
 
 local function _showItemChrome(row, ed)

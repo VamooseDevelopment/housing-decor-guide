@@ -166,7 +166,6 @@ local ENGINE_TAGS = {
     treeList      = { user = false, level = "warn" },   -- TreeList afterSetItems hook errors
     decor         = { user = false, level = "warn" },   -- DecorController: catalog/destroy boundary failures
     -- waypoints registered by HDGR_Waypoints.lua at file-load (no Modules:Declare block).
-    settings      = { user = false, level = "warn" },   -- Settings panel not yet registered (PRE-LOGIN race)
     model_preview = { user = false, level = "warn" },   -- 3D model SetModelByFileID failures
     import        = { user = false, level = "warn" },   -- ShoppingCodec: decor IDs that didn't resolve to a catalog item (dropped from import)
 

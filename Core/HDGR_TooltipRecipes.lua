@@ -87,8 +87,9 @@ R.SettingsCogZone     = { title = "locale:TIP_COG_ZONE_TITLE",     body = "local
 R.SettingsCogShopping = { title = "locale:TIP_COG_SHOPPING_TITLE", body = "locale:TIP_COG_SHOPPING_BODY", anchor = "ANCHOR_BOTTOM" }
 R.SettingsCogTracker  = { title = "locale:TIP_COG_TRACKER_TITLE",  body = "locale:TIP_COG_TRACKER_BODY",  anchor = "ANCHOR_BOTTOM" }
 R.SettingsCogLumber   = { title = "locale:TIP_COG_LUMBER_TITLE",   body = "locale:TIP_COG_LUMBER_BODY",   anchor = "ANCHOR_BOTTOM" }
+R.SettingsCogMain     = { title = "locale:TIP_COG_MAIN_TITLE",     body = "locale:TIP_COG_MAIN_BODY",     anchor = "ANCHOR_BOTTOM" }
 
--- Vendor sidebar title-bar cog: Helpers settings at its Vendors section.
+-- Vendor sidebar title-bar cog: the Config tab at Vendors & Catalog.
 R.VendorSidebarSettings = {
     title  = "locale:TIP_VSIDE_SETTINGS_TITLE",
     body   = "locale:TIP_VSIDE_SETTINGS_BODY",
@@ -194,6 +195,8 @@ R.BlueprintMeterExterior    = { title = "locale:TIP_BP_METER_EXTERIOR",     anch
 R.BlueprintMeterInteriorPet = { title = "locale:TIP_BP_METER_INTERIOR_PET", anchor = "ANCHOR_TOP" }
 R.BlueprintMeterExteriorPet = { title = "locale:TIP_BP_METER_EXTERIOR_PET", anchor = "ANCHOR_TOP" }
 R.VendorJump           = { title = "locale:TIP_VENDOR_JUMP_TITLE",           body = "locale:TIP_VENDOR_JUMP_BODY",    anchor = "ANCHOR_RIGHT" }
+-- A Shopping List item's "Needs achievement" line.
+R.ShopNeedsAchievement = { title = "locale:TIP_SHOP_NEEDS_ACH_TITLE", body = "locale:TIP_SHOP_NEEDS_ACH_BODY", anchor = "ANCHOR_RIGHT" }
 -- The Zone Scanner's vendor name: the same jump, with the vendor's curated note under it
 -- ("Classic Timewalking only", owner 2026-12-02). The row stamps the note on the link as
 -- `_note` each paint.
@@ -207,6 +210,7 @@ R.ZoneOpenMain         = { title = "locale:TIP_ZONE_OPEN_MAIN_TITLE",        bod
 R.ZoneTrackShopping    = { title = "locale:TIP_ZONE_TRACK_SHOPPING_TITLE",   body = "locale:TIP_ZONE_TRACK_SHOPPING_BODY", anchor = "ANCHOR_TOP" }
 R.QtyPickerAutoClose   = { title = "locale:TIP_QTYPICKER_AUTO_CLOSE_TITLE",  body = "locale:TIP_QTYPICKER_AUTO_CLOSE_BODY", anchor = "ANCHOR_TOP" }
 R.QtyPickerClose       = { title = "locale:TIP_QTYPICKER_CLOSE_TITLE",       body = "locale:TIP_QTYPICKER_CLOSE_BODY",      anchor = "ANCHOR_TOP" }
+R.QtyPickerCloseCatalog = { title = "locale:TIP_QTYPICKER_CLOSE_TITLE", anchor = "ANCHOR_TOP" }   -- the house editor's catalog: the X only closes
 
 -- Layouts tab actions (effect-focused -- what each does, not just the label).
 R.LayoutLoad      = { title = "locale:TIP_LAYOUT_LOAD_TITLE",      body = "locale:TIP_LAYOUT_LOAD_BODY",      anchor = "ANCHOR_TOP" }
@@ -455,6 +459,38 @@ R.RsOpenInRecipes  = { title = "locale:TIP_RS_OPEN_RECIPES_TITLE", body = "local
 -- about display options; this button forces a rescan, not a wipe) ============
 R.ConfigCollectionReset = { title = "locale:TIP_CONFIG_COLL_RESET_TITLE", body = "locale:TIP_CONFIG_COLL_RESET_BODY", anchor = "ANCHOR_BOTTOM" }
 
+-- ===== Config tab: one per setting ==========================================
+-- The setting's own label for the title, its explanation for the body (the texts
+-- the Options pages carried before the settings moved, owner 2026-12-22).
+R.CfgScale                 = { title = "locale:CFG_SCALE_LABEL",             body = "locale:CFG_TIP_SCALE", anchor = "ANCHOR_RIGHT" }
+R.CfgFont                  = { title = "locale:CFG_FONT_LABEL",              body = "locale:CFG_TIP_FONT", anchor = "ANCHOR_RIGHT" }
+R.CfgLocale                = { title = "locale:CFG_LOCALE_LABEL",            body = "locale:CFG_TIP_LOCALE", anchor = "ANCHOR_RIGHT" }
+R.CfgShowMinimap           = { title = "locale:CFG_OPT_SHOW_MINIMAP",        body = "locale:CFG_TIP_SHOW_MINIMAP", anchor = "ANCHOR_RIGHT" }
+R.CfgMinimapReset          = { title = "locale:CFG_MINIMAP_RESET_BTN",       body = "locale:CFG_TIP_MINIMAP_RESET", anchor = "ANCHOR_RIGHT" }
+R.CfgCompartment           = { title = "locale:CFG_OPT_COMPARTMENT",         body = "locale:CFG_TIP_COMPARTMENT", anchor = "ANCHOR_RIGHT" }
+R.CfgProfessionButtons     = { title = "locale:CFG_OPT_PROFESSION_BUTTONS",  body = "locale:CFG_TIP_PROFESSION_BUTTONS", anchor = "ANCHOR_RIGHT" }
+R.CfgHideInCombat          = { title = "locale:CFG_OPT_HIDE_IN_COMBAT",      body = "locale:CFG_TIP_HIDE_IN_COMBAT", anchor = "ANCHOR_RIGHT" }
+R.CfgWaypoint              = { title = "locale:CFG_WAYPOINT_LABEL",          body = "locale:CFG_TIP_WAYPOINT", anchor = "ANCHOR_RIGHT" }
+R.CfgHidePvp               = { title = "locale:CFG_OPT_HIDE_PVP",            body = "locale:CFG_TIP_HIDE_PVP", anchor = "ANCHOR_RIGHT" }
+R.CfgTrackerStyle          = { title = "locale:CFG_GRP_QUEST_TRACKER",       body = "locale:CFG_TIP_TRACKER_STYLE", anchor = "ANCHOR_RIGHT" }
+R.CfgZoneEnabled           = { title = "locale:CFG_OPT_ZONE_ENABLED",        body = "locale:CFG_TIP_ZONE_ENABLED", anchor = "ANCHOR_RIGHT" }
+R.CfgZonePopup             = { title = "locale:CFG_OPT_ZONE_POPUP",          body = "locale:CFG_TIP_ZONE_POPUP", anchor = "ANCHOR_RIGHT" }
+R.CfgZonePopupShopping     = { title = "locale:CFG_OPT_ZONE_POPUP_SHOPPING", body = "locale:CFG_TIP_ZONE_POPUP_SHOPPING", anchor = "ANCHOR_RIGHT" }
+R.CfgZoneChat              = { title = "locale:CFG_OPT_ZONE_CHAT",           body = "locale:CFG_TIP_ZONE_CHAT", anchor = "ANCHOR_RIGHT" }
+R.CfgZoneSound             = { title = "locale:CFG_OPT_ZONE_SOUND",          body = "locale:CFG_TIP_ZONE_SOUND", anchor = "ANCHOR_RIGHT" }
+R.CfgCatalogTooltip        = { title = "locale:CFG_OPT_CATALOG_TOOLTIP",     body = "locale:CFG_TIP_CATALOG_TOOLTIP", anchor = "ANCHOR_RIGHT" }
+R.CfgDecorTag              = { title = "locale:CFG_OPT_DECOR_TAG",           body = "locale:CFG_TIP_DECOR_TAG", anchor = "ANCHOR_RIGHT" }
+R.CfgMaterialItemData      = { title = "locale:CFG_OPT_MATERIAL_ITEM_DATA",  body = "locale:CFG_TIP_MATERIAL_ITEM_DATA", anchor = "ANCHOR_RIGHT" }
+R.CfgBagBadge              = { title = "locale:CFG_OPT_BAG_BADGE",           body = "locale:CFG_TIP_BAG_BADGE", anchor = "ANCHOR_RIGHT" }
+R.CfgMerchantOverlay       = { title = "locale:CFG_OPT_MERCHANT_OVERLAY",    body = "locale:CFG_TIP_MERCHANT_OVERLAY", anchor = "ANCHOR_RIGHT" }
+R.CfgMerchantQtyPicker     = { title = "locale:CFG_MERCHANT_QTY_PICKER",     body = "locale:CFG_TIP_MERCHANT_QTY_PICKER", anchor = "ANCHOR_RIGHT" }
+R.CfgMerchantVendorSidebar = { title = "locale:CFG_MERCHANT_VENDOR_SIDEBAR", body = "locale:CFG_TIP_MERCHANT_VENDOR_SIDEBAR", anchor = "ANCHOR_RIGHT" }
+R.CfgCatalogOverlay        = { title = "locale:CFG_OPT_CATALOG_OVERLAY",     body = "locale:CFG_TIP_CATALOG_OVERLAY", anchor = "ANCHOR_RIGHT" }
+R.CfgAutoDepositLumber     = { title = "locale:CFG_OPT_AUTO_DEPOSIT_LUMBER", body = "locale:CFG_TIP_AUTO_DEPOSIT_LUMBER", anchor = "ANCHOR_RIGHT" }
+R.CfgDebug                 = { title = "locale:CFG_OPT_DEBUG",               body = "locale:CFG_TIP_DEBUG", anchor = "ANCHOR_RIGHT" }
+R.CfgMockTsm               = { title = "locale:CFG_OPT_MOCK_TSM",            body = "locale:CFG_TIP_MOCK_TSM", anchor = "ANCHOR_RIGHT" }
+R.CfgResetAll              = { title = "locale:CFG_RESET_ALL_BTN",           body = "locale:CFG_TIP_RESET_ALL", anchor = "ANCHOR_RIGHT" }
+
 -- ===== Styles curator controls ==============================================
 R.CuratorMove = { title = "locale:TIP_CUR_MOVE_TITLE", body = "locale:TIP_CUR_MOVE_BODY", anchor = "ANCHOR_BOTTOM" }
 R.CuratorUndo = { title = "locale:TIP_CUR_UNDO_TITLE", body = "locale:TIP_CUR_UNDO_BODY", anchor = "ANCHOR_BOTTOM" }
@@ -479,6 +515,7 @@ R.CompanionSnapshots   = { title = "locale:TIP_COMPANION_SNAPSHOTS_TITLE",   bod
 R.CompanionThemes      = { title = "locale:TIP_COMPANION_THEMES_TITLE",      body = "locale:TIP_COMPANION_THEMES_BODY",      anchor = "ANCHOR_BOTTOM" }
 R.CompanionCollections = { title = "locale:TIP_COMPANION_COLLECTIONS_TITLE", body = "locale:TIP_COMPANION_COLLECTIONS_BODY", anchor = "ANCHOR_BOTTOM" }
 R.CompanionRecent      = { title = "locale:TIP_COMPANION_RECENT_TITLE",      body = "locale:TIP_COMPANION_RECENT_BODY",      anchor = "ANCHOR_BOTTOM" }
+R.CompanionOwnedOnly   = { title = "locale:TIP_COMPANION_OWNED_ONLY_TITLE",  body = "locale:TIP_COMPANION_OWNED_ONLY_BODY",  anchor = "ANCHOR_BOTTOM" }
 R.CompanionTileSmaller = { title = "locale:TIP_COMPANION_TILE_SMALLER", anchor = "ANCHOR_BOTTOM" }
 R.CompanionTileBigger  = { title = "locale:TIP_COMPANION_TILE_BIGGER",  anchor = "ANCHOR_BOTTOM" }
 R.CompanionColsFewer   = { title = "locale:TIP_COMPANION_COLS_FEWER",   anchor = "ANCHOR_BOTTOM" }
@@ -595,6 +632,8 @@ function R.DecorRow(self)
     local row = HDG.HousingCatalogObserver:GetRow(self._itemID)
     if row then
         _appendDecorOwnership(extras, row)
+        local acquired = HDG.Format.AcquiredLine(row)   -- exception(nullable): undated decor
+        if acquired then extras[#extras + 1] = { text = acquired, r = 1, g = 1, b = 1 } end
         _appendDecorSource(extras, row)
         _appendDecorExpansion(extras, row)
     end

@@ -184,16 +184,17 @@ LC.sections["decor.detailBody"] = {
     gap = "md",
     order = 10,
 }
--- 3D preview slot. 382 is what the 600px detail row leaves once the meta card
+-- 3D preview slot. 366 is what the 600px detail row leaves once the meta card
 -- below holds its widest case -- category, profession, recipe source, source,
--- status, tags and the Destroy button all show at once on a crafted, tagged,
--- stored, destroyable piece, 146px of rows in the 118px that 410 left them,
--- so the bottom rows clipped (the over-spec test only saw it on 2026-09-13,
--- once the selectors gating those rows were loaded into its harness).
+-- status, acquired, tags and the Destroy button all show at once on a crafted,
+-- tagged, stored, destroyable piece with 12.2's dates. 410 left 118px for 146px
+-- of rows, so the bottom rows clipped (the over-spec test only saw it on
+-- 2026-09-13, once the selectors gating those rows were loaded into its harness);
+-- 382 fit them until the Acquired line (2026-12-19).
 LC.sections["decor.previewSlot"] = {
     ["in"] = "decor.detailBody",
     layout = "vertical",
-    height = 382,
+    height = 366,
     gap = "xs",
     order = 10,
 }
@@ -620,6 +621,13 @@ LC.widgets["decorDetailPanel.itemStatus"] = {
     kind = "label", ["in"] = "decor.detailMeta", font = "small",
     text = "", height = 14, order = 30,
     binding = "decor.selectedItem.statusLabel",
+}
+LC.widgets["decorDetailPanel.itemAcquired"] = {
+    tooltip = false,
+    kind = "label", ["in"] = "decor.detailMeta", font = "small",
+    text = "", height = 14, order = 31,
+    binding = "decor.selectedItem.acquiredLabel",
+    visible = "decor.selectedItem.hasAcquired",
 }
 LC.widgets["decorDetailPanel.itemTags"] = {
     tooltip = false,

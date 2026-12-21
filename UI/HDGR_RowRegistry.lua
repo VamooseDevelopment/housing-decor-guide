@@ -46,12 +46,13 @@ function R:Register(name, def)
     if type(def.font) ~= "string" or def.font == "" then
         error(("HDG.Rows: %q.font is required (Theme font role)"):format(name), 2)
     end
-    -- height: number for fixed-extent rows, or function(elementData) -> number
-    -- for heterogeneous rows (e.g., expandable vendor rows mixed with item
+    -- height: number for fixed-extent rows, or function(dataIndex, elementData) ->
+    -- number for heterogeneous rows (e.g., expandable vendor rows mixed with item
     -- sub-rows at different heights). The scrollbox routes a function-height
-    -- through SetElementExtentCalculator instead of SetElementExtent.
+    -- through SetElementExtentCalculator, which Blizzard calls with the row's
+    -- index FIRST (ScrollBoxLinearView CalculateExtents), its data second.
     if type(def.height) ~= "number" and type(def.height) ~= "function" then
-        error(("HDG.Rows: %q.height must be a number or function(elementData)"):format(name), 2)
+        error(("HDG.Rows: %q.height must be a number or function(dataIndex, elementData)"):format(name), 2)
     end
 
     if type(def.factory) ~= "function" then

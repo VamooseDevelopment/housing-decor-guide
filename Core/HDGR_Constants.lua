@@ -17,6 +17,13 @@ HDG.Constants = {
     -- v10 = Decor Quests: a ladder's pick is the quest picked, not its place; the tracker's
     --      shown flag is per character (docs/DECOR_QUESTS_UX_REVIEW_2026-10-29.md B1, R2).
     SCHEMA_VERSION = 10,
+    -- 12.2 housing (PTR): decor copy/paste and its HOUSING_DECOR_PASTE_SUCCESS exist only on
+    -- build >= 120200. Paste capture gates on this; false on live 12.1.7, so nothing of it
+    -- registers there. Remove the gate when 12.2 is live.
+    IS_122 = (select(4, GetBuildInfo())) >= 120200,  -- exception(boundary): client build read at file load
+    -- Seconds after letting go of pasted copies before HDG checks which still exist (12.2;
+    -- the probe saw every copy standing at this wait, 2026-12-19).
+    PASTE_CHECK_DELAY = 0.5,
     -- Standard icon crop (trims the baked border off square item icons).
     -- Consumed via SetTexCoord(unpack(HDG.Constants.ICON_CROP)) (hygiene A6).
     ICON_CROP = { 0.08, 0.92, 0.08, 0.92 },
@@ -695,8 +702,12 @@ HDG.Constants = {
     -- or at most half of them once there are many (Find similar ticks a dozen).
     DECOR_BEST_MATCH_MAX_MISSES = 2,
 
-    -- The Decor list's sort orders (session.ui.decor.sort).
+    -- The Decor list's sort orders (session.ui.decor.sort). 12.2 adds "acquired"
+    -- (below the table: it reads IS_122).
     DECOR_SORTS = { "name", "newest", "cost", "owned" },
+    -- 12.2's Recently Acquired collection: the newest this many decor by the game's
+    -- acquired dates. Without a cap, a client that dates every decor lists them all.
+    RECENTLY_ACQUIRED_MAX = 50,
 
     -- Crafting history ring-buffer cap. ~110KB worst case in SV.
     CRAFT_HISTORY_CAP = 500,
@@ -988,6 +999,7 @@ HDG.Constants = {
     ACTIONS = {
         CONFIG_SET          = "HDGR_CONFIG_SET",
         CONFIG_SCALE_STEP   = "HDGR_CONFIG_SCALE_STEP",   -- payload: { direction = "inc"|"dec" }
+        CONFIG_OPEN_SECTION = "HDGR_CONFIG_OPEN_SECTION", -- payload: { section }; the Config tab at that settings section (a window's settings cog)
         -- PROFILE_SWITCH triggers a wildcard invalidate (re-keys every Config:Get value).
         PROFILE_CREATE      = "HDGR_PROFILE_CREATE",
         PROFILE_SWITCH      = "HDGR_PROFILE_SWITCH",
@@ -1139,6 +1151,7 @@ HDG.Constants = {
         COMPANION_SELECT_ITEM        = "HDGR_COMPANION_SELECT_ITEM",        -- payload: { itemID = number|string, keepOpen = bool? }
         COMPANION_SET_POSITION       = "HDGR_COMPANION_SET_POSITION",       -- payload: { x, y } -- persists window placement
         COMPANION_TOGGLE_COST        = "HDGR_COMPANION_TOGGLE_COST",        -- flips the cost-badge visibility
+        COMPANION_TOGGLE_OWNED_ONLY  = "HDGR_COMPANION_TOGGLE_OWNED_ONLY",  -- flips Owned only (the grid shows owned decor alone)
         COMPANION_SET_TILE_SIZE      = "HDGR_COMPANION_SET_TILE_SIZE",      -- payload: { size = "S"|"M"|"L"|"XL" } -- saved
         COMPANION_SET_COLUMNS        = "HDGR_COMPANION_SET_COLUMNS",        -- payload: { columns = 2..6 } -- saved
         COMPANION_TOGGLE_PICKER      = "HDGR_COMPANION_TOGGLE_PICKER",      -- opens / closes the list picker over the grid
@@ -1499,8 +1512,9 @@ HDG.Constants = {
         GRID_SLACK   = 3,     -- UI-scale rounding guard so the last column never wraps
         FLYOUT_WIDTH = 250,
         -- The heading's "N decor" count: fixed, so the picker and its arrow keep their
-        -- place as the count changes ("9999 decor" fits in the small font).
-        TOTAL_WIDTH  = 64,
+        -- place as the count changes. 64 did not fit four digits: "2653 decor" measured
+        -- 71px in game (the whole catalog, PTR 2026-12-19); the picker's fill gives way.
+        TOTAL_WIDTH  = 76,
         LOW_BUDGET   = 10,    -- the where-you-are chip turns orange below this many left
         -- One sprite sheet for the rail icons + the two stepper glyphs: 512x512,
         -- 4 x 4 cells (the last row spare), white on transparent, tinted in code.
@@ -1771,6 +1785,20 @@ HDG.Constants.GUILD_HARVEST_HEADER_TIMEOUT = 5      -- s; QueryGuildRecipes -> G
 HDG.Constants.GUILD_HARVEST_PROF_TIMEOUT   = 10     -- s; per-profession ViewGuildRecipes wait (largest profs load slow)
 HDG.Constants.GUILD_HARVEST_PAUSE          = 0.25   -- s; breather between profession loads
 
+-- The Config tab's settings sections, in the order its section list shows them. A
+-- window's settings cog opens one by key (zoneScanner, questTracker, vendors, lumber).
+HDG.Constants.CONFIG_SECTIONS = {
+    { key = "appearance",   title = "CFG_APPEARANCE_SECTION" },
+    { key = "general",      title = "CFG_SEC_GENERAL" },
+    { key = "questTracker", title = "CFG_SEC_LISTS" },
+    { key = "zoneScanner",  title = "CFG_SEC_ZONE" },
+    { key = "tooltips",     title = "CFG_SEC_TOOLTIPS" },
+    { key = "vendors",      title = "CFG_SEC_VENDORS" },
+    { key = "lumber",       title = "CFG_SEC_LUMBER" },
+    { key = "advanced",     title = "CFG_SEC_ADVANCED" },
+    { key = "about",        title = "CFG_ABOUT_SECTION" },
+}
+
 -- Outreach URLs (Config tab About section). The tutorial also sits on the House tab.
 HDG.Constants.DISCORD_URL  = "https://discord.gg/RWZaxJaHFP"
 HDG.Constants.COFFEE_URL   = "https://buymeacoffee.com/vamoose"
@@ -1890,3 +1918,10 @@ HDG.Constants.PET_DECOR_BY_DECOR_ID = {
 -- for the session whether its view was ever revisited: 70 live memos, ~5 MB
 -- (2026-09-13 audit). A hit resets the age; a miss recomputes once.
 HDG.Constants.MEMO_IDLE_DISPATCHES = 400
+
+-- 12.2's catalog dates each decor's first and latest copy: the Decor list can sort by
+-- the latest (Sort: Acquired). Remove the gate when 12.2 is live.
+if HDG.Constants.IS_122 then
+    local sorts = HDG.Constants.DECOR_SORTS
+    sorts[#sorts + 1] = "acquired"
+end

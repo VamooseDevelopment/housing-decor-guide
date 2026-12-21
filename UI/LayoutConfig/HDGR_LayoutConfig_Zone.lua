@@ -108,7 +108,7 @@ LC.widgets["zoneHeaderPanel.title"] = {
     height = 18, width = "fill", order = 10,
     binding = "zone.title",
 }
--- Settings cog (owner 2026-11-02, as the vendor sidebar's): Interface > Zone Scanner.
+-- Settings cog (owner 2026-11-02, as the vendor sidebar's): Config > Zone Scanner.
 LC.widgets["zoneHeaderPanel.settings"] = {
     tooltip = { recipe = "SettingsCogZone" },
     kind = "button", ["in"] = "zoneHeaderPanel", slot = "header",

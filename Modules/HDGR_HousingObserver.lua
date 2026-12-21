@@ -47,6 +47,11 @@ HDG.Log:RegisterTags({ housing_api = { user = false, level = "warn" } })
 -- Placed-decor channel.
 -- =============================================================================
 
+-- decorID from a decor GUID "Housing-1-<areaID>-<decorID>-<hash>".
+local function _decorIDOf(decorGUID)
+    return tonumber(decorGUID:match("^Housing%-1%-%d+%-(%d+)%-"))
+end
+
 local function _resolveItemID(decorID)
     -- Map decorID -> itemID via catalog observer. Catalog may not be ready on
     -- first edit-mode entry; dispatch carries decorID as fallback.
@@ -94,12 +99,11 @@ end
 
 function HO:Observe(decorGUID)
     if type(decorGUID) ~= "string" then return end
-    -- decorID from GUID "Housing-1-<plotID>-<decorID>-<hash>".
     -- exception(boundary): GetDecorInstanceInfoForGUID returns nil for freshly-enumerated GUIDs during
     -- the editor-entry burst; parse the GUID directly instead. Instance-info = optional name enrichment.
     local info = (C_HousingDecor and C_HousingDecor.GetDecorInstanceInfoForGUID
                   and C_HousingDecor.GetDecorInstanceInfoForGUID(decorGUID)) or nil  -- exception(boundary): nil during editor-entry burst
-    local decorID = tonumber(decorGUID:match("^Housing%-1%-%d+%-(%d+)%-")) or (info and info.decorID)
+    local decorID = _decorIDOf(decorGUID) or (info and info.decorID)
     if not decorID then return end
     -- Area segment of the GUID. An AREA is indoors vs outdoors, NOT a room -- every
     -- interior room shares one area. This is what scopes the Placed list, matching
@@ -124,7 +128,7 @@ function HO:RemovePlaced(decorGUID)
     if type(decorGUID) ~= "string" then return end
     -- Parse decorID from GUID so pre-existing decor (never in placedDecor) is attributed.
     -- Reducer prefers live placedDecor entry's itemID + falls back to this.
-    local decorID = tonumber(decorGUID:match("^Housing%-1%-%d+%-(%d+)%-"))
+    local decorID = _decorIDOf(decorGUID)
     local itemID  = decorID and _resolveItemID(decorID)
     HDG.Store:Dispatch({
         type    = HDG.Constants.ACTIONS.STYLES_PLACED_DECOR_REMOVED,
@@ -159,6 +163,25 @@ function HO:TakePendingPlacement()
     local now = _G.GetTime and _G.GetTime() or 0  -- exception(boundary): GetTime absent headless
     if at and (now - at) > PENDING_PLACE_TTL then return nil end
     return itemID
+end
+
+-- Copy/paste (12.2 PTR, build 71569, probed 2026-12-19). The paste event names no
+-- piece; each copy it makes arrives as a HOUSING_DECOR_CUSTOMIZATION_CHANGED and is
+-- in the house's count from then on. How the player lets go of the copies decides
+-- what else comes: a single copy clicked down sends PLACE_SUCCESS; a multi-piece
+-- paste clicked down sets the copies down and pastes again with no PLACE_SUCCESS;
+-- Esc lets go of a multi-piece paste with neither, and the copies stay. So the
+-- copies are held from the paste until the selection clears or the editor mode
+-- changes (HO:EndPaste), and each one that still exists then is a placement.
+function HO:ArmPaste()
+    HO._pasted = { guids = {}, seen = {} }
+end
+
+function HO:NotePastedCopy(decorGUID)
+    local held = HO._pasted
+    if not held or held.seen[decorGUID] then return end   -- exception(nullable): no paste in hand, or a copy named twice
+    held.seen[decorGUID] = true
+    held.guids[#held.guids + 1] = decorGUID
 end
 
 function HO:ClearPlaced()
@@ -469,19 +492,22 @@ local function _layoutMode()   return (Enum and Enum.HouseEditorMode and Enum.Ho
 -- rode the `or 1` fallback, correct only by the accident that 1 == BasicDecor.
 local function _decorateMode() return (Enum and Enum.HouseEditorMode and Enum.HouseEditorMode.BasicDecor) or 1 end  -- exception(boundary): Enum.HouseEditorMode absent in headless harness
 
--- Stable houseID for the house the player is currently inside: a digest of the
+-- Stable houseID for the owned house the player is in or on the plot of: a digest of the
 -- neighborhoodName + plotID (the PLOT's identity), NOT the character's faction --
 -- so a Horde house captured on an Alliance char keys correctly, and two houses
 -- captured on one character don't collide. Name+plot is used (not the neighborhood
 -- GUID) because the name is provably stable across sessions; the GUID's cross-session
--- stability is unverified. nil when not inside an owned house.
+-- stability is unverified. nil outside your own house and plot.
 local function _currentHouseID()
     if not (C_Housing and C_Housing.GetCurrentHouseInfo) then return nil end   -- exception(boundary): C_Housing absent (headless / pre-login)
-    -- Ownership, so the "nil when not inside an owned house" promise above is true.
+    -- Ownership, so the "nil outside your own house and plot" promise above is true.
     -- GetCurrentHouseInfo answers for whatever house you are standing in, neighbour's
     -- included, so without this the identity digest below would key a neighbour's plot.
-    -- Only asserted when the predicate is actually present -- absent means headless.
-    if C_Housing.IsInsideOwnedHouse and not C_Housing.IsInsideOwnedHouse() then return nil end
+    -- Your house OR your plot (InOwnHouseContext): it read IsInsideOwnedHouse, false
+    -- outdoors on your own plot, so an outdoor placement keyed no house and Recent
+    -- dropped it (12.2 PTR, plot 47, 2026-12-19). Same house either way: the digest
+    -- below is the plot's.
+    if not HO:InOwnHouseContext() then return nil end
     local info = C_Housing.GetCurrentHouseInfo()
     if not (info and info.plotID and info.neighborhoodName) then return nil end -- exception(boundary): nil outside an owned house
     local key = info.neighborhoodName .. ":" .. tostring(info.plotID)
@@ -490,6 +516,33 @@ end
 
 -- Public accessor -- other modules must NOT re-derive house identity (HO owns C_Housing).
 function HO:CurrentHouseID() return _currentHouseID() end
+
+-- A placement for Recent: the pending pick of a new placement, or a pasted copy's item.
+-- nil itemID = no pick in flight, or the catalog has no row for the decor yet.
+local function _recordPlaced(itemID)
+    if not itemID then return end   -- exception(nullable): no pick, or catalog lookup missed
+    local houseID = _currentHouseID()
+    if not houseID then return end
+    HDG.Store:Dispatch({
+        type    = HDG.Constants.ACTIONS.RECENT_DECOR_PLACED,
+        payload = { houseKey = houseID, itemID = itemID },
+    })
+end
+
+-- The copies of the paste in hand are let go: each that still exists is recorded.
+-- Checked after PASTE_CHECK_DELAY, the wait the 12-19 probe measured them standing at.
+function HO:EndPaste()
+    local held = HO._pasted
+    if not held then return end   -- exception(nullable): no paste in hand
+    HO._pasted = nil
+    _G.C_Timer.After(HDG.Constants.PASTE_CHECK_DELAY, function()
+        for _, guid in ipairs(held.guids) do
+            if _G.C_HousingDecor.GetDecorInstanceInfoForGUID(guid) then   -- exception(nullable): a copy let go unplaced is gone
+                _recordPlaced(_resolveItemID(_decorIDOf(guid)))
+            end
+        end
+    end)
+end
 
 function HO:IsCapturing() return _capture and _capture.active or false end
 
@@ -1267,7 +1320,12 @@ HDG.Modules:Declare({
         HOUSING_DECOR_REMOVED                = { handler = "OnDecorRemoved" },
         HOUSING_DECOR_PLACE_SUCCESS          = { handler = "OnDecorPlaceSuccess" },
         HOUSING_DECOR_PLACE_FAILURE          = { handler = "OnDecorPlaceFailure" },
-        PLAYER_ENTERING_WORLD                = { handler = "OnEnteringWorld" },
+        -- 12.2 PTR only: not an event on live, so it is declared only on a 12.2 client.
+        HOUSING_DECOR_PASTE_SUCCESS          = HDG.Constants.IS_122 and { handler = "OnDecorPasteSuccess" } or nil,
+        -- Letting go of pasted copies (HO:EndPaste). Live has these events, and no paste to end.
+        HOUSING_BASIC_MODE_SELECTED_TARGET_CHANGED  = HDG.Constants.IS_122 and { handler = "OnSelectedTargetChanged" } or nil,
+        HOUSING_EXPERT_MODE_SELECTED_TARGET_CHANGED = HDG.Constants.IS_122 and { handler = "OnSelectedTargetChanged" } or nil,
+        PLAYER_ENTERING_WORLD               = { handler = "OnEnteringWorld" },
 
         -- House meta channel. Both events spam on login (3-5 fires). The list
         -- is debounced per the wow-api MCP gotcha. Level/favor is NOT: each fire
@@ -1310,6 +1368,13 @@ HDG.Modules:Declare({
         -- HOUSING_DECOR_REMOVED prunes individual entries.
         HO:_OnCaptureModeChanged()   -- begin/finalize passive topology capture
         HO:_PushHouseTick()          -- editorActive + budgets may have changed
+        HO:EndPaste()                -- a mode change lets go of pasted copies
+    end,
+
+    -- (hasSelectedTarget, targetType, isPreview, isMultiselect): the selection
+    -- clearing lets go of pasted copies.
+    OnSelectedTargetChanged = function(self, hasSelectedTarget)
+        if not hasSelectedTarget then HO:EndPaste() end
     end,
 
     OnDecorCustomization = function(self, decorGUID)
@@ -1333,11 +1398,18 @@ HDG.Modules:Declare({
         -- never persisted). account.recentActivity is written by the REMOVED handler,
         -- which fires only for the player's own removals.
         if not HO:InOwnHouseContext() then return end
+        HO:NotePastedCopy(decorGUID)
         HO:Observe(decorGUID)
     end,
 
     OnDecorRemoved = function(self, decorGUID)
         HO:RemovePlaced(decorGUID)
+    end,
+
+    -- 12.2 only (IS_122). Payload (wasMultipleTargets, consumedDyeItemCounts,
+    -- numSkippedDyes) names no piece; the copy it makes arrives next (HO:ArmPaste).
+    OnDecorPasteSuccess = function(self)
+        HO:ArmPaste()
     end,
 
     -- The placement did not happen: drop the pick so it cannot be consumed later.
@@ -1351,17 +1423,16 @@ HDG.Modules:Declare({
     -- existing piece consumed a stale pending itemID and recorded a placement that
     -- never happened (review 2026-08-23). Record from the pending itemID, not the
     -- payload -- PLACE_SUCCESS's decorGUID is not the catalog identity we need.
-    OnDecorPlaceSuccess = function(self, decorGUID, size, isNew, isPreview)
+    -- 12.2 (PTR, build 71569) sends one HousingDecorPlacementInfo table instead, with
+    -- the same fields plus isMultiple; read the flags from it so moves stay moves.
+    -- A pasted copy set down reads as a move: HO:EndPaste records pastes.
+    OnDecorPlaceSuccess = function(self, placement, size, isNew, isPreview)
+        if type(placement) == "table" then   -- exception(boundary): 12.2's one-table payload; live sends a GUID string
+            isNew, isPreview = placement.isNew, placement.isPreview
+        end
         if isPreview then return end
         if isNew == false then return end   -- a move, not a new placement
-        local itemID = HO:TakePendingPlacement()
-        if not itemID then return end
-        local houseID = _currentHouseID()
-        if not houseID then return end
-        HDG.Store:Dispatch({
-            type    = HDG.Constants.ACTIONS.RECENT_DECOR_PLACED,
-            payload = { houseKey = houseID, itemID = itemID },
-        })
+        _recordPlaced(HO:TakePendingPlacement())
     end,
 
     OnEnteringWorld = function(self)

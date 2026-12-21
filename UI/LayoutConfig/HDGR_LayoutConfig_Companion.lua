@@ -311,6 +311,16 @@ for i, m in ipairs(RAIL) do
     }
 end
 
+-- Owned only, under Recent (owner, 2026-12-19: the header row has no room):
+-- the grid shows only decor you own, in every mode.
+LC.widgets["companionPanel.ownedOnly"] = {
+    tooltip = { recipe = "CompanionOwnedOnly" },
+    kind = "checkbox", ["in"] = "companion.rail",
+    text = "locale:COMP_OWNED_ONLY", font = "small", checkSize = 20, labelBelow = true,
+    width = COMP.RAIL_BUTTON, height = 36, order = #RAIL + 1,
+    binding = { checked = "companion.ownedOnly" },
+}
+
 -- ===== Widgets -- grid heading ===============================================
 
 LC.widgets["companionPanel.listPrev"] = {

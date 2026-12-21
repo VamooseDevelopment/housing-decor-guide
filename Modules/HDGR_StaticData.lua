@@ -246,26 +246,46 @@ end
 ---@class HDG.StaticData.RecipeSources
 S.RecipeSources = S.RecipeSources or {}
 
--- Vendor reverse index, built on first use (rebuilt when the table reference changes):
---   _offersByNpc  npcID -> { { itemID, source }, ... }
+-- Reverse indexes, built on first use (rebuilt when the table reference changes):
+--   _offersByNpc   npcID -> { { itemID, source }, ... }
+--   _boughtWith    itemID -> how many decor recipes a source charges that item for
+--                  (Secrets of Draenor Enchanting buys two at Ged'kah and Bob)
 -- One offer per recipe the vendor sells, carrying THAT vendor's source record: a
 -- recipe sold by two vendors has a price and rep gate at each. Only vendor sources
 -- are indexed -- a named trainer carries an npcID too, but sells nothing. Every
 -- shipped vendor source has an npcID: the build's unresolved ones (name + zone) are
 -- backfilled before a harvest ships, and test_recipe_sources pins it.
-local _offersByNpc, _offersSource
+local _offersByNpc, _boughtWith, _offersSource
+
+local function _indexOffer(itemID, src)
+    local list = _offersByNpc[src.npcID] or {}
+    list[#list + 1] = { itemID = itemID, source = src }
+    _offersByNpc[src.npcID] = list
+end
+
+-- The items one recipe's sources charge, each once: a recipe two vendors sell for the
+-- same book is one recipe bought with it.
+local function _indexPriceItems(entry)
+    local items = {}
+    for _, src in ipairs(entry.sources) do
+        for _, c in ipairs(src.currency or {}) do  -- exception(optional): a gold-only or free source has no currency list
+            if c[1] == "i" then items[c[2]] = true end
+        end
+    end
+    for priceItemID in pairs(items) do
+        _boughtWith[priceItemID] = (_boughtWith[priceItemID] or 0) + 1  -- exception(nullable): the first recipe this item buys
+    end
+end
+
 local function _ensureOffers()
     local db = _table("HDGR_RecipeSourceAugment")
     if _offersSource == db then return end
-    _offersByNpc = {}
+    _offersByNpc, _boughtWith = {}, {}
     for itemID, entry in pairs(db) do
         for _, src in ipairs(entry.sources) do
-            if src.kind == "vendor" then
-                local list = _offersByNpc[src.npcID] or {}
-                list[#list + 1] = { itemID = itemID, source = src }
-                _offersByNpc[src.npcID] = list
-            end
+            if src.kind == "vendor" then _indexOffer(itemID, src) end
         end
+        _indexPriceItems(entry)
     end
     _offersSource = db
 end
@@ -283,6 +303,12 @@ end
 function S.RecipeSources:GetByNpcID(npcID)
     _ensureOffers()
     return _offersByNpc[npcID]
+end
+
+-- itemID -> how many decor recipes it buys, 0 for an item no recipe costs.
+function S.RecipeSources:CountBoughtWith(itemID)
+    _ensureOffers()
+    return _boughtWith[itemID] or 0  -- exception(nullable): most items buy no recipe
 end
 
 -- npcID -> how many decor recipes the vendor sells. Drives the acq.allVendors union
@@ -1000,6 +1026,11 @@ end
 -- Get a built scheme by name (nil if the name isn't a registered scheme).
 function S.Schemes:Get(name)
     return _table("HDGR_SchemeConstants")[name]
+end
+
+-- A scheme's swatch colours without building the scheme (HDGR_SchemeSwatch).
+function S.Schemes:Swatch(name)
+    return _G.HDGR_SchemeSwatch(name)
 end
 
 -- ============================================================================

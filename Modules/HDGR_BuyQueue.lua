@@ -27,6 +27,43 @@ HDG.BuyQueue = HDG.BuyQueue or {}
 local Q = HDG.BuyQueue
 local W = HDG.MerchantWallet
 
+-- ===== Where a run buys: its SOURCE ==========================================
+-- A run buys from one source: the open vendor (Q.MERCHANT: Buy All and the vendor's
+-- quantity picker) or, on 12.2, Blizzard's catalog in the house editor (Q.CATALOG).
+-- A source says whether it can still sell, whether a row's place still sells its
+-- item, and how to buy one unit. The wallet is session.merchant.wallet for both
+-- (MerchantObserver keeps it). Pacing, counting arrivals, the watchdog and the
+-- tally are the queue's, the same for every source.
+--   open()          true while the source can sell
+--   closedRefusal   locale key: why Enqueue refuses while it is closed
+--   closedStop      why a run stops when it closes mid-run
+--   sells(row)      the row's place still sells row.itemID
+--   buy(row)        send one unit
+Q.MERCHANT = {
+    open          = function() return HDG.Store:GetState().session.merchant.open end,
+    closedRefusal = "MERCHANT_REFUSE_CLOSED",
+    closedStop    = "vendor closed",
+    -- An index is only a position on the vendor's list, and the list can change
+    -- under a run: a filter change, a limited item selling out, or another vendor
+    -- opened while the last unit was still landing. Buying by a stale index bought
+    -- whatever sat there now, so the slot is read at the moment of buying.
+    sells         = function(row) return GetMerchantItemID(row.index) == row.itemID end,
+    buy           = function(row) BuyMerchantItem(row.index, 1) end,
+}
+
+-- The house editor's catalog (12.2). PurchaseDecor works only while the editor is
+-- open (Vamoose, PTR 2026-12-19), and buys one unit; a timer can send it, no key
+-- press needed (PTR 2026-12-19), so the queue paces it as it paces a vendor. Rows
+-- carry decorID. The item still sells while the catalog still offers it
+-- (HousingCatalogObserver:BuyFromUIInfo).
+Q.CATALOG = {
+    open          = function() return HDG.Store:GetState().session.house.editorActive end,
+    closedRefusal = "CATALOG_REFUSE_EDITOR_CLOSED",
+    closedStop    = "house editor closed",
+    sells         = function(row) return HDG.HousingCatalogObserver:BuyFromUIInfo(row.decorID) ~= nil end,
+    buy           = function(row) HDG.HousingCatalogObserver:PurchaseDecor(row.decorID) end,
+}
+
 local function _dispatchProgress(total, done)
     HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.MERCHANT_BUY_PROGRESS,
                          payload = total and { total = total, done = done } or {} })
@@ -54,16 +91,26 @@ local function _stop(self)
     if self._timeout then self._timeout:Cancel(); self._timeout = nil end
 end
 
+-- What the run's prices draw on, for the trace: whether a unit that never
+-- arrived was paid for shows only as the money moving.
+local function _walletText()
+    local wallet, keys = HDG.Store:GetState().session.merchant.wallet, {}
+    for key in pairs(wallet) do keys[#keys + 1] = key end
+    table.sort(keys)
+    for i, key in ipairs(keys) do keys[i] = ("%s %d"):format(key, wallet[key]) end
+    return table.concat(keys, ", ")
+end
+
 -- The one way a run ends: reason nil means everything asked for arrived.
 local function _end(self, reason)
     _stop(self)
     self._stopReason = reason
     _dispatchProgress(nil)
     if reason then
-        HDG.Log:Warn("merchant_buy", ("Buying stopped (%s) -- %d of %d bought")
-            :format(reason, self._landed, self._total))
+        HDG.Log:Warn("merchant_buy", ("Buying stopped (%s) -- %d of %d bought; wallet %s")
+            :format(reason, self._landed, self._total, _walletText()))
     else
-        HDG.Log:Success("merchant_buy", ("Bought %d item(s)"):format(self._total))
+        HDG.Log:Success("merchant_buy", ("Bought %d item(s); wallet %s"):format(self._total, _walletText()))
     end
 end
 
@@ -77,7 +124,7 @@ end
 function Q:Cancel(reason)
     if not self._running then return end
     self._stopping = self._stopping or reason   -- exception(nullable): set by the first stop only
-    if self._awaitingLand and HDG.Store:GetState().session.merchant.open then return end
+    if self._awaitingLand and self._source.open() then return end
     _end(self, self._stopping)
 end
 
@@ -88,8 +135,8 @@ end
 -- decor, and its arrival in the chest is counted from its catalog row.
 local function _countedInChest(itemID) return not HDG.Constants.HOUSING_DYE_ITEM_IDS[itemID] end
 
-local function _refusal(rows, merchant)
-    if not merchant.open then return HDG.Locale:Get("MERCHANT_REFUSE_CLOSED") end
+local function _refusal(rows, source)
+    if not source.open() then return HDG.Locale:Get(source.closedRefusal) end
     local total = 0
     for _, r in ipairs(rows) do
         if #r.costs == 0 then
@@ -104,21 +151,21 @@ local function _refusal(rows, merchant)
         total = total + r.qty
     end
     if total == 0 then return HDG.Locale:Get("MERCHANT_REFUSE_NOTHING") end
-    local short = W.FirstShort(W.Assess(W.Spend(rows), merchant.wallet))
+    local short = W.FirstShort(W.Assess(W.Spend(rows), HDG.Store:GetState().session.merchant.wallet))
     if short then return W.ShortLine(short) end
     return nil
 end
 
--- One merchant index per unit: stackCount==1 decor -> qty>maxStack is
--- server-REJECTED (spec s2), so every unit is its own BuyMerchantItem(idx, 1).
--- Each unit also keeps the item it is meant to be, which _fireNext checks the
--- slot against, and the run counts how many of each item it asks for, which the
--- bag watch caps at.
+-- One row per unit: stackCount==1 decor -> qty>maxStack is server-REJECTED
+-- (spec s2), so every unit is its own purchase -- BuyMerchantItem(idx, 1) at a
+-- vendor, one PurchaseDecor in the catalog. Each unit also keeps the item it is
+-- meant to be, which the source checks its place against, and the run counts how
+-- many of each item it asks for, which the bag watch caps at.
 local function _flatten(rows)
     local flat, flatItem, asked = {}, {}, {}
     for _, r in ipairs(rows) do
         for _ = 1, r.qty do
-            flat[#flat + 1] = r.index
+            flat[#flat + 1] = r
             flatItem[#flatItem + 1] = r.itemID
         end
         asked[r.itemID] = (asked[r.itemID] or 0) + r.qty
@@ -151,42 +198,58 @@ local function _chestParts(itemID)
     return ("stored %d placed %d redeemable %d"):format(row.quantity, row.numPlaced, row.remainingRedeemable)
 end
 
+-- The chest as the run counts it, in two parts: kept (stored + placed) and owed
+-- (not yet redeemed). Buying a decor from the catalog while a copy of it waits
+-- unredeemed turns that copy into a stored one -- stored +1, redeemable -1 -- and
+-- the total stays put. Counted as a total, the unit never arrived and the run
+-- stopped as stalled after paying for it (Draenic Forge and Dreamgrove Statue of
+-- Balance, quest rewards with one copy unredeemed, PTR 2026-12-19).
+local function _chestNow(itemID)
+    local row = HDG.HousingCatalogObserver:GetRow(itemID)
+    return row.quantity + row.numPlaced, row.remainingRedeemable
+end
+
+-- How far the chest has moved since the run began. A kept copy more is a unit,
+-- and so is an owed one more; an owed one LESS is the copy that turned into a
+-- kept one, already counted there.
+local function _chestGain(itemID, w)
+    local kept, owed = _chestNow(itemID)
+    return kept - w.kept0 + math.max(0, owed - w.owed0)
+end
+
 local function _watchArrivals(self, asked)
     self._watch = {}
     for itemID, n in pairs(asked) do
         local w = { asked = n, bags0 = HDG.BagObserver:GetBagCount(itemID) }
         local chest = "not counted"
         if _countedInChest(itemID) then
-            w.chest0 = HDG.HousingCatalogObserver:OwnedTotal(itemID)
-            chest = ("%d (%s)"):format(w.chest0, _chestParts(itemID))
+            w.kept0, w.owed0 = _chestNow(itemID)
+            chest = _chestParts(itemID)
         end
         self._watch[itemID] = w
-        HDG.Log:Debug("merchant_buy", ("watching %d: %d asked, bags %d, chest %s")
-            :format(itemID, n, w.bags0, chest))
+        HDG.Log:Debug("merchant_buy", ("watching %d: %d asked, bags %d, chest %s; wallet %s")
+            :format(itemID, n, w.bags0, chest, _walletText()))
     end
 end
 
--- Send the next unit, or return false when its slot no longer holds its item.
--- An index is only a position on the vendor's list, and the list can change
--- under a run: a filter change, a limited item selling out, or another vendor
--- opened while the last unit was still landing. Buying by a stale index bought
--- whatever sat there now, so the slot is read at the moment of buying.
+-- Send the next unit, or return false when its place no longer sells its item.
 local function _fireNext(self)
     local n = self._done + 1
-    if GetMerchantItemID(self._flat[n]) ~= self._flatItem[n] then return false end
+    if not self._source.sells(self._flat[n]) then return false end
     self._done = n
-    BuyMerchantItem(self._flat[n], 1)
+    self._source.buy(self._flat[n])
     return true
 end
 
--- rows: { {index, itemID, qty, costs, name}, ... }. Returns true, or false + reason.
--- The shopping list is credited elsewhere (MerchantObserver's purchase credit),
--- so a unit only needs what this queue watches for its own landing.
-function Q:Enqueue(rows)
+-- Returns true, or false + reason. The shopping list is credited elsewhere
+-- (MerchantObserver's purchase credit), so a unit only needs what this queue
+-- watches for its own landing.
+local function _start(self, rows, source)
     if self._running then return false, HDG.Locale:Get("MERCHANT_REFUSE_RUNNING") end
-    local why = _refusal(rows, HDG.Store:GetState().session.merchant)
+    local why = _refusal(rows, source)
     if why then return false, why end
     local flat, flatItem, asked = _flatten(rows)
+    self._source = source
     self._flat, self._flatItem, self._total, self._done = flat, flatItem, #flat, 0
     self._running, self._stopping, self._stopReason = true, nil, nil   -- a fresh run owns its own outcome
     _watchArrivals(self, asked)
@@ -200,6 +263,21 @@ function Q:Enqueue(rows)
     return true
 end
 
+-- At the open vendor. rows: { {index, itemID, qty, costs, name}, ... }.
+function Q:Enqueue(rows) return _start(self, rows, Q.MERCHANT) end
+
+-- From the house editor's catalog (12.2). rows: { {decorID, itemID, qty, costs, name}, ... }.
+function Q:EnqueueCatalog(rows) return _start(self, rows, Q.CATALOG) end
+
+-- The catalog refused a purchase (HousingCatalogObserver, 12.2's buy result).
+-- Nothing will arrive for it, so a catalog run waiting on a unit ends now with
+-- the game's reason, not after the stall. The result answers Blizzard's own
+-- catalog buys too, so a run not waiting, or a vendor run, is left alone.
+function Q:OnCatalogRefused(reason)
+    if not (self._running and self._awaitingLand and self._source == Q.CATALOG) then return end
+    _end(self, reason)
+end
+
 -- Event-driven: buy the next unit; wait for its "landed" signal (or the safety
 -- timeout) before buying the following one.
 function Q:_BuyNext()
@@ -209,7 +287,7 @@ function Q:_BuyNext()
     -- outstanding -- which is the accounting that reported 18 of 19.
     if self._landed >= self._total then _end(self, nil); return end
     if self._stopping then _end(self, self._stopping); return end
-    if not HDG.Store:GetState().session.merchant.open then _end(self, "vendor closed"); return end
+    if not self._source.open() then _end(self, self._source.closedStop); return end
     if self._done < self._total and not _fireNext(self) then
         _end(self, HDG.Locale:Get("MERCHANT_SLOT_CHANGED")); return
     end
@@ -305,9 +383,8 @@ function Q:_Readout()
     local parts = {}
     for itemID, w in pairs(self._watch) do
         local line = ("%d bags %+d"):format(itemID, HDG.BagObserver:GetBagCount(itemID) - w.bags0)
-        if w.chest0 then
-            line = line .. (" chest %+d (%s)"):format(
-                HDG.HousingCatalogObserver:OwnedTotal(itemID) - w.chest0, _chestParts(itemID))
+        if w.kept0 then
+            line = line .. (" chest %+d (%s)"):format(_chestGain(itemID, w), _chestParts(itemID))
         end
         parts[#parts + 1] = line
     end
@@ -340,7 +417,7 @@ function Q:_Counted()
     local n, both = 0, false
     for itemID, w in pairs(self._watch) do
         local bags, chest = HDG.BagObserver:GetBagCount(itemID) - w.bags0, 0
-        if w.chest0 then chest = HDG.HousingCatalogObserver:OwnedTotal(itemID) - w.chest0 end
+        if w.kept0 then chest = _chestGain(itemID, w) end
         n = n + math.max(0, math.min(bags + chest, w.asked))
         both = both or (bags > 0 and chest > 0)
     end
@@ -375,8 +452,8 @@ end
 
 -- Legacy fixed-interval path (MERCHANT_BUY_TICK_SECS > 0).
 function Q:_TimerTick()
-    if not HDG.Store:GetState().session.merchant.open then
-        _end(self, "vendor closed"); return
+    if not self._source.open() then
+        _end(self, self._source.closedStop); return
     end
     local k = HDG.Constants.MERCHANT_BUY_TICK_QTY
     while k > 0 and self._done < self._total do

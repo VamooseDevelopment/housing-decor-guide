@@ -1,6 +1,7 @@
 -- HDG.ChromeController
 -- ============================================================================
--- Wires chrome-level controls: close button (X).
+-- Wires chrome-level controls: close button (X), the Config cog, the Lumber and
+-- Shopping toggles.
 -- Tab/view navigation lives in NavController (sidebar nav).
 
 HDG = HDG or {}
@@ -47,6 +48,11 @@ function ChromeController:Wire(rootFrame)
     -- Cart glyph: toggles the floating Shopping List window (SHOPPING_WIDGET_TOGGLE flips it).
     HDG.UI.OnClick(rootFrame, "chromePanel.shoppingToggle", function()
         HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.SHOPPING_WIDGET_TOGGLE })
+    end)
+
+    -- Cog: the Config tab, at the section last shown there.
+    HDG.UI.OnClick(rootFrame, "chromePanel.settings", function()
+        HDG.SettingsPanel.OpenConfig()
     end)
 end
 

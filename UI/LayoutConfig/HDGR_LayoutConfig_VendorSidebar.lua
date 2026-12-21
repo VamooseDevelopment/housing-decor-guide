@@ -130,7 +130,7 @@ LC.widgets["vendorSidebarHeaderPanel.spacer"] = {
     kind = "spacer", ["in"] = "vendorSidebarHeaderPanel", slot = "header",
     width = "fill", height = 18, order = 15,
 }
--- Opens HDG's Helpers settings at its Vendors section: the sidebar's own switch,
+-- Opens HDG's Config tab at Vendors & Catalog: the sidebar's own switch,
 -- the vendor marks and the quantity picker (owner 2026-11-02). Blizzard's
 -- raid-frame cog, whose hover art is the same name with "-hover".
 LC.widgets["vendorSidebarHeaderPanel.settings"] = {

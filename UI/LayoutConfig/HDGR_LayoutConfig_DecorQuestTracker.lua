@@ -95,7 +95,7 @@ LC.widgets["decorQuestTrackerPanel.expand"] = {
     binding = { active = "decorQuests.trackerExpanded" },
     visible = "decorQuests.trackerArrow",   -- next steps to list, or Compact's Full to open
 }
--- Settings cog (owner 2026-11-02, as the vendor sidebar's): Interface > Quest Tracker.
+-- Settings cog (owner 2026-11-02, as the vendor sidebar's): Config > Lists & Quest Tracker.
 -- Its width is DQ_TRACKER.cogW: the title is measured past it.
 LC.widgets["decorQuestTrackerPanel.settings"] = {
     tooltip = { recipe = "SettingsCogTracker" },

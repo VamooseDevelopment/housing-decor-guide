@@ -2,7 +2,7 @@
 ## Title: Vamoose's Housing Decor Guide
 ## Notes: Track, craft, preview, and acquire housing decorations across all professions
 ## Author: Vamoose
-## Version: 3.53.0
+## Version: 3.54.0
 ## SavedVariables: HDG_DB
 ## SavedVariablesPerCharacter: HDG_DB_CURRENT_PROFILE
 ## IconTexture: Interface\AddOns\HousingDecorGuide\textures\Vamoose_HDG_400_trans
@@ -270,7 +270,6 @@ Modules\HDGR_Vamoose.lua
 
 # ===== Tab controllers =====
 UI\HDGR_SettingsPanel.lua
-UI\HDGR_SettingsPanel.xml
 UI\HDGR_Controller_Chrome.lua
 UI\HDGR_Controller_Nav.lua
 UI\HDGR_Controller_Decor.lua

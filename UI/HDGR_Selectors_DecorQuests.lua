@@ -2938,7 +2938,7 @@ local function _trackerBody(t, expanded)
     return Strip.progress(out, t)
 end
 
--- ----- Compact (Settings > Interface > Quest Tracker, owner 10-30) -----
+-- ----- Compact (Config > Lists & Quest Tracker, owner 10-30) -----
 -- The name and its count in the header, then the step to head for and its place line with the
 -- button: no strip, no next steps, no buttons bar (the Compact mockup). Only with a step to
 -- head for (an ended, waiting or other faction's tracker reads as Full), and not while

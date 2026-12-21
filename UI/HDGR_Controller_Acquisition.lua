@@ -663,10 +663,7 @@ end
 local function _onAchievementLinkClick(_, link)
     local achID = _achievementForLink(link)
     if not achID then return end
-    -- ShowUIPanel refuses insecure callers in combat (CheckProtectedFunctionsAllowed)
-    -- and blames the addon by name in the red error. Same guard the mapAllBtn uses.
-    if InCombatLockdown() then return end
-    ShowAchievementFrameForAchievement(achID)  -- canonical Blizzard path (same as SetItemRef)
+    HDG.UI.OpenAchievement(achID)
 end
 
 -- The achievement's name in Blizzard's gold, then the click hint the way every HDG

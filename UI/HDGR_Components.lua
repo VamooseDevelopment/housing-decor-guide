@@ -891,13 +891,15 @@ function HDG.UI.CircleMask(tex)
     return mask
 end
 
--- ===== NameLink: make a row's name FontString act like a hyperlink ==========
+-- ===== NameLink: make a row's FontString act like a hyperlink ===============
 -- Overlay button sized to the painted text; hovering shows an accent underline
 -- (+ the attached tooltip); clicking runs the per-paint onClick. The rest of
--- the row keeps its own OnClick (e.g. collapse), so the name is a link INSIDE
--- a still-clickable row. Pooled: call ShowNameLink per paint, hide on reset.
+-- the row keeps its own OnClick (e.g. collapse), so the text is a link INSIDE
+-- a still-clickable row. One link per text (a Shopping List item's name and its
+-- needs line each have one), kept on the FontString. Pooled: call ShowNameLink
+-- per paint, HideTextLink on reset.
 function HDG.UI:ShowNameLink(row, nameFs, tooltipRecipe, onClick)
-    local btn = row._nameLinkBtn
+    local btn = nameFs._linkBtn
     if not btn then
         btn = CreateFrame("Button", nil, row)
         btn:SetPoint("TOPLEFT", nameFs, "TOPLEFT", 0, 2)
@@ -913,7 +915,7 @@ function HDG.UI:ShowNameLink(row, nameFs, tooltipRecipe, onClick)
         btn:SetScript("OnLeave", function(self) self._ul:Hide() end)
         btn:SetScript("OnClick", function(self) if self._onClick then self._onClick() end end)
         HDG.TooltipEngine:Attach(btn, tooltipRecipe)
-        row._nameLinkBtn = btn
+        nameFs._linkBtn = btn
     end
     btn._onClick = onClick
     -- Width = the painted text, capped to the FontString's region so a long
@@ -925,6 +927,10 @@ function HDG.UI:ShowNameLink(row, nameFs, tooltipRecipe, onClick)
     btn:SetWidth(math.max(w, 1))
     btn:Show()
     return btn   -- the caller may stamp per-paint data its tooltip recipe reads (Zone Scanner's note)
+end
+
+function HDG.UI.HideTextLink(fs)
+    if fs and fs._linkBtn then fs._linkBtn:Hide() end   -- exception(nullable): a row reset before its first paint; the link is built on the first one shown
 end
 
 -- Apply chip chrome to pooled/bare Button frames. Idempotent via _chipChromeBuilt.
@@ -2798,11 +2804,36 @@ HDG.WidgetTypes:Register("scrollingTextBox", {
 --     text = "Debug mode",
 --     binding = { checked = "config.debug" },
 --     options = { width = 24 } }
+-- labelBelow = true stacks it instead: the check centred on top, the label
+-- centred under it (the house editor window's rail, 64 wide: Owned only).
 --
 -- HDG.UI:Checkbox is the one builder: the kind below calls it, and bespoke
 -- frames (the vendor quantity picker) call it directly and size it themselves.
 
-function HDG.UI:Checkbox(parent, labelText, font, checkSize)
+-- The check over its label, both centred, the click taking the label too.
+-- Label from the left edge up to the box; the box at the right edge. The box's hit
+-- rect reaches back over the label each time the layout sizes the row.
+local function _labelLeftOfCheck(container, check, label, size)
+    check:SetPoint("RIGHT", container, "RIGHT", 0, 0)
+    label:SetPoint("LEFT", container, "LEFT", 0, 0)
+    label:SetPoint("RIGHT", check, "LEFT", -8, 0)
+    label:SetJustifyH("LEFT")
+    container:SetScript("OnSizeChanged", function(_, width)
+        check:SetHitRectInsets(-math.max(0, width - size), 0, 0, 0)
+    end)
+end
+
+local function _stackCheckLabel(container, check, label, size)
+    check:SetPoint("TOP", container, "TOP", 0, 0)
+    label:SetPoint("TOP", check, "BOTTOM", 0, -2)
+    label:SetJustifyH("CENTER")
+    local overhang = math.max(0, label:GetStringWidth() - size) / 2
+    check:SetHitRectInsets(-overhang, -overhang, 0, -(label:GetStringHeight() + 2))
+end
+
+-- labelLeft: the label on the left and the box at the widget's right edge, where a
+-- settings list keeps its control column (Config tab); the whole width clicks.
+function HDG.UI:Checkbox(parent, labelText, font, checkSize, labelBelow, labelLeft)
     -- Wrapping Frame fills the layout slot's full width. The inner CheckButton
     -- stays at its template's natural size (24x24) so the textures don't
     -- stretch into smeared squiggles. The label sits to the right of the
@@ -2814,18 +2845,24 @@ function HDG.UI:Checkbox(parent, labelText, font, checkSize)
     local check = CreateFrame("CheckButton", nil, container, "UICheckButtonTemplate")
     local size = checkSize or 24   -- exception(optional): checkSize declared in checkbox specFields; absent = the template's 24
     check:SetSize(size, size)
-    check:SetPoint("LEFT", container, "LEFT", 0, 0)
 
     local label = container:CreateFontString(nil, "OVERLAY")
     -- Theme the label (scheme font + Text color via the registry) instead of
     -- the Blizzard GameFontNormal default, which renders gold and ignores the
     -- scheme. Font role from the caller, defaulting to "body".
     applyFontToFS(label, font or "body")   -- exception(optional): font declared in checkbox specFields; absent = body
-    label:SetPoint("LEFT", check, "RIGHT", 4, 0)
-    label:SetPoint("RIGHT", container, "RIGHT", -4, 0)
-    label:SetJustifyH("LEFT")
     label:SetText(labelText)
     HDG.Theme:Register(label, "Text")
+    if labelBelow then
+        _stackCheckLabel(container, check, label, size)
+    elseif labelLeft then
+        _labelLeftOfCheck(container, check, label, size)
+    else
+        check:SetPoint("LEFT", container, "LEFT", 0, 0)
+        label:SetPoint("LEFT", check, "RIGHT", 4, 0)
+        label:SetPoint("RIGHT", container, "RIGHT", -4, 0)
+        label:SetJustifyH("LEFT")
+    end
 
     container._check = check
     container._label = label
@@ -2845,7 +2882,7 @@ function HDG.UI:Checkbox(parent, labelText, font, checkSize)
     end
 
     -- Click also lands on the label
-    check:SetHitRectInsets(0, -label:GetStringWidth() - 8, 0, 0)
+    if not labelBelow and not labelLeft then check:SetHitRectInsets(0, -label:GetStringWidth() - 8, 0, 0) end
 
     -- The layout hooks a declared tooltip onto the wrapper, but the wrapper never
     -- takes the mouse -- the CheckButton does, its hit rect stretched over the
@@ -2869,13 +2906,38 @@ local function dispatchCheckbox(widget, values)
     end
 end
 
+-- setConfig = { key }: the click itself sets that setting (CONFIG_SET), as on a
+-- dropdown; the checked binding then pushes the stored value back.
+local function _wireCheckboxSetConfig(widget, setConfig)
+    local key, setType = setConfig.key, HDG.Constants.ACTIONS.CONFIG_SET
+    widget:SetScript("OnClick", function(check)
+        HDG.Store:Dispatch({ type = setType, payload = { key = key, value = check:GetChecked() == true } })
+    end)
+end
+
+-- A checkbox's setConfig names a real setting, as a dropdown's does.
+local function checkCheckboxSpec(spec)
+    local setConfig = spec.setConfig
+    if setConfig == nil then return nil end   -- exception(optional): setConfig in specFields; absent = the controller wires the click
+    if type(setConfig) ~= "table" then return "setConfig must be a table" end
+    for k in pairs(setConfig) do
+        if not ON_SELECT_FIELDS.setConfig[k] then return ("setConfig has unknown field %q"):format(tostring(k)) end
+    end
+    return ON_SELECT_CHECKS.setConfig(setConfig)
+end
+
 HDG.WidgetTypes:Register("checkbox", {
-    build    = function(parent, spec) return HDG.UI:Checkbox(parent, spec.text, spec.font, spec.checkSize) end,
+    checkSpec = checkCheckboxSpec,
+    build    = function(parent, spec)
+        local widget = HDG.UI:Checkbox(parent, spec.text, spec.font, spec.checkSize, spec.labelBelow, spec.labelLeft)
+        if spec.setConfig then _wireCheckboxSetConfig(widget, spec.setConfig) end
+        return widget
+    end,
     dispatch = { fields = { "checked" }, push = dispatchCheckbox },
     -- input.events advertises the OnClick handler controllers attach.
     input    = { events = { OnClick = true } },
     destroy  = destroyWidget,
-    specFields = { "text", "label", "font", "checkSize" },
+    specFields = { "text", "label", "font", "checkSize", "labelBelow", "labelLeft", "setConfig" },
 })
 
 -- (Unified `button` WidgetTypes registration lives below buildToggleButton

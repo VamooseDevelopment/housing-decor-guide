@@ -1,3 +1,59 @@
+## [3.54.0] - 2026-12-22 (December 2026)
+
+### Added
+- (12.2 PTR) Right-click a card in the house editor window to buy that decor from the catalog,
+  when the game sells it there. It opens the same quantity picker as at a vendor, and buys as many
+  as you pick, one after another. The card's tooltip shows the price. Decor the catalog doesn't
+  sell still goes onto your shopping list.
+- A cog in the main window's title bar, next to the close button, opens the Config tab.
+- Click the "Needs achievement" line under a Shopping List item to open that achievement in the
+  Achievement window. Thanks to CombatWombatt23 for the idea.
+- The decor mark in bags and the bank is now also on items a vendor takes for a decor recipe, such
+  as Secrets of Draenor Enchanting. Their tooltip says how many decor recipes they buy. Thanks to
+  reganart for the report.
+- The house editor window has an Owned only checkbox under Recent. Ticked, its grid shows only
+  decor you own.
+- (12.2 PTR) The game now records when you got each decor. The Decor tab can sort by it (Sort:
+  Acquired, newest first, under Today, Yesterday, This week, This month, Earlier and No date), and
+  a decor's details and tooltips show when you got your latest copy, and your first when it was on
+  an earlier day.
+  The Recently Learned collection becomes Recently Acquired: the 50 decor you got most recently,
+  by the game's dates, so it counts every copy, on any character, with or without Housing Decor
+  Guide running. Decor the game has no date for sorts last and shows no date.
+
+### Changed
+- All of Housing Decor Guide's settings are now on its own Config tab. The sections are listed on
+  the left (Appearance, General, Lists & Quest Tracker, Zone Scanner, Tooltips & Bags, Vendors &
+  Catalog, Lumber, Advanced, About) and the chosen one shows on the right. Appearance lists every
+  theme with a sample of its colours; click one to use it. Panseit's Blizzard UI is marked "needs
+  /reload". The windows' settings cogs open the tab at their own section, and Options > AddOns >
+  Housing Decor Guide has one button that opens it.
+- Profiles are no longer in the settings. A character already on another profile stays on it.
+- The theme preview is gone from the Config tab.
+
+### Fixed
+- Beguiling Memories of the Sea, from Taifa, says it needs a Souvenir Seeker achievement, in either
+  neighborhood.
+- Options > Social no longer shows "HousingDecorGuide has been blocked from an action only
+  available to the Blizzard UI". Housing Decor Guide's settings were pages in Blizzard's Options
+  window, which reuses those pages' rows on its other pages, Social's included.
+- The windows' settings cogs no longer cause "Interface action failed because of an AddOn".
+- After a buy finishes, the quantity picker's counters and its Max and List chips work again, so
+  you can pick another amount and buy more without reopening it; a line under the result says so.
+- (12.2 PTR) The house editor's Placed Decor panel no longer raises an error many times a second.
+  On 12.2 the panel has its own search box, so Housing Decor Guide's search box no longer appears
+  below it. On live servers the search box is unchanged.
+- (12.2 PTR) Moving a piece that is already placed no longer adds it to the house editor's Recent
+  strip. 12.2 reports a placement differently, so after a cancelled placement, a move could be
+  counted as a placement.
+- (12.2 PTR) Decor you copy and paste in the house editor now shows in its Recent placements,
+  every piece of a multi-piece paste included, however you let go of the copies. A pasted piece
+  was counted as a move.
+- The house editor window counts decor the game has given you but not yet redeemed. It showed
+  them as none to place, though Blizzard's storage lists them and places them.
+- Decor placed outdoors on your own plot now shows in the house editor's Recent placements. Only
+  removals did; placements counted only inside the house.
+
 ## [3.53.0] - 2026-12-17 (December 2026)
 
 ### Changed

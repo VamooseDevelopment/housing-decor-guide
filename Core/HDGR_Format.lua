@@ -329,3 +329,46 @@ function F.ShortDate(ts)
     if ts == nil then return nil end
     return _G.date("%d %b %Y", ts)  -- exception(boundary): WoW's `date` global
 end
+
+-- Local midnight starting the day `now` falls in, from its clock fields.
+function F.DayStart(now)
+    local t = _G.date("*t", now)  -- exception(boundary): WoW's `date` global
+    return now - ((t.hour * 60 + t.min) * 60 + t.sec)
+end
+
+-- A day before yesterday, short: "3 Dec" this year, "3 Dec 2025" before it. The
+-- Acquired line has to fit one line of the details card.
+local function _acquiredDate(ts, today)
+    local t = _G.date("*t", ts)  -- exception(boundary): WoW's `date` global
+    local month = _G.date("%b", ts)  -- exception(boundary): WoW's `date` global
+    if t.year == _G.date("*t", today).year then return ("%d %s"):format(t.day, month) end  -- exception(boundary): WoW's `date` global
+    return ("%d %s %d"):format(t.day, month, t.year)
+end
+
+-- When a decor copy came (12.2's acquired dates): "today, 7:13 PM", "yesterday,
+-- 7:13 PM", else "3 Dec". `today` is F.DayStart of now. The clock follows the
+-- player's 12/24-hour setting.
+function F.AcquiredWhen(ts, today)
+    if ts < today - 86400 then return _acquiredDate(ts, today) end
+    local t = _G.date("*t", ts)  -- exception(boundary): WoW's `date` global
+    local clock = _G.GameTime_GetFormattedTime(t.hour, t.min, true)  -- exception(boundary): Blizzard's clock text, which reads the 24-hour setting
+    return HDG.Locale:Get(ts >= today and "ACQUIRED_TODAY" or "ACQUIRED_YESTERDAY"):format(clock)
+end
+
+-- The latest copy, and the first only when it came on an earlier day, as a day:
+-- "today, 9:34 PM (first 3 Dec)". Copies bought a few seconds apart read as one.
+function F.AcquiredSpan(first, latest, today)
+    local when = F.AcquiredWhen(latest, today)
+    if F.DayStart(first) == F.DayStart(latest) then return when end
+    local firstDay = first >= today - 86400 and HDG.Locale:Get("ACQUIRED_DAY_YESTERDAY") or _acquiredDate(first, today)
+    return HDG.Locale:Get("ACQUIRED_SPAN"):format(when, firstDay)
+end
+
+-- A decor tooltip's line for a catalog row: "Acquired: ...", or nil when the game
+-- has no date for it. Read at hover, so today is the hover's.
+function F.AcquiredLine(row)
+    if not row.latestAcquiredDateTime then return nil end   -- exception(nullable): the game dates only some decor
+    local today = F.DayStart(_G.time())   -- exception(boundary): wall clock for today / yesterday
+    return HDG.Locale:Get("DECOR_ACQUIRED") .. " "
+        .. F.AcquiredSpan(row.earliestAcquiredDateTime, row.latestAcquiredDateTime, today)
+end

@@ -148,7 +148,7 @@ LC.widgets["lumberPanel.collapseToggle"] = {
     width = 20, height = 20, order = 90,
     binding = { active = "lumber.radarShouldRender" },
 }
--- Settings cog (owner 2026-11-02, as the vendor sidebar's): Helpers > Lumber.
+-- Settings cog (owner 2026-11-02, as the vendor sidebar's): Config > Lumber.
 LC.widgets["lumberPanel.settings"] = {
     tooltip = { recipe = "SettingsCogLumber" },
     kind = "button", ["in"] = "lumberPanel", slot = "header",
