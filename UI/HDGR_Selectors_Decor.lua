@@ -46,13 +46,55 @@ Selectors:Register("decor.filterQuery", {
 })
 
 -- fn(row) -> true when the row answers every word in the search box: by name,
--- Blizzard tag, facet or vision word (UI/HDGR_DecorSearch.lua). An empty box
--- matches every row.
+-- Blizzard tag, tag of the player's, facet or vision word (UI/HDGR_DecorSearch.lua).
+-- An empty box matches every row.
 Selectors:Register("decor.matchesSearch", {
+    reads = { "account.myTags" },
     calls = { "decor.filterQuery" },
     fn = function(state, ctx)
-        return HDG.DecorSearch.Build(Selectors:Call("decor.filterQuery", state, ctx))
+        return HDG.DecorSearch.Build(Selectors:Call("decor.filterQuery", state, ctx), state.account.myTags)
     end,
+})
+
+-- ===== My Tags ===============================================================
+
+-- A set of the player's tags as a list, by name whatever its case.
+local function _myTagNames(set)
+    local names = {}
+    for tag in pairs(set) do names[#names + 1] = tag end
+    table.sort(names, function(a, b)
+        local la, lb = a:lower(), b:lower()
+        if la ~= lb then return la < lb end
+        return a < b
+    end)
+    return names
+end
+
+-- [tag] = { itemID, ... }, the catalog's decor alone: a count beside a tag is what
+-- the list it opens shows. A tag on decor the catalog doesn't have keeps its name.
+Selectors:Register("decor.myTagItems", {
+    memoized = true,
+    reads = { "account.myTags", "session.resolvers.catalog.tick" },
+    fn = function(state)
+        local byItemID, out = HDG.HousingCatalogObserver.byItemID, {}
+        for itemID, tags in pairs(state.account.myTags) do
+            for tag in pairs(tags) do
+                local items = out[tag]
+                if not items then
+                    items = {}
+                    out[tag] = items
+                end
+                if byItemID[itemID] then items[#items + 1] = itemID end
+            end
+        end
+        return out
+    end,
+})
+
+-- Every tag the player has made, by name: the My tags menu's rows.
+Selectors:Register("decor.myTagNames", {
+    calls = { "decor.myTagItems" },
+    fn = function(state, ctx) return _myTagNames(Selectors:Call("decor.myTagItems", state, ctx)) end,
 })
 
 -- (decor.activeProfessions retired -- profession filtering is the Source menu's
@@ -818,18 +860,24 @@ Selectors:Register("decor.selectedItem.categoryLabel", {
     end,
 })
 
--- Tags line (Styles + Factions, baked as row.tagsLabel at BuildRow).
+-- Tags line: the player's own first, in the theme's gold, then the game's (Styles +
+-- Factions, baked as row.tagsLabel at BuildRow). One line, cut at its end.
 Selectors:Register("decor.selectedItem.tagsLabel", {
-    reads = {"account.config.scheme", "session.resolvers.catalog.tick"},
+    reads = {"account.config.scheme", "account.myTags", "session.resolvers.catalog.tick"},
     calls = {"decor.selectedItemID"},
     fn = function(state, ctx)
         local id = Selectors:Call("decor.selectedItemID", state, ctx)
         if not id then return "" end
         local row = HDG.HousingCatalogObserver:GetRow(id)
-        if not row or not row.tagsLabel or row.tagsLabel == "" then return "" end
-        local accentCC = HDG.Theme:ColorCode("semantic.accent")
-        local knownCC  = HDG.Theme:GetTextStateColorToken("known_self")
-        return accentCC .. "Tags:|r " .. knownCC .. row.tagsLabel .. "|r"
+        local parts, mine = {}, state.account.myTags[id]
+        if mine then   -- exception(nullable): most decor carries no tag of the player's
+            parts[1] = HDG.Theme:ColorCode("semantic.warning") .. table.concat(_myTagNames(mine), ", ") .. "|r"
+        end
+        if row and row.tagsLabel and row.tagsLabel ~= "" then
+            parts[#parts + 1] = HDG.Theme:GetTextStateColorToken("known_self") .. row.tagsLabel .. "|r"
+        end
+        if #parts == 0 then return "" end
+        return HDG.Theme:ColorCode("semantic.accent") .. "Tags:|r " .. table.concat(parts, ", ")
     end,
 })
 
@@ -899,9 +947,11 @@ Selectors:Register("decor.selectedItem.isCrafted", {
     end,
 })
 Selectors:Register("decor.selectedItem.hasTags", {
+    reads = {"account.myTags"},
     calls = {"decor.selectedItem"},
     fn = function(state, ctx)
         local v = Selectors:Call("decor.selectedItem", state, ctx)
+        if v and state.account.myTags[v.itemID] then return true end
         if not v or not v.dataTagsByID then return false end
         for tagID in pairs(v.dataTagsByID) do
             local cat = HDG.TagData.GetCategory(tagID)
@@ -1257,12 +1307,14 @@ Selectors:Register("decor.filterFlags", {
 -- What a catalog row does not carry, for DecorFilters (`known`): the collection
 -- flags, and the recipe book -- shipped plus captured, so a decor whose recipe was
 -- read off a profession window is crafted before HDG ships that recipe (owner
--- ruling 2026-10-31, as the old Crafted tag had it).
+-- ruling 2026-10-31, as the old Crafted tag had it) -- and the player's own tags.
 Selectors:Register("decor.filterKnown", {
+    reads = {"account.myTags"},
     calls = {"decor.filterFlags", "recipes.db"},
     fn = function(state, ctx)
         return { flags   = Selectors:Call("decor.filterFlags", state, ctx),
-                 recipes = Selectors:Call("recipes.db", state, ctx) }
+                 recipes = Selectors:Call("recipes.db", state, ctx),
+                 myTags  = state.account.myTags }
     end,
 })
 
@@ -1298,7 +1350,8 @@ local function _orderValues(group, values, totals)
         table.sort(values, function(a, b) return tonumber(a) < tonumber(b) end)
     elseif group.order == "label" then
         local labels = {}
-        for _, value in ipairs(values) do labels[value] = DF.ValueLabel(group.id, value) end
+        -- Lower case: a tag of the player's can start with either.
+        for _, value in ipairs(values) do labels[value] = DF.ValueLabel(group.id, value):lower() end
         table.sort(values, function(a, b)
             if labels[a] ~= labels[b] then return labels[a] < labels[b] end
             return a < b
@@ -1326,7 +1379,7 @@ local function _menuValues(menu, state, ctx)
     if not walk then return valuesOf end
     local totals, buf, plan = {}, {}, DF.MenuPlan(menu.id)
     -- No flags: what a menu lists does not depend on what the player owns.
-    local known = { recipes = Selectors:Call("recipes.db", state, ctx) }
+    local known = { recipes = Selectors:Call("recipes.db", state, ctx), myTags = state.account.myTags }
     for _, item in ipairs(Selectors:Call("decor.allItems", state, ctx)) do
         for i = 1, DF.RowTicks(item, known, plan, buf) do
             local tick = buf[i]
@@ -1405,8 +1458,11 @@ local function _tickRow(gid, value, newBuild, children)
     }
 end
 
--- A group's tick rows appended to `items`. No batch -> no "New in" row.
+-- A group's tick rows appended to `items`. No batch -> no "New in" row. A group
+-- with nothing to list yet says so (My Tags before the first tag).
 local function _addGroupRows(items, gid, values, newBuild)
+    local empty = #values == 0 and DF.GroupByID[gid].empty
+    if empty then items[#items + 1] = { kind = "title", text = HDG.Locale:Get(empty) } end
     for _, value in ipairs(values) do
         if not (gid == "status" and value == "new" and not newBuild) then
             items[#items + 1] = _tickRow(gid, value, newBuild)
@@ -1444,7 +1500,7 @@ end
 -- Its value list is one walk of the catalog for this menu's groups (_menuValues).
 for _, menu in ipairs(HDG.Constants.DECOR_FILTER_MENUS) do
     Selectors:Register("decor.filterMenu_" .. menu.id, {
-        reads = {"account.catalogVintage", "session.resolvers.catalog.tick"},
+        reads = {"account.catalogVintage", "account.myTags", "session.resolvers.catalog.tick"},
         calls = {"decor.allItems", "recipes.db"},
         fn = function(state, ctx)
             local valuesOf = _menuValues(menu, state, ctx)

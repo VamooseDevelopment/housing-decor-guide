@@ -228,12 +228,15 @@ table.insert(Parsers._parsers, {
 -- 2026-10-31). Read through the shared Smart Set section above parser 1. Body:
 --   name=<urlencoded>[,desc=<urlencoded>]
 --   axis,tag,severity        -- one line per rule, sorted
+-- The player's own tags stay behind: no one else's decor carries them.
 local SMARTSET_MAGIC, SMARTSET_VERSION = "HDGSS", "1"
 
 local function _smartSetRuleLines(rules)
     local lines = {}
     for axis, tags in pairs(rules) do
-        for tag, sev in pairs(tags) do lines[#lines + 1] = axis .. "," .. tag .. "," .. sev end
+        if axis ~= HDG.Constants.MY_TAGS_AXIS then
+            for tag, sev in pairs(tags) do lines[#lines + 1] = axis .. "," .. tag .. "," .. sev end
+        end
     end
     table.sort(lines)   -- pairs order varies; the same set always gives the same code
     return lines

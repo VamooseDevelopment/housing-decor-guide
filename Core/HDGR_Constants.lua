@@ -586,6 +586,13 @@ HDG.Constants = {
         },
     },
 
+    -- ===== My Tags (owner 2026-12-22) =========================================
+    -- Tags the player puts on decor (account.myTags). HDG's own tags stay as they
+    -- ship. The Smart Set rules and the Decor filter hold them under this axis,
+    -- which no FacetDB axis is named.
+    MY_TAGS_AXIS       = "mine",
+    MY_TAG_MAX_LETTERS = 24,
+
     -- ===== Decor tab filter menus (2026-11 redesign) ==========================
     -- Here, not beside the selectors: LayoutConfig_Decor builds one button per menu
     -- and loads before them.
@@ -596,6 +603,7 @@ HDG.Constants = {
     --   tag         the game's own tags in HDG.TagData categories `cats` (localized)
     --   flag        the player's collection flags (decor.filterFlags)
     --   cost / where / source / profession    one field of the catalog row
+    --   mine        the player's own tags (account.myTags)
     -- allOf: every ticked value has to hold (Collection narrows, as Uncollected
     -- always did), and it narrows in both match modes.
     -- each: every ticked value is a filter of its own -- a decor carries several
@@ -609,9 +617,11 @@ HDG.Constants = {
     -- `order`: how the values a decor carries are listed -- "id" by number (the
     -- game's own order for its Size and Expansion tags, and the budget costs),
     -- "label" by name; without one, most-used first.
+    -- `empty`: the line the menu shows while the group has no value to list.
     DECOR_FILTER_GROUPS = {
         { id = "status",    label = "DECOR_FG_STATUS",    from = "flag", allOf = true,
           fixed = { "uncollected", "collected", "favorites", "placed", "dyeable", "dyed", "housexp", "redeemable", "new" } },
+        { id = "mine",      label = "DECOR_FG_MINE",      from = "mine", order = "label", each = true, empty = "DECOR_FM_MINE_EMPTY" },
         { id = "category",  label = "DECOR_FG_CATEGORY",  from = "facet", axis = "category" },
         { id = "subject",   label = "DECOR_FG_SUBJECT",   from = "facet", axis = "subject" },
         { id = "room",      label = "DECOR_FG_ROOM",      from = "facet", axis = "room", each = true },
@@ -657,6 +667,7 @@ HDG.Constants = {
     -- it is not one we have seen.
     DECOR_FILTER_MENUS = {
         { id = "status",    row = 1, label = "DECOR_FG_STATUS",    groups = { "status" } },
+        { id = "mine",      row = 1, label = "DECOR_FG_MINE",      groups = { "mine" } },
         { id = "type",      row = 1, label = "DECOR_FM_TYPE",      groups = { "category", "subject" }, tree = true, gap = true },
         { id = "room",      row = 1, label = "DECOR_FG_ROOM",      groups = { "room" }, gap = true },
         { id = "placement", row = 1, label = "DECOR_FG_PLACEMENT", groups = { "placement" } },
@@ -1079,6 +1090,7 @@ HDG.Constants = {
         DECOR_TOGGLE_ONLY_STORED      = "HDGR_DECOR_TOGGLE_ONLY_STORED",
         DECOR_SET_SEARCH              = "HDGR_DECOR_SET_SEARCH",        -- payload: { query = string }
         FAVORITE_TOGGLE               = "HDGR_FAVORITE_TOGGLE",         -- payload: { itemID }
+        MY_TAG_SET                    = "HDGR_MY_TAG_SET",              -- payload: { itemIDs = { id, ... }, tag, on = bool }
         NOTE_SET                      = "HDGR_NOTE_SET",                -- payload: { itemID, text, ts? }
         NOTE_CLEAR                    = "HDGR_NOTE_CLEAR",              -- payload: { itemID }
         VENDOR_NOTE_SET               = "HDGR_VENDOR_NOTE_SET",         -- payload: { npcID, text, ts? }
@@ -1270,6 +1282,8 @@ HDG.Constants = {
         STYLES_DETAIL_SELECT_ITEM    = "HDGR_STYLES_DETAIL_SELECT_ITEM",    -- payload: { itemID = number }
         STYLES_DETAIL_SET_SEARCH     = "HDGR_STYLES_DETAIL_SET_SEARCH",     -- payload: { text = string }
         STYLES_CURATOR_SET_SOURCE    = "HDGR_STYLES_CURATOR_SET_SOURCE",    -- payload: { mode = "unassigned"|"all"|"style:<id>" }
+        STYLES_CURATOR_TOGGLE_TAG    = "HDGR_STYLES_CURATOR_TOGGLE_TAG",    -- payload: { tag = string } -- the My Tags filter
+        STYLES_CURATOR_CLEAR_TAGS    = "HDGR_STYLES_CURATOR_CLEAR_TAGS",
         STYLES_CURATOR_SET_SEARCH    = "HDGR_STYLES_CURATOR_SET_SEARCH",    -- payload: { text = string } -- card-grid name filter
         STYLES_CURATOR_SET_CATEGORY  = "HDGR_STYLES_CURATOR_SET_CATEGORY",  -- payload: { categoryID = number|nil }
         STYLES_CURATOR_SET_SUBCATEGORY = "HDGR_STYLES_CURATOR_SET_SUBCATEGORY", -- payload: { subcategoryID = number|nil }

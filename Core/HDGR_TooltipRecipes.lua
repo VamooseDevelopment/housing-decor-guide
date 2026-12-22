@@ -436,6 +436,7 @@ R.DecorSearchHelp   = { title = "locale:TIP_DECOR_SEARCH_TITLE",        body = "
 R.DecorMatch_all    = { title = "locale:DECOR_MATCH_ALL",               body = "locale:TIP_DECOR_MATCH_ALL_BODY",     anchor = "ANCHOR_BOTTOM" }
 R.DecorMatch_best   = { title = "locale:DECOR_MATCH_BEST",              body = "locale:TIP_DECOR_MATCH_BEST_BODY",    anchor = "ANCHOR_BOTTOM" }
 R.DecorFindSimilar  = { title = "locale:DECOR_FIND_SIMILAR",            body = "locale:TIP_DECOR_FIND_SIMILAR_BODY",  anchor = "ANCHOR_TOP" }
+R.DecorMyTags       = { title = "locale:DECOR_MY_TAGS_BTN",             body = "locale:TIP_DECOR_MY_TAGS_BODY",       anchor = "ANCHOR_TOP" }
 
 -- ===== Goblin price-source + actions ========================================
 R.GoblinSrcAuto   = { title = "locale:TIP_GOBLIN_SRC_AUTO_TITLE",   body = "locale:TIP_GOBLIN_SRC_AUTO_BODY",   anchor = "ANCHOR_BOTTOMRIGHT" }
@@ -493,6 +494,7 @@ R.CfgResetAll              = { title = "locale:CFG_RESET_ALL_BTN",           bod
 
 -- ===== Styles curator controls ==============================================
 R.CuratorMove = { title = "locale:TIP_CUR_MOVE_TITLE", body = "locale:TIP_CUR_MOVE_BODY", anchor = "ANCHOR_BOTTOM" }
+R.CuratorTag  = { title = "locale:STY_CURATOR_TAG", body = "locale:TIP_CURATOR_TAG_BODY", anchor = "ANCHOR_BOTTOM" }
 R.CuratorUndo = { title = "locale:TIP_CUR_UNDO_TITLE", body = "locale:TIP_CUR_UNDO_BODY", anchor = "ANCHOR_BOTTOM" }
 
 -- ===== Mogul optimizer controls ============================================

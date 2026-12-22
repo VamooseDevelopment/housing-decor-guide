@@ -13,6 +13,7 @@
 --   HDG.TagData.GetCategory(tagID) -> "Sizes"|"Factions"|"Styles"|"Expansions"|"Cultures"|"Themes"|"Other"
 --   HDG.TagData.GetLabel(tagID)    -> string|nil  (user-visible tag name; long form)
 --   HDG.TagData.GetShortLabel(tagID) -> string|nil  (expansion-shortened where applicable)
+--   HDG.TagData.GetLabels()        -> { [tagID] = tag name }, every tag the game has
 --   HDG.TagData.Invalidate()        -- clear the cache (test/diagnostic hook)
 
 HDG = HDG or {}
@@ -107,6 +108,11 @@ end
 function HDG.TagData.GetLabel(tagID)
     local _, lbl = buildMaps()
     return lbl and lbl[tagID] or nil
+end
+
+function HDG.TagData.GetLabels()
+    local _, lbl = buildMaps()
+    return lbl or {}   -- exception(boundary): tag names stream in after login
 end
 
 -- Expansion-aware shortener. Returns the EXPANSION_SHORT mapping when the

@@ -1113,6 +1113,11 @@ local function _attachRightColumn(desc, text, font, leadWidth)
 end
 
 local function _checkboxLead(button) return button.leftTexture1:GetWidth() + DROPDOWN_CHECK_GAP end
+
+-- The count column on a context menu's tick row (UI.ShowMenu's `right`).
+function HDG.UI.AttachMenuCount(desc, text)
+    _attachRightColumn(desc, text, DROPDOWN_COUNT_FONT, _checkboxLead)
+end
 local function _titleLead() return 0 end
 
 -- A colour square between a tick row's box and its label (the Decor tab's Colour

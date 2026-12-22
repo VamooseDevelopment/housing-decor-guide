@@ -6,6 +6,7 @@
 --   "color:dark-red"     a FacetDB value (our vision pass)
 --   "bstyle:143"         one of the game's own tags, by tagID (its name is localized)
 --   "status:favorites"   a collection flag
+--   "mine:Winter Lodge"  a tag of the player's own
 --   "cost:3"  "where:indoor"  "source:QUEST"  "prof:Tailoring"   a catalog row field
 --
 -- What the ticks of a group ask depends on the group (Constants):
@@ -21,11 +22,12 @@
 -- (DECOR_TOGGLE_FILTER, DECOR_CLEAR_FILTERS).
 -- Pure: static data and the catalog observer's rows in, tables and functions out.
 -- What a catalog row does not carry comes from the selectors as `known`, a table
--- with either field or neither:
+-- with the fields the caller's groups need:
 --   known.flags    { [value] = fn(itemID) }: the player's collection flags
 --   known.recipes  recipes.db: the shipped recipes plus the ones captured off a
 --                  profession window. A decor a captured recipe makes is crafted
 --                  before HDG ships that recipe (owner ruling 2026-10-31).
+--   known.myTags   account.myTags: { [itemID] = { [tag] = true } }
 
 HDG = HDG or {}
 HDG.DecorFilters = HDG.DecorFilters or {}
@@ -143,7 +145,8 @@ end
 -- game, perf profile 2026-11-22). A PLAN names the answers a walk wants:
 --   slots               the FacetDB slots to read
 --   tags                { [group id] = true } for the game-tag groups
---   cost / where / source / profession / flag    the row fields and flags
+--   cost / where / source / profession / flag / mine    the row fields, the flags
+--                       and the player's own tags
 --   units               { [filter id] = true }: the filters its groups belong to
 
 local function _newPlan(groupIDs)
@@ -247,6 +250,13 @@ local function _addRowFieldTicks(row, plan, out, n)
     return n
 end
 
+local function _addMyTicks(row, known, out, n)
+    local tags = known.myTags[row.itemID]
+    if not tags then return n end   -- exception(nullable): most decor carries no tag of the player's
+    for tag in pairs(tags) do n = n + 1; out[n] = _tick("mine", tag) end
+    return n
+end
+
 -- The ticks `row` answers among the plan's groups, written into `out` (the
 -- caller's buffer, reused across rows). Returns how many. `known` (see the file
 -- header) adds the collection flags and the captured recipes; without flags the
@@ -257,6 +267,7 @@ function DF.RowTicks(row, known, plan, out)
     if plan.tags then n = _addTagTicks(row, plan.tags, out, n) end   -- exception(nullable): only plans with a game-tag group
     n = _addRowFieldTicks(row, plan, out, n)
     if plan.source or plan.profession then n = _addSourceTicks(row, known, plan, out, n) end
+    if plan.mine then n = _addMyTicks(row, known, out, n) end   -- exception(nullable): only the My Tags menu's plan
     local flags = plan.flag and known.flags
     if flags then
         local id = row.itemID
@@ -356,6 +367,18 @@ function _passBuilders.profession(_group, values, known)
     return function(row)
         local recipe = _recipeOf(row, known)
         return recipe ~= nil and values[recipe.profession] == true   -- exception(nullable): most decor is not crafted
+    end
+end
+
+function _passBuilders.mine(_group, values, known)
+    local myTags = known.myTags
+    return function(row)
+        local tags = myTags[row.itemID]
+        if not tags then return false end   -- exception(nullable): most decor carries no tag of the player's
+        for value in pairs(values) do
+            if tags[value] then return true end
+        end
+        return false
     end
 end
 
@@ -571,6 +594,7 @@ function _labelBuilders.tag(value) return HDG.TagData.GetLabel(tonumber(value)) 
 function _labelBuilders.cost(value) return COST_LABEL:format(tonumber(value)) end
 function _labelBuilders.source(value) return HDG.Constants.SOURCE_KIND_BY_KEY[value].label end
 function _labelBuilders.profession(value) return value end
+function _labelBuilders.mine(value) return value end
 
 -- What a tick's value reads as in a menu, on a chip and in the list's count line.
 function DF.ValueLabel(gid, value)
@@ -589,4 +613,35 @@ function DF.UnitLabel(unit)
     if unit.value then return DF.ValueLabel(unit.group, unit.value) end   -- exception(nullable): only an each group's filters carry a value
     if unit.id == TYPE_UNIT then return HDG.Locale:Get(DF.MenuByID.type.label) end
     return DF.GroupLabel(unit.id)
+end
+
+-- ===== Is there a tag by this name? ==========================================
+-- For My Tags: a player's tag can't be a second copy of one HDG or the game already
+-- has. Names are compared as the search reads them, so "dining room", "Dining-Room"
+-- and dining-room are one name.
+
+local _labelNamed = {}
+function _labelNamed.facet(group, words)
+    for _, value in pairs(HDG.StaticData.Facets:GetVocab()[group.axis]) do
+        -- The menus leave "misc" and "none" out, so those have no label of their own.
+        local label = HDG.DecorSearch.EMPTY_VALUES[value] and _nice(value) or DF.ValueLabel(group.id, value)
+        if HDG.DecorSearch.Words(value) == words or HDG.DecorSearch.Words(label) == words then return label end
+    end
+end
+function _labelNamed.tag(group, words)
+    for tagID, label in pairs(HDG.TagData.GetLabels()) do
+        if group.cats[HDG.TagData.GetCategory(tagID)] and HDG.DecorSearch.Words(label) == words then return label end
+    end
+end
+
+-- The group that holds a tag of that name and how the tag reads there, or nil.
+function DF.TagNamed(name)
+    local words = HDG.DecorSearch.Words(name)
+    if not words:find("%S") then return nil end   -- only punctuation: the game has a tag with no name, and it is not that one
+    for _, group in ipairs(GROUPS) do
+        local find = _labelNamed[group.from]
+        local label = find and find(group, words)   -- exception(nullable): a flag, a cost or a source is no tag
+        if label then return group.id, label end
+    end
+    return nil
 end

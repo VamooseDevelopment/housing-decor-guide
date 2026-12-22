@@ -1100,6 +1100,7 @@ Selectors:Register("companion.gridItems", {
         "session.house.budget",             -- where you stand + budget left (stamped per cell)
         "account.recentActivity",
         "account.collections",
+        "account.myTags",                   -- a Smart Set can ask for the player's own tags
         "account.rooms",                    -- rooms-mode grid: the selected room
         "account.furnishingSets",           -- rooms-mode grid: its effective furnishings
         "session.styles.changeSeq",

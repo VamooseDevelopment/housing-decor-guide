@@ -13,6 +13,7 @@ local Selectors = HDG.Selectors
 
 -- Forward declaration so Detail surface (defined before 14.4.c) can call the resolver.
 local _resolveSmartsetItems
+local MY_TAGS_AXIS = HDG.Constants.MY_TAGS_AXIS
 
 -- View switcher: which Styles sub-surface is active. Drives the visibility
 -- cascade in LayoutConfig (each sub-view declares `visible = "styles.isView_X"`).
@@ -812,14 +813,14 @@ end
 
 -- id -> array of member itemIDs. Explicit items[] or scored rules{}
 -- (signature+accent kept, clashing dropped). {} for unknown ids.
--- Callers must declare changeSeq + sweepGeneration in their reads.
+-- Callers must declare changeSeq + sweepGeneration + account.myTags in their reads.
 function HDG.StyleResolve.ItemsFor(id, state)
     local coll = HDG.StyleResolve.RecordFor(id, state)
     if not coll then return {} end
     if type(coll.items) == "table" and #coll.items > 0 then
         return coll.items
     elseif type(coll.rules) == "table" then
-        local scored = _resolveSmartsetItems(coll.rules, { liveSet = HDG.HousingCatalogObserver.byItemID })  -- released-index only
+        local scored = _resolveSmartsetItems(coll.rules, state.account.myTags)
         local ids = {}
         for itemID, info in pairs(scored) do
             if (not info.hasClashing) and info.score > 0 then ids[#ids + 1] = itemID end
@@ -829,13 +830,24 @@ function HDG.StyleResolve.ItemsFor(id, state)
     return {}
 end
 
+-- Does the card share tag rules? A Smart Set does, by its HDG tags: the player's own
+-- mean nothing to anyone else. One built on their own tags alone has no rule left to
+-- share, so it shares its decor as every other card does.
+function HDG.StyleResolve.SharesTags(coll)
+    if coll.type ~= "smartset" or type(coll.rules) ~= "table" then return false end   -- exception(boundary): a Smart Set saved by HDG 2.x has no rules
+    for axis in pairs(coll.rules) do
+        if axis ~= MY_TAGS_AXIS then return true end
+    end
+    return next(coll.rules) == nil
+end
+
 -- A card whose decor its tag rules pick (a preset Room Concept) has none until
 -- the catalog loads, so its share code waits for it (ItemsFor's rules branch).
--- A Smart Set shares its tags, which need no catalog.
+-- A Smart Set that shares its tags needs no catalog.
 function HDG.StyleResolve.NeedsCatalog(id, state)
     local coll = HDG.StyleResolve.RecordFor(id, state)
     if not coll then return false end   -- exception(nullable): a furnishing set or the whole collection has no style record
-    if coll.type == "smartset" then return false end
+    if HDG.StyleResolve.SharesTags(coll) then return false end
     return type(coll.rules) == "table" and not (type(coll.items) == "table" and #coll.items > 0)
 end
 
@@ -847,7 +859,7 @@ end
 -- matches come from a pairs walk).
 function HDG.StyleResolve.ShareCode(id, state)
     local coll = HDG.StyleResolve.RecordFor(id, state)
-    if coll.type == "smartset" then return HDG.Parsers:Format("smartSet", coll) end
+    if HDG.StyleResolve.SharesTags(coll) then return HDG.Parsers:Format("smartSet", coll) end
     local ids = {}
     for i, itemID in ipairs(HDG.StyleResolve.ItemsFor(id, state)) do ids[i] = itemID end
     table.sort(ids)
@@ -936,6 +948,7 @@ Selectors:Register("styles.detail.items", {
     calls = { "styles.detail.collection" },
     reads = { "session.ui.styles.detail.selectedItemID",
               "session.ui.styles.detail.search",
+              "account.myTags",
               "session.styles.changeSeq",
               "session.resolvers.catalog.tick", },
     fn = function(state, ctx)
@@ -953,7 +966,7 @@ Selectors:Register("styles.detail.items", {
             end
         elseif type(coll.rules) == "table" then
             -- Rule-based: score catalog items; keep signature + accent.
-            local scored = _resolveSmartsetItems(coll.rules, { liveSet = HDG.HousingCatalogObserver.byItemID })  -- released-index only
+            local scored = _resolveSmartsetItems(coll.rules, state.account.myTags)
             bandByID = {}
             for itemID, info in pairs(scored) do
                 if (not info.hasClashing) and info.score > 0 then
@@ -1200,9 +1213,20 @@ local function _curatorSourceTile(itemID, row, name, iconTex, iconAtl, isSelecte
     }
 end
 
+local _EMPTY_TAGS = {}
+
+-- Does a decor carry every ticked tag? As on the Decor tab, two ticks ask for both.
+local function _hasEveryTag(tags, ticked)
+    for tag in pairs(ticked) do
+        if not (tags and tags[tag]) then return false end   -- exception(nullable): most decor carries no tag of the player's
+    end
+    return true
+end
+
 -- Source items: center grid content by sourceMode (unassigned / all / style:<id>).
 -- Observer rows are released by construction; no extra liveDecorIDs gate needed.
--- Category nav filters by categoryID / subcategoryID (nil = All).
+-- Category nav filters by categoryID / subcategoryID (nil = All); the My Tags menu by
+-- the player's own tags.
 Selectors:Register("styles.curator.sourceItems", {
     memoized = true,
     reads = {
@@ -1211,6 +1235,8 @@ Selectors:Register("styles.curator.sourceItems", {
         "session.ui.styles.curator.focusedSubcategoryID",
         "session.ui.styles.curator.selectedItems",
         "session.ui.styles.curator.searchQuery",
+        "session.ui.styles.curator.tagFilter",
+        "account.myTags",
         "account.collections",
         "session.styles.changeSeq",
         "session.resolvers.catalog.tick",
@@ -1244,7 +1270,7 @@ Selectors:Register("styles.curator.sourceItems", {
             local catOk  = (catFilt == nil) or (catFilt == catID)
             local subOk  = (subFilt == nil) or (subFilt == subID)
             local nameOk = (query == "") or (name:lower():find(query, 1, true) ~= nil)
-            if catOk and subOk and nameOk then
+            if catOk and subOk and nameOk and _hasEveryTag(state.account.myTags[itemID], cur.tagFilter) then
                 local iconTex, iconAtl = HDG.Format.CoerceIconPair(row and row.iconTexture, row and row.iconAtlas)
                 local memberCount = _curatorMemberCount(memberships[itemID], mode)
                 out[#out + 1] = _curatorSourceTile(itemID, row, name, iconTex, iconAtl,
@@ -1253,6 +1279,49 @@ Selectors:Register("styles.curator.sourceItems", {
         end
         table.sort(out, function(a, b) return a.nameLower < b.nameLower end)
         return out
+    end,
+})
+
+-- ===== My Tags filter ========================================================
+-- The menu button beside the search box, as the Decor tab's: Clear, then a tick row
+-- per tag. Its rows are read when it opens and its counts as they draw.
+Selectors:DefinePath("styles.curator.tagFilter", "session.ui.styles.curator.tagFilter")
+
+Selectors:Register("styles.curator.tagFilterCount", {
+    calls = { "styles.curator.tagFilter" },
+    fn = function(state, ctx)
+        local n = 0
+        for _ in pairs(Selectors:Call("styles.curator.tagFilter", state, ctx)) do n = n + 1 end
+        return n
+    end,
+})
+
+Selectors:Register("styles.curator.tagMenuItems", {
+    calls = { "decor.myTagNames" },
+    fn = function(state, ctx)
+        local L = HDG.Locale
+        local items = {
+            { kind = "action", text = L:Get("DECOR_FM_CLEAR"):format(L:Get("DECOR_FG_MINE")), action = "STYLES_CURATOR_CLEAR_TAGS" },
+            { kind = "divider" },
+        }
+        local names = Selectors:Call("decor.myTagNames", state, ctx)
+        if #names == 0 then items[#items + 1] = { kind = "title", text = L:Get("DECOR_FM_MINE_EMPTY") } end
+        for _, tag in ipairs(names) do items[#items + 1] = { kind = "checkbox", text = tag, value = tag } end
+        return items
+    end,
+})
+
+-- [tag] = the shown decor carrying it: what ticking it would leave.
+Selectors:Register("styles.curator.tagCounts", {
+    memoized = true,
+    reads = { "account.myTags" },
+    calls = { "styles.curator.sourceItems" },
+    fn = function(state, ctx)
+        local myTags, counts = state.account.myTags, {}
+        for _, tile in ipairs(Selectors:Call("styles.curator.sourceItems", state, ctx)) do
+            for tag in pairs(myTags[tile.itemID] or _EMPTY_TAGS) do counts[tag] = (counts[tag] or 0) + 1 end   -- exception(nullable): most decor carries no tag of the player's
+        end
+        return counts
     end,
 })
 
@@ -1504,16 +1573,20 @@ Selectors:DefineEnum("styles.smartset.isSeverity",
                      "session.ui.styles.smartset.activeSeverity",
                      { "all", "signature", "accent", "versatile", "clashing" })
 
--- Fixed facet-axis taxonomy (display order). Freeform removed (no FacetDB taxonomy).
+-- The player's own tags, then the fixed facet-axis taxonomy (display order). Freeform
+-- removed (no FacetDB taxonomy).
 local SMARTSET_AXES = {
-    "room", "category", "subject", "mood", "material", "color", "culture",
+    MY_TAGS_AXIS, "room", "category", "subject", "mood", "material", "color", "culture",
     "motif", "formality", "condition", "light", "palette", "seasonal",
 }
 
 -- "room" -> "Room": the builder's axis list and the import preview's tag rows.
-local function _axisLabel(axis) return axis:sub(1, 1):upper() .. axis:sub(2) end
+local function _axisLabel(axis)
+    if axis == MY_TAGS_AXIS then return HDG.Locale:Get("DECOR_FG_MINE") end
+    return axis:sub(1, 1):upper() .. axis:sub(2)
+end
 
--- axisRows: 14-axis list with isActive flags + per-axis touched-tag count.
+-- axisRows: the axis list with isActive flags + per-axis touched-tag count.
 Selectors:Register("styles.smartset.axisRows", {
     reads = {
         "session.ui.styles.smartset.activeAxis",
@@ -1531,6 +1604,7 @@ Selectors:Register("styles.smartset.axisRows", {
                 axis     = axis,
                 label    = _axisLabel(axis),
                 isActive = active == axis,
+                isMine   = axis == MY_TAGS_AXIS,
                 tagCount = n,
             }
         end
@@ -1665,6 +1739,17 @@ local function _axisTagCount(rec, slot, axisVocab)
     return n > 0 and n or nil
 end
 
+-- The My Tags column: every tag the player has, and any the draft asks for that no
+-- decor carries now, so its rule can still be unticked.
+local function _myAxisTags(itemsOf, axisRules)
+    local tags = {}
+    for tag in pairs(itemsOf) do tags[#tags + 1] = tag end
+    for tag in pairs(axisRules) do
+        if not itemsOf[tag] then tags[#tags + 1] = tag end
+    end
+    return tags
+end
+
 -- activeAxisTags: tag rows for the middle column.
 -- { kind, tag, label, count, severity, affinityPct, _axis } per tag.
 -- severity = "signature" | "accent" | "clashing" (nil = untouched).
@@ -1676,21 +1761,25 @@ Selectors:Register("styles.smartset.activeAxisTags", {
         "session.ui.styles.smartset.rules",
         "session.styles.changeSeq",
     },
-    calls = { "styles.smartset.affinity", "styles.smartset._facetIndex" },
+    calls = { "styles.smartset.affinity", "styles.smartset._facetIndex", "decor.myTagItems" },
     fn = function(state, ctx)
         local axis  = state.session.ui.styles.smartset.activeAxis or "room"
         local rules = state.session.ui.styles.smartset.rules
         local axisRules = rules[axis] or {}
 
-        local vocab = HDG.StaticData.Facets:GetVocab()
-        local axisVocab = vocab and vocab[axis]
-        if not axisVocab then return {} end
-
-        local axisIndex = Selectors:Call("styles.smartset._facetIndex", state, ctx)[axis] or _EMPTY
-        local affinity  = Selectors:Call("styles.smartset.affinity", state, ctx)
+        local axisIndex, tags
+        if axis == MY_TAGS_AXIS then
+            axisIndex = Selectors:Call("decor.myTagItems", state, ctx)
+            tags      = _myAxisTags(axisIndex, axisRules)
+        else
+            axisIndex = Selectors:Call("styles.smartset._facetIndex", state, ctx)[axis] or _EMPTY
+            tags      = HDG.StaticData.Facets:GetVocab()[axis]
+        end
+        if not tags then return {} end
+        local affinity = Selectors:Call("styles.smartset.affinity", state, ctx)
 
         local out = {}
-        for _, tagStr in pairs(axisVocab) do
+        for _, tagStr in pairs(tags) do
             out[#out + 1] = {
                 kind        = "stylesTagRow",
                 tag         = tagStr,
@@ -1724,11 +1813,12 @@ local TIER_FIRST, TIER_SECOND = 1.0, 0.5   -- TIER_NEUTRAL = 0.0 (implicit clash
 -- Convert rules[axis][tag]=severity -> {query/boost/anti} def shape for _scoreItem,
 -- with every tag as its VOCAB INDEX so the scorer compares against the encoded
 -- record directly. A tag the vocab does not know becomes index 0: it still
--- counts toward the query's size and can never match, as before.
+-- counts toward the query's size and can never match, as before. The player's own
+-- tags are not in the records: def.myTags lists the ones the set asks for (a click
+-- only ever makes a tag signature).
 local _SEV_FIELD = { signature = "query", accent = "boost", clashing = "anti" }
-local function _rulesToDef(rules, tagIndex)
-    local def = {}
-    for axis, tagRules in pairs(rules or {}) do
+local function _facetRulesToDef(def, rules, tagIndex)
+    for axis, tagRules in pairs(rules) do
         local axisTags = tagIndex[axis] or _EMPTY
         for tag, sev in pairs(tagRules) do
             local field = _SEV_FIELD[sev]
@@ -1739,6 +1829,19 @@ local function _rulesToDef(rules, tagIndex)
             end
         end
     end
+end
+
+local function _rulesToDef(rules, tagIndex)
+    local def, facetRules = {}, {}
+    for axis, tagRules in pairs(rules or {}) do
+        if axis == MY_TAGS_AXIS then
+            def.myTags = {}
+            for tag in pairs(tagRules) do def.myTags[#def.myTags + 1] = tag end
+        else
+            facetRules[axis] = tagRules
+        end
+    end
+    _facetRulesToDef(def, facetRules, tagIndex)
     return def
 end
 
@@ -1769,11 +1872,28 @@ local function _intersectCount(rec, slot, qidxs, itemCount)
     return hits, #qidxs, itemCount
 end
 
--- Score one FacetDB record against a def. query = linear proportion x specificity;
--- non-matching value in a queried axis scores ANTI_WEIGHT.
+-- The share of the asked-for own tags a decor carries. A decor without them scores
+-- nothing, never ANTI_WEIGHT: that the player left a tag off says nothing about it.
+local function _myTagShare(asked, tags)
+    if not tags then return 0 end   -- exception(nullable): most decor carries no tag of the player's
+    local hits = 0
+    for i = 1, #asked do
+        if tags[asked[i]] then hits = hits + 1 end
+    end
+    return hits / #asked
+end
+
+-- Score one FacetDB record (and the decor's own tags) against a def. query = linear
+-- proportion x specificity; non-matching value in a queried axis scores ANTI_WEIGHT.
 -- Normalized by query-facet count so tiers stay stable as facets are added.
-local function _scoreItem(rec, def, vocab, slots)
+local function _scoreItem(rec, myTags, def, vocab, slots)
     local score, queryHits, queryTotal = 0, 0, 0
+    local isTagged = false   -- carries every own tag the set asks for
+    if def.myTags then
+        local share = _myTagShare(def.myTags, myTags)
+        score, queryTotal, isTagged = QUERY_WEIGHT * share, 1, share == 1
+        if isTagged then queryHits = 1 end
+    end
     if def.query then
         for axis, qvals in pairs(def.query) do
             queryTotal = queryTotal + 1
@@ -1803,6 +1923,8 @@ local function _scoreItem(rec, def, vocab, slots)
         end
     end
     if queryTotal > 0 then score = score / queryTotal end
+    -- The player tagged it for this set: it is in, however little else about it fits.
+    if isTagged then score = math.max(score, TIER_SECOND) end
     return score, queryHits
 end
 
@@ -1818,22 +1940,34 @@ local function _bandFor(score, queryHits)
     return "versatile"
 end
 
--- Resolve rules -> scored[itemID] = { score, band, hasClashing, signatureHits }.
--- opts.liveSet restricts to released catalog items. Empty when no rules are set.
-_resolveSmartsetItems = function(rules, opts)
-    local liveSet = opts and opts.liveSet
+-- The record of a decor FacetDB doesn't tag: every axis empty, so a tag of the
+-- player's can still bring it into a set.
+local _blankRec
+local function _blankRecord()
+    if not _blankRec then
+        local header = #HDG.StaticData.Facets:GetAxes() + 1
+        _blankRec = string.char(header + 1):rep(header)
+    end
+    return _blankRec
+end
+
+-- Resolve rules -> scored[itemID] = { score, band, hasClashing, signatureHits }, over
+-- the live catalog's items: FacetDB also tags data-mined decor that isn't released.
+-- `myTags`: account.myTags. Empty when no rules are set.
+_resolveSmartsetItems = function(rules, myTags)
     local scored  = {}
     local stats   = { signature = 0, accent = 0, versatile = 0, clashing = 0, total = 0 }
     local vocab = HDG.StaticData.Facets:GetVocab()
     local db    = HDG.StaticData.Facets:GetAll()
     if not (vocab and db) then return scored, stats end
     local def = _rulesToDef(rules, _tagIndexOf(vocab))
-    if not (def.query or def.boost or def.anti) then return scored, stats end
+    if not (def.query or def.boost or def.anti or def.myTags) then return scored, stats end
 
     local slots = _axisSlots()
-    for itemID, rec in pairs(db) do
-        if (not liveSet or liveSet[itemID]) and _hasAnyFacet(rec, vocab) then
-            local score, queryHits = _scoreItem(rec, def, vocab, slots)
+    for itemID in pairs(HDG.HousingCatalogObserver.byItemID) do
+        local rec, mine = db[itemID] or _blankRecord(), myTags[itemID]   -- exception(nullable): FacetDB tags most catalog items, not all
+        if mine or _hasAnyFacet(rec, vocab) then
+            local score, queryHits = _scoreItem(rec, mine, def, vocab, slots)
             local band = _bandFor(score, queryHits)
             scored[itemID] = {
                 score = score, band = band,
@@ -1858,10 +1992,11 @@ local function _addItems(set, items)
     return added
 end
 
-local function _unionSignatureItems(rules, index)
+local function _unionSignatureItems(rules, index, myTagItems)
     local set, count = {}, 0
     for raxis, tagRules in pairs(rules or {}) do
         local axisIndex = index[raxis]
+        if raxis == MY_TAGS_AXIS then axisIndex = myTagItems end
         for tag, sev in pairs(tagRules) do
             local items = sev == "signature" and axisIndex and axisIndex[tag]
             if items then count = count + _addItems(set, items) end
@@ -1870,8 +2005,8 @@ local function _unionSignatureItems(rules, index)
     return set, count
 end
 
-local function _computeTagAffinity(rules, axis, index)
-    local matchSet, matchCount = _unionSignatureItems(rules, index)
+local function _computeTagAffinity(rules, axis, index, myTagItems)
+    local matchSet, matchCount = _unionSignatureItems(rules, index, myTagItems)
     if matchCount < 5 then return nil end
     local freq = {}
     local db        = HDG.StaticData.Facets:GetAll()
@@ -1879,7 +2014,7 @@ local function _computeTagAffinity(rules, axis, index)
     local slot      = _axisSlots()[axis]
     for itemID in pairs(matchSet) do
         local rec = db[itemID]
-        if rec then   -- exception(nullable): the reverse index only names FacetDB items, but a nil record is a legal miss
+        if rec then   -- exception(nullable): a tag of the player's can sit on decor FacetDB doesn't tag
             local first, last = _span(rec, slot)
             for p = first, last do
                 local tag = axisVocab[byte(rec, p)]
@@ -1893,21 +2028,17 @@ local function _computeTagAffinity(rules, axis, index)
 end
 
 -- Memoized resolver: Store invalidates on reads; this avoids re-running across consumers.
--- liveSet pushed into _resolveSmartsetItems so unreleased items are excluded once.
 Selectors:Register("styles.smartset._resolved", {
     memoized = true,
     reads = {
         "session.ui.styles.smartset.rules",
+        "account.myTags",
         "session.styles.changeSeq",
-        "session.resolvers.catalog.tick",   -- liveSet (observer byItemID) changes on sweep
+        "session.resolvers.catalog.tick",   -- the observer's byItemID changes on sweep
     },
     fn = function(state, ctx)
         local rules = state.session.ui.styles.smartset.rules
-        -- liveSet = observer.byItemID (released-by-construction).
-        -- FacetDB carries data-mined unreleased items; filtering here keeps band counts consistent.
-        local scored, stats = _resolveSmartsetItems(rules, {
-            liveSet = HDG.HousingCatalogObserver.byItemID,
-        })
+        local scored, stats = _resolveSmartsetItems(rules, state.account.myTags)
         return { scored = scored, stats = stats }
     end,
 })
@@ -1996,11 +2127,12 @@ Selectors:Register("styles.smartset.affinity", {
         "session.ui.styles.smartset.activeAxis",
         "session.styles.changeSeq",
     },
-    calls = { "styles.smartset._facetIndex" },
+    calls = { "styles.smartset._facetIndex", "decor.myTagItems" },
     fn = function(state, ctx)
         local index = Selectors:Call("styles.smartset._facetIndex", state, ctx)
+        local mine  = Selectors:Call("decor.myTagItems", state, ctx)
         local axis = state.session.ui.styles.smartset.activeAxis or "room"
-        return _computeTagAffinity(state.session.ui.styles.smartset.rules, axis, index) or _EMPTY
+        return _computeTagAffinity(state.session.ui.styles.smartset.rules, axis, index, mine) or _EMPTY
     end,
 })
 
@@ -2199,9 +2331,17 @@ Selectors:Register("styles.smartset.isEmpty", {
     end,
 })
 
+-- My Tags picked before the player has made a tag: an empty column that says why.
+local function _hasNoTagsToPick(state, ctx)
+    return state.session.ui.styles.smartset.activeAxis == MY_TAGS_AXIS
+       and #Selectors:Call("styles.smartset.activeAxisTags", state, ctx) == 0
+end
+
 Selectors:Register("styles.smartset.hintLabel", {
-    calls = { "styles.smartset.isEmpty", "styles.smartset.matchingCount" },
+    reads = { "session.ui.styles.smartset.activeAxis" },
+    calls = { "styles.smartset.isEmpty", "styles.smartset.matchingCount", "styles.smartset.activeAxisTags" },
     fn = function(state, ctx)
+        if _hasNoTagsToPick(state, ctx) then return HDG.Locale:Get("STY_SMARTSET_NO_MY_TAGS") end
         if Selectors:Call("styles.smartset.isEmpty", state, ctx) then
             return "Select tags to see preview"
         end
@@ -2231,6 +2371,12 @@ Selectors:Register("styles.curator.selectedCount", {
     fn = function(state, ctx)
         return #Selectors:Call("styles.curator.shownSelection", state, ctx)
     end,
+})
+
+-- Tag selected needs a selection and nothing else (Copy also needs a target).
+Selectors:Register("styles.curator.hasSelection", {
+    calls = { "styles.curator.selectedCount" },
+    fn = function(state, ctx) return Selectors:Call("styles.curator.selectedCount", state, ctx) > 0 end,
 })
 
 -- Undo button enabled state.

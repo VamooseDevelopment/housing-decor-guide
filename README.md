@@ -25,7 +25,7 @@ sidebar groups everything into hubs:
 - Every piece from the in-game Housing Catalog in one searchable list --
   favorites, a collected check, a craftable-recipe star, and dye-variant color
   dots at a glance.
-- Filter menus above the list: Collection, Type, Room, Sits on, Size, Source
+- Filter menus above the list: Collection, My Tags, Type, Room, Sits on, Size, Source
   (vendor / quest / achievement / reputation / crafted / ..., and crafted by
   profession), Expansion and Holiday, then Colour, Material, Shape, Motif, Mood,
   Style, Culture and Place. Tick any number of values in any number of menus,
@@ -33,6 +33,8 @@ sidebar groups everything into hubs:
 - Best first ranks the decor by how many of your ticked filters it fits; Every
   filter lists only the decor that fits them all. Find similar starts from the
   selected piece.
+- **My Tags**: put tags of your own on any decor, then search, filter and build
+  Smart Sets with them.
 - **Uncollected** toggle to focus on what you're missing; **Destroy Decor**
   toggle to clear stored duplicates (with a confirmed destroy dialog).
 - 3D model preview of any piece -- rotate, zoom, swap the backdrop, and preview

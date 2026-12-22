@@ -693,13 +693,30 @@ LC.widgets["decorDetailPanel.questStepsBtn"] = {
     order = 6, variant = "tertiary",
     visible = "decorQuests.decorTabHasSteps",
 }
+-- Find similar | My tags: what the piece is tagged with, sharing one row.
+LC.sections["decor.detailTagRow"] = {
+    ["in"]  = "decor.noteCard",
+    layout  = "horizontal",
+    height  = 22,
+    gap     = "xs",
+    order   = 7,
+    visible = "decor.hasSelectedItem",
+}
 -- Find similar: the selected piece's own words become the filters, the closest
 -- fits first (DECOR_FIND_SIMILAR). Wired in HDGR_Controller_Decor.
 LC.widgets["decorDetailPanel.findSimilarBtn"] = {
     tooltip = { recipe = "DecorFindSimilar" },
-    kind = "button", ["in"] = "decor.noteCard", font = "small",
+    kind = "button", ["in"] = "decor.detailTagRow", font = "small",
     text = "locale:DECOR_FIND_SIMILAR", width = "fill", height = 22,
-    order = 7, variant = "tertiary",
+    order = 10, variant = "tertiary",
+    visible = "decor.hasSelectedItem",
+}
+-- My tags: the tick menu of the player's own tags (UI.ShowMyTagsMenu).
+LC.widgets["decorDetailPanel.myTagsBtn"] = {
+    tooltip = { recipe = "DecorMyTags" },
+    kind = "button", ["in"] = "decor.detailTagRow", font = "small",
+    text = "locale:DECOR_MY_TAGS_BTN", width = "fill", height = 22,
+    order = 20, variant = "tertiary",
     visible = "decor.hasSelectedItem",
 }
 -- Note editbox column (right, 220px; height fills parent).

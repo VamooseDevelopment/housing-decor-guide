@@ -1,3 +1,17 @@
+## [3.55.0] - 2026-12-22 (December 2026)
+
+### Added
+- My Tags: put tags of your own on any decor, such as "winter lodge". Press My tags beside Find
+  similar on the Decor tab, or right-click a picture in the Smart Set Builder, then tick the tags you
+  want or make a new one. Your tags come first on the decor's Tags line. A name that is already a tag
+  in Housing Decor Guide or the game can't be used again. Thanks to DiscordianKitty for the idea.
+- Filter by your tags with the new My Tags menu on the Decor tab and in the Style Curator. The Decor
+  tab's search finds them too.
+- Smart Sets can use your tags, alone or beside Housing Decor Guide's own. Decor with every tag of
+  yours that a set asks for is always in it. A Smart Set you share leaves your own tags out.
+- In the Style Curator, select any number of pieces and press Tag selected to put a tag on all of
+  them at once, or take it off.
+
 ## [3.54.0] - 2026-12-22 (December 2026)
 
 ### Added

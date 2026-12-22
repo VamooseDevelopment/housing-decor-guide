@@ -207,11 +207,12 @@ LC.sections["styles.curator.controls"] = {
     gap      = "md",
     order    = 10,
 }
--- Search row: full-width name filter directly above the card grid.
+-- Search row: the name filter, Tag selected and the My Tags menu, directly above the grid.
 LC.sections["styles.curator.searchRow"] = {
     ["in"]   = "styles.curator.centerColumn",
     layout   = "horizontal",
     height   = 22,
+    gap      = "sm",
     order    = 15,
 }
 LC.sections["styles.curator.itemGrid"] = {
@@ -515,8 +516,9 @@ LC.widgets["stylesPanel.smartsetHints"] = {
     tooltip = false,   -- self-owned tooltip
     kind = "clickHints", ["in"] = "stylesPanel", slot = "header",
     visible = "styles.isView_smartset",
-    leftText = "locale:STY_SMARTSET_HINTS_LEFT",
-    width = 16, height = 16, order = 25,
+    leftText  = "locale:STY_SMARTSET_HINTS_LEFT",
+    rightText = "locale:STY_SMARTSET_HINTS_RIGHT",
+    width = 34, height = 16, order = 25,   -- two glyphs and their gap
 }
 LC.widgets["stylesPanel.headerCount"] = {
     tooltip = false,
@@ -705,6 +707,29 @@ LC.widgets["stylesPanel.curatorSearch"] = {
     height = 22, width = "fill", order = 10,
     placeholder = "locale:STY_CURATOR_SEARCH_PLACEHOLDER",
     binding = { text = "styles.curator.searchQuery" },
+}
+-- Tag selected: the tick menu of the player's own tags (UI.ShowMyTagsMenu) for the
+-- selection. Not beside Copy: with a style as the source, Copy and Move carry two long
+-- style names and fill that row. Here the search box gives way.
+-- Before the filter: with pieces selected, the first button reached for is this one
+-- (owner 2026-12-22).
+LC.widgets["stylesPanel.curatorTag"] = {
+    tooltip = { recipe = "CuratorTag" },
+    kind = "button", ["in"] = "styles.curator.searchRow", font = "small",
+    text = "locale:STY_CURATOR_TAG", width = "auto", height = 22, order = 20, variant = "tertiary",
+    binding = { enabled = "styles.curator.hasSelection" },
+}
+-- My Tags: the player's own tags as a filter, beside the source, category and search.
+LC.widgets["stylesPanel.curatorTagFilter"] = {
+    tooltip = false,
+    kind = "dropdown", ["in"] = "styles.curator.searchRow", variant = "menu", multi = true, font = "button",
+    width = "auto", height = 22, order = 30,
+    placeholder = "locale:DECOR_FG_MINE",
+    rows     = "styles.curator.tagMenuItems",
+    ticks    = "styles.curator.tagFilter",
+    counts   = "styles.curator.tagCounts",
+    binding  = { count = "styles.curator.tagFilterCount" },
+    dispatch = { type = "STYLES_CURATOR_TOGGLE_TAG", payloadKey = "tag" },
 }
 -- Card-grid: icon tiles; selection via cell atlas swap.
 LC.widgets["stylesPanel.curatorItemGrid"] = {

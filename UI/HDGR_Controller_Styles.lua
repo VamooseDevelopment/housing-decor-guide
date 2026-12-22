@@ -1154,6 +1154,7 @@ local function _layoutSmartsetAxisRow(row)
 end
 
 local function _paintSmartsetAxisRow(row, ed)
+    HDG.Theme:Register(row._labelFs, ed.isMine and "TextWarning" or "Text")   -- My Tags in the theme's gold
     row._labelFs:SetText(ed.label or ed.axis or "?")
     row._countFs:SetText(ed.tagCount and ed.tagCount > 0 and tostring(ed.tagCount) or "")
 end
@@ -1255,11 +1256,16 @@ HDG.CardGrid:RegisterCellKind("stylesPreviewTile", {
         HDG.CardGrid:PaintIcon(cell, ed.iconTexture, ed.iconAtlas, ed.iconModel)
         HDG.CardGrid:PaintBand(cell, ed.band)
         if cell.label then cell.label:Hide() end
-        cell:RegisterForClicks("LeftButtonUp")
+        cell:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         local itemID = ed.itemID
         local name   = ed.name
-        cell:SetScript("OnClick", function()
+        cell:SetScript("OnClick", function(_, button)
             if not itemID then return end
+            if button == "RightButton" then
+                -- The window owns the menu: a tick can take this very tile out of the set.
+                HDG.UI.ShowMyTagsMenu(_G.HDGR_MainFrame, { itemID })
+                return
+            end
             HDG.Store:Dispatch({
                 type    = HDG.Constants.ACTIONS.STYLES_DETAIL_SELECT_ITEM,
                 payload = { itemID = itemID },
@@ -1442,8 +1448,9 @@ local function _exportNativeCode(key, st)
     return HDG.StyleResolve.ShareCode(key, st)  -- style: / smartset: (its tags) / snapshot: / concept: / collection:
 end
 
-local function _exportCaption(fmt, key, count)
-    if key:match("^smartset:") then return HDG.Locale:Get("STY_EXPORT_SMARTSET_HINT") end
+local function _exportCaption(fmt, key, count, st)
+    local coll = HDG.StyleResolve.RecordFor(key, st)
+    if coll and HDG.StyleResolve.SharesTags(coll) then return HDG.Locale:Get("STY_EXPORT_SMARTSET_HINT") end   -- exception(nullable): a furnishing set or the whole collection has no style record
     if fmt ~= "dd2" then return HDG.Locale:Get("STY_EXPORT_HDG_HINT") end
     if key == "collection"  then return string.format(HDG.Locale:Get("STY_EXPORT_DD2_COLLECTION"), count) end
     if key:match("^style:") then return HDG.Locale:Get("STY_EXPORT_DD2_STYLE_LOSSY") end
@@ -1486,10 +1493,10 @@ local function _refreshExportCode(rootFrame)
     if fmt == "dd2" then
         local entries = HDG.ExportAdapter.Entries(key, st)
         code = HDG.DecorDumpCodec.Encode(entries, {})
-        cap  = _exportCaption("dd2", key, #entries)
+        cap  = _exportCaption("dd2", key, #entries, st)
     else
         code = _exportNativeCode(key, st)
-        cap  = _exportCaption("hdg", key, 0)
+        cap  = _exportCaption("hdg", key, 0, st)
     end
     codeBox:SetText(code or ""); caption:SetText(cap or "")
 end
@@ -1657,6 +1664,11 @@ function StylesController:Wire(rootFrame)
     end
     HDG.UI.OnClick(rootFrame, "stylesPanel.curatorMove", function() _curatorFile(false) end)
     HDG.UI.OnClick(rootFrame, "stylesPanel.curatorCopy", function() _curatorFile(true) end)
+
+    -- Tag selected: the player's own tags on every selected decor the grid shows, as Copy takes.
+    HDG.UI.OnClick(rootFrame, "stylesPanel.curatorTag", function(btn)
+        HDG.UI.ShowMyTagsMenu(btn, HDG.Selectors:Call("styles.curator.shownSelection", HDG.Store:GetState(), {}))  -- exception(false-positive): OnClick handler, not a row factory
+    end)
 
     HDG.UI.OnClick(rootFrame, "stylesPanel.curatorNewStyle", function()
         HDG.UI.Confirm({

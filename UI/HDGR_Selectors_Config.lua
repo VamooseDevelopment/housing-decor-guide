@@ -103,6 +103,7 @@ local _CONTRIBUTORS = {
     { name = "Daxxlia",         note = "Testing & feedback" },
     { name = "Deadi",           note = "Goblin Mode feature suggestion" },
     { name = "Discomanco",      note = "Warband grouping debugging & testing" },
+    { name = "DiscordianKitty", note = "The idea for My Tags" },
     { name = "Edengonedark",    note = "Feature suggestions" },
     { name = "Filurina",        note = "Quality variant bug report" },
     { name = "Fracture93",      note = "Goblin Mode feature suggestion" },

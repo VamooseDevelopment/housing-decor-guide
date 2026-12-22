@@ -7,6 +7,7 @@
 --                      so nothing the name search found is lost
 --   its Blizzard tags  a whole word of the game's own tags, in the client's
 --                      language ("chair chairs", "Violet / Purple", "Stormwind")
+--   the player's tags  a whole word of a tag they put on it (My Tags)
 --   its facets         a whole word of its FacetDB values on every packed axis:
 --                      "dark-red" answers dark and red, "silk-velvet" answers
 --                      velvet, "wall-mounted" answers wall
@@ -17,9 +18,9 @@
 -- every piece that suits a bedroom and "table" is not everything that sits on a
 -- tabletop. A plural also asks for its singular ("lamps" finds lamp).
 --
--- Pure: Build(query) -> fn(row) -> boolean, over the catalog observer's rows
--- (name, itemID, dataTagsByID). It reads static data only, so a selector that
--- calls it declares the query and nothing more.
+-- Pure: Build(query, myTags) -> fn(row) -> boolean, over the catalog observer's
+-- rows (name, itemID, dataTagsByID). `myTags` is account.myTags; the rest it reads
+-- is static data, so a selector that calls it declares the query and the tags.
 
 HDG = HDG or {}
 HDG.DecorSearch = HDG.DecorSearch or {}
@@ -38,14 +39,15 @@ local function _words(text)
 end
 DS.Words = _words
 
--- A Blizzard tag's words by tagID. A tag's name never changes in a session, so
--- each is normalised once, the first time a search meets it.
+-- A tag's words: a Blizzard tag's by tagID (its name never changes in a session), a
+-- tag of the player's by its own text. Normalised once, the first time a search
+-- meets it.
 local _tagWords = {}
-local function _tagWordsOf(tagID, displayName)
-    local words = _tagWords[tagID]
+local function _tagWordsOf(key, displayName)
+    local words = _tagWords[key]
     if not words then
         words = _words(displayName)
-        _tagWords[tagID] = words
+        _tagWords[key] = words
     end
     return words
 end
@@ -110,6 +112,13 @@ local function _inTags(tags, plan)
     return false
 end
 
+local function _inMyTags(tags, plan)
+    for tag in pairs(tags) do
+        if _holds(_tagWordsOf(tag, tag), plan) then return true end
+    end
+    return false
+end
+
 -- A record's bytes: byte k is where axis k's tags start, byte k+1 where they
 -- end (exclusive), each tag its vocab index (Facets:GetAxes).
 local function _inFacets(rec, hits)
@@ -122,10 +131,12 @@ local function _inFacets(rec, hits)
     return false
 end
 
-local function _rowHasWord(row, lowerName, plan, facets, visionWords)
+local function _rowHasWord(row, lowerName, plan, myTags, facets, visionWords)
     if _inName(lowerName, plan) then return true end
     local tags = row.dataTagsByID
     if tags and _inTags(tags, plan) then return true end   -- exception(boundary): Blizzard struct field optional
+    local mine = myTags[row.itemID]
+    if mine and _inMyTags(mine, plan) then return true end   -- exception(nullable): most decor carries no tag of the player's
     local rec = facets[row.itemID]
     if rec and _inFacets(rec, plan.facetHits) then return true end   -- exception(nullable): FacetDB tags most catalog items, not all
     local words = visionWords[row.itemID]
@@ -136,7 +147,7 @@ local function _matchAll() return true end
 
 -- fn(row) -> true when the row answers every word of `query`. An empty query
 -- matches everything, through one shared function.
-function DS.Build(query)
+function DS.Build(query, myTags)
     local plans = {}
     for word in _words(query):gmatch("%S+") do plans[#plans + 1] = _plan(word) end
     if #plans == 0 then return _matchAll end
@@ -145,7 +156,7 @@ function DS.Build(query)
     return function(row)
         local lowerName = row.name:lower()
         for i = 1, #plans do
-            if not _rowHasWord(row, lowerName, plans[i], facets, visionWords) then return false end
+            if not _rowHasWord(row, lowerName, plans[i], myTags, facets, visionWords) then return false end
         end
         return true
     end

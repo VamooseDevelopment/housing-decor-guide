@@ -193,7 +193,7 @@ end
 
 -- Modern MenuUtil-based context menu. Auto-scroll cap at 20 items (480px default).
 -- items: { text, callback } | { isTitle } | { isDivider } | { kind="radio", text, value, selected, callback }
---        | { kind="checkbox", text, isSelected=fn, callback=fn }
+--        | { kind="checkbox", text, isSelected=fn, callback=fn, right=fn? }  -- right: a count, read as the row draws
 -- opts: maxHeight (explicit cap), noAutoScroll.
 local SCROLL_AUTO_THRESHOLD  = 20
 local SCROLL_AUTO_MAX_HEIGHT = 480
@@ -209,7 +209,8 @@ function UI.ShowMenu(owner, items, opts)
                 root:CreateTitle(item.text or "")
             elseif item.kind == "checkbox" then
                 -- Stays open across toggles; isSelected is polled live (MenuUtil re-asks).
-                root:CreateCheckbox(item.text or "", item.isSelected, item.callback)
+                local desc = root:CreateCheckbox(item.text or "", item.isSelected, item.callback)
+                if item.right then UI.AttachMenuCount(desc, item.right) end   -- exception(optional): most tick rows count nothing
             elseif item.kind == "radio" and root.CreateRadio then
                 root:CreateRadio(item.text or "",
                     function() return item.selected == true end,
@@ -229,6 +230,90 @@ function UI.ShowMenu(owner, items, opts)
             if maxH then root:SetScrollMode(maxH) end
         end
     end)
+end
+
+-- ===== My Tags ===========================================================
+
+local function _setMyTag(itemIDs, tag, on)
+    HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.MY_TAG_SET, payload = { itemIDs = itemIDs, tag = tag, on = on } })
+end
+
+-- "|" starts a colour code or a link wherever the tag is drawn, so it is the one
+-- character a tag can't have. Runs of spaces become one.
+local function _cleanTagName(text)
+    return (HDG.Format.Trim(text:gsub("|", ""):gsub("%s+", " ")))
+end
+
+-- `what`: the decor the tag is for, as the menu's heading names it. `refused`:
+-- { name, why } when the last name typed was taken: the prompt comes back with the
+-- reason above it and the name ready to change.
+local function _askForNewTag(itemIDs, what, refused)
+    local prompt = HDG.Locale:Get("MY_TAG_NEW_PROMPT"):format(what)
+    UI.Confirm({
+        id         = "HDGR_MY_TAG_NEW",
+        text       = "%s",
+        textArg1   = refused and refused.why .. "\n\n" .. prompt or prompt,
+        accept     = HDG.Locale:Get("COMMON_ADD"),
+        cancel     = HDG.Locale:Get("COMMON_CANCEL"),
+        input      = true,
+        maxLetters = HDG.Constants.MY_TAG_MAX_LETTERS,
+        data       = { itemIDs = itemIDs, what = what, prefill = refused and refused.name },
+        onAccept   = function(value, data)
+            local tag = _cleanTagName(value)
+            if tag == "" then return end
+            local gid, label = HDG.DecorFilters.TagNamed(tag)
+            if not gid then
+                _setMyTag(data.itemIDs, tag, true)
+                return
+            end
+            local why = HDG.Locale:Get("MY_TAG_TAKEN"):format(label, HDG.DecorFilters.GroupLabel(gid))
+            -- Next frame: Blizzard hides this popup once its OK has run.
+            _G.RunNextFrame(function() _askForNewTag(data.itemIDs, data.what, { name = tag, why = why }) end)
+        end,
+    })
+end
+
+-- How many of `itemIDs` carry the tag.
+local function _taggedAmong(itemIDs, tag)
+    local myTags, n = HDG.Store:GetState().account.myTags, 0
+    for _, itemID in ipairs(itemIDs) do
+        local tags = myTags[itemID]
+        if tags and tags[tag] then n = n + 1 end   -- exception(nullable): most decor carries no tag of the player's
+    end
+    return n
+end
+
+-- Ticked when every decor carries the tag. A click puts it on all of them, or off all
+-- of them when they all have it. At the right: for one decor, how many have the tag in
+-- all; for several, how many of them do.
+local function _myTagRow(itemIDs, tag)
+    local function isOn() return _taggedAmong(itemIDs, tag) == #itemIDs end
+    return {
+        kind = "checkbox", text = tag, isSelected = isOn,
+        callback = function() _setMyTag(itemIDs, tag, not isOn()) end,
+        right = function()
+            if #itemIDs > 1 then return HDG.Locale:Get("MY_TAG_OF_SELECTED"):format(_taggedAmong(itemIDs, tag), #itemIDs) end
+            local items = HDG.Selectors:Call("decor.myTagItems", HDG.Store:GetState(), {})[tag]
+            return tostring(items and #items or 0)   -- exception(nullable): unticked on its last decor, the row stays until the menu closes
+        end,
+    }
+end
+
+-- The player's own tags as a tick menu for one decor or a selection, then "New
+-- tag...". It stays open across ticks. `owner` has to outlive them: Blizzard closes a
+-- menu whose owner hides, and a tick can take a decor out of the list the menu was
+-- opened from.
+function UI.ShowMyTagsMenu(owner, itemIDs)
+    local row = HDG.HousingCatalogObserver:GetRow(itemIDs[1])
+    if not row then return end   -- exception(nullable): the catalog is cold
+    local what = #itemIDs == 1 and row.name or HDG.Locale:Get("MY_TAG_SELECTED"):format(#itemIDs)
+    local items = { { isTitle = true, text = what } }
+    for _, tag in ipairs(HDG.Selectors:Call("decor.myTagNames", HDG.Store:GetState(), {})) do
+        items[#items + 1] = _myTagRow(itemIDs, tag)
+    end
+    items[#items + 1] = { isDivider = true }
+    items[#items + 1] = { text = HDG.Locale:Get("MY_TAG_NEW"), callback = function() _askForNewTag(itemIDs, what) end }
+    UI.ShowMenu(owner, items)
 end
 
 -- ===== Item links ========================================================

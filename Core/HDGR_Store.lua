@@ -464,6 +464,7 @@ local function NewStylesSessionUI()
             selectedCount     = 0,              -- cached count of selectedItems
             selectedTargetID  = nil,            -- highlighted FILE INTO target
             searchQuery       = "",             -- case-insensitive substring filter on the card grid
+            tagFilter         = {},             -- set: [tag] = true, the player's own tags every shown decor carries
             recentUndo        = {},             -- LIFO stack of move/copy records
             hoverItemID       = nil,
         },
@@ -1003,6 +1004,12 @@ local function NewFavorites()
     return {}   -- [itemID] = true
 end
 
+-- The player's own tags (My Tags). A tag exists while a decor carries it: there is
+-- no list of tags beside this one.
+local function NewMyTags()
+    return {}   -- [itemID] = { [tag] = true }
+end
+
 -- User notes per item. Keyed by itemID; LRU-pruned at 500 in NOTE_SET reducer.
 local function NewUserNotes()
     return {}   -- [itemID] = { text = string, ts = number }
@@ -1307,6 +1314,7 @@ local function NewDefaultState()
             collection           = NewCollection(),
             catalogVintage       = NewCatalogVintage(),
             favorites            = NewFavorites(),   -- G2
+            myTags               = NewMyTags(),
             userNotes            = NewUserNotes(),    -- G3
             vendorNotes          = NewVendorNotes(),
             craft                = NewCraft(),        -- queue + history
@@ -1594,6 +1602,7 @@ local function EnsureStateShape(state)
     EnsureCollection(state.account)
     state.account.catalogVintage = state.account.catalogVintage or NewCatalogVintage()   -- exception(boundary): SV migration -- vintage tracking added post-3.3.0
     state.account.favorites   = state.account.favorites   or NewFavorites()
+    state.account.myTags      = state.account.myTags      or NewMyTags()   -- exception(boundary): SV migration -- My Tags added in 3.55.0
     state.account.userNotes   = state.account.userNotes   or NewUserNotes()
     state.account.vendorNotes = state.account.vendorNotes or NewVendorNotes()
     EnsureCraft(state.account)
@@ -2682,6 +2691,30 @@ HDG.Actions:Register{ name = "FAVORITE_TOGGLE",
         end
 
     -- ===== User notes (G3) ===================================================
+    end }
+
+-- "winter lodge" is the "Winter Lodge" already in use: the first spelling stays.
+local function _myTagSpelling(myTags, tag)
+    local lower = tag:lower()
+    for _, tags in pairs(myTags) do
+        for name in pairs(tags) do
+            if name:lower() == lower then return name end
+        end
+    end
+    return tag
+end
+
+HDG.Actions:Register{ name = "MY_TAG_SET",
+    persists = true, combatUnsafe = false,
+    invalidates = { "account.myTags" },
+    reduce = function(state, payload)
+        local myTags = state.account.myTags
+        local tag = _myTagSpelling(myTags, payload.tag)
+        for _, itemID in ipairs(payload.itemIDs) do
+            local tags = myTags[itemID] or {}   -- exception(nullable): most decor carries no tag of the player's
+            tags[tag] = payload.on or nil
+            myTags[itemID] = next(tags) and tags or nil
+        end
     end }
 
 HDG.Actions:Register{ name = "NOTE_SET",
@@ -4201,6 +4234,19 @@ HDG.Actions:Register{ name = "STYLES_CURATOR_SET_SOURCE",
         state.session.ui.styles.curator.selectedItems = {}
         state.session.ui.styles.curator.selectedCount = 0
     end }
+
+HDG.Actions:Register{ name = "STYLES_CURATOR_TOGGLE_TAG",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.styles.curator.tagFilter" },
+    reduce = function(state, payload)
+        local ticked = state.session.ui.styles.curator.tagFilter
+        ticked[payload.tag] = not ticked[payload.tag] or nil
+    end }
+
+HDG.Actions:Register{ name = "STYLES_CURATOR_CLEAR_TAGS",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.styles.curator.tagFilter" },
+    reduce = function(state) state.session.ui.styles.curator.tagFilter = {} end }
 
 HDG.Actions:Register{ name = "STYLES_CURATOR_SET_SEARCH",
     persists = false, combatUnsafe = false, noisy = true,
