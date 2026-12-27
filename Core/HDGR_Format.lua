@@ -37,7 +37,7 @@ end
 
 -- Returns "" for zero/nil. FormatGoldZero is the zero-visible variant (column-aligned tables).
 --   FormatAmount(n)              -> "1,234"  (commas, suppress zero)
---   FormatCurrency(amount, cid)  -> "1,234 <icon>"
+--   FormatCurrency(amount, cid)  -> "1,234 <icon>"; 2.5 gold -> "2 <gold> 50 <silver>"
 --   CurrencyName(cid)            -> "Ancient Mana" / "Gold" / nil
 --   FormatGold(copper)           -> FormatCurrency(gold, CURRENCY_GOLD)
 --   FormatCopper(copper)         -> "12 <gold> 50 <silver>" (sub-gold coins kept)
@@ -76,6 +76,8 @@ function F.FormatCurrency(amount, currencyID, iconOverride)
     local n = F.FormatAmount(amount)
     if n == "" then return "" end
     if currencyID == HDG.Constants.CURRENCY_GOLD then
+        -- 2.5 gold is 2 gold 50 silver. Rounded to the copper: a total of fractions drifts.
+        if amount % 1 ~= 0 then return F.FormatCopper(math.floor(amount * 10000 + 0.5)) end
         return n .. " " .. HDG.Constants.COIN_ATLAS
     end
     -- Catalog icon wins (always correct). Curated table + live API are fallbacks for ItemAugment costs.

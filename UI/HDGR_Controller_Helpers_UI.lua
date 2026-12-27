@@ -337,6 +337,19 @@ function UI.LinkItem(itemID)
     return _G.ChatFrameUtil.InsertLink(link) and true or false
 end
 
+-- A Link button: into the chat box being typed in, or a new one. A button has to do
+-- something, so unlike the Shift-click it opens chat when none is.
+function UI.LinkInChat(link)
+    local chat = _G.ChatFrameUtil
+    if chat.GetActiveWindow() then chat.InsertLink(link) else chat.OpenChat(link) end
+end
+
+-- The same for an item, once the game has its link.
+function UI.LinkItemInChat(itemID)
+    local item = _G.Item:CreateFromItemID(itemID)
+    item:ContinueOnItemLoad(function() UI.LinkInChat(item:GetItemLink()) end)
+end
+
 -- The material-list flavour: same link, plus the notice when it goes nowhere.
 -- Both materials lists (Warehouse and Recipes) use this so the gesture reads
 -- the same in either place. Named for the surface, not the mechanism -- decor

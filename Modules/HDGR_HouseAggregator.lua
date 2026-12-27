@@ -866,6 +866,7 @@ local SNAPSHOT_TRIGGERING_ACTIONS = {
     COLLECTION_ITEM_REMOVED               = true,
     -- Favorites changes affect the favorites widget snapshot field.
     FAVORITE_TOGGLE                       = true,
+    FAVORITES_SET                         = true,
     -- Bag count changes affect lumberWallet (and indirectly recentActivity
     -- via craft history when a learn happens).
     BAG_INVENTORY_UPDATED                 = true,

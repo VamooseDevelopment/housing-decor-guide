@@ -248,7 +248,7 @@ end
 -- Placed right to left from the row's edge, so they read Waypoint, Show on Map, Vendor.
 local VENDOR_BUTTONS = {
     { field = "_shop", label = "REP_OPEN_VENDOR", width = SHOP_W, click = _onShop,      tip = _shopTip, enabled = _hasNpc },
-    { field = "_map",  label = "ACQ_SHOW_ON_MAP", width = MAP_W,  click = _onShowOnMap, tip = _mapTip,  enabled = _canPlace },
+    { field = "_map",  label = "COMMON_MAP", width = MAP_W,  click = _onShowOnMap, tip = _mapTip,  enabled = _canPlace },
     { field = "_way",  label = "ACQ_WAYPOINT",    width = WAY_W,  click = _onWaypoint,  tip = _wayTip,  enabled = _canPlace },
 }
 

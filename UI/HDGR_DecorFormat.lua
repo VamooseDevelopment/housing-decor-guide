@@ -10,8 +10,7 @@
 -- row.gateLine, row.vendorLines[]); DecorFormat handles the STATEFUL or
 -- THEMED rendering that has to recompute at refresh time:
 --   F:Name(row)           -- quality color + collected-tint flip
---   F:GateChip(gate)      -- single chip with completion-state color
---   F:GateChips(row)      -- all chips for row factories
+--   F:GateChips(row)      -- every source chip, each in its own color
 --   F:Collection(row)     -- "Collected (8 [chest]) (1 placed)" with theme colors
 --
 -- Everything else is a direct row field read (row.costLine, row.placementLabel,
@@ -38,10 +37,6 @@ end
 -- _bakePlacement; visual weight consistent across decor labels.
 local CHEST_ICON = "|A:house-chest-icon:14:14|a"
 
--- Muted color for completed chips (single shared gray; reads as "satisfied"
--- without competing with the kind-specific incomplete colors).
-local COMPLETE_HEX = "|cff808080"
-
 -- ===== F:Name(row) ===========================================================
 -- Item name with display-state coloring. Collected tint wins when owned
 -- (Blizzard convention); quality color otherwise. Returns the original name
@@ -56,28 +51,10 @@ function F:Name(row)
     return name
 end
 
--- ===== F:GateChip(gateEntry, row) ============================================
--- Single chip text: "[REP]" / "[QUEST]" / "[ACH]". Color flips by completion
--- state: incomplete -> ACQ_CHIP_PALETTE brand color; complete -> muted gray.
--- Completion comes from the LIVE row (row.isOwned) -- baking it would freeze
--- the state at sweep time and miss in-session learns. When real
--- C_AchievementInfo / C_ReputationInfo lookup lands for uncollected items,
--- this is the seam where it slots in (gate-specific completion override).
-function F:GateChip(gateEntry, row)
-    local kind = HDG.Constants.SOURCE_KIND_BY_KEY[gateEntry.kind]
-    if not kind then return "" end
-    if row and row.isOwned then
-        return COMPLETE_HEX .. "[" .. kind.chipLabel .. "]|r"
-    end
-    -- Not-owned: Palette-backed chip color (single SSoT). kind is non-nil here,
-    -- so SourceChip resolves -- never hits its unknown-key fallback.
-    return HDG.Format.SourceChip(gateEntry.kind)
-end
-
 -- ===== F:GateChips(row) ======================================================
--- Concatenated chip strip from row.sourceTags (unified bake field). Used by
--- row factories that show all source/gate kinds inline (Acquire by-item
--- list shows [REP][ACH][VEND] etc.). Returns "" when no tags.
+-- Concatenated chip strip from row.sourceTags (unified bake field): a decor's
+-- details show [REP][ACH][VENDOR] etc. Returns "" when no tags. Owned or not, a
+-- chip keeps its color: the Collected line says what is owned.
 --
 -- factionPrefix (Alliance/Horde crest) emitted before its own chip so the
 -- crest visually anchors to the REP tag. Only REP carries factionPrefix and
@@ -87,8 +64,7 @@ function F:GateChips(row)
     local parts = {}
     for _, t in ipairs(row.sourceTags) do
         if t.factionPrefix then parts[#parts+1] = t.factionPrefix end
-        local c = F:GateChip(t, row)
-        if c ~= "" then parts[#parts+1] = c end
+        parts[#parts+1] = HDG.Format.SourceChip(t.kind)
     end
     return table.concat(parts, "")
 end

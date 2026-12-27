@@ -157,7 +157,7 @@ Selectors:Register("companion.locChip", {
             spent = HDG.Theme:ColorCode("semantic.warning") .. spent .. "|r"
         end
         return ("|A:%s:16:16|a %s  %s %s/ %d|r"):format(_budgetAtlas(b),
-            b.inside and "Inside" or "Outside", spent,
+            HDG.Locale:Get(b.inside and "COMP_LOC_INSIDE" or "COMP_LOC_OUTSIDE"), spent,
             HDG.Theme:ColorCode("text.muted"), b.decorMax)
     end,
 })
@@ -167,10 +167,9 @@ Selectors:Register("companion.locTooltip", {
     fn = function(state)
         local b = state.session.house.budget
         return {
-            title = b.inside and "Inside the house" or "Outside on your plot",
-            body  = ("Decor placed here spends the %s budget: %d of %d used, %d left.")
-                :format(b.inside and "interior" or "exterior",
-                        b.decorSpent, b.decorMax, b.decorMax - b.decorSpent),
+            title = HDG.Locale:Get(b.inside and "COMP_LOC_INSIDE_TITLE" or "COMP_LOC_OUTSIDE_TITLE"),
+            body  = HDG.Locale:Get(b.inside and "COMP_LOC_INSIDE_BODY" or "COMP_LOC_OUTSIDE_BODY")
+                :format(b.decorSpent, b.decorMax, b.decorMax - b.decorSpent),
         }
     end,
 })

@@ -204,6 +204,43 @@ LC.sections["decor.detailCardRow"] = {
     layout   = "horizontal",
     gap      = "sm",
     order    = 20,
+    visible  = "decor.showPieceCards",
+}
+-- Several picked: the list of them and the shared buttons, in the same place.
+LC.sections["decor.picksCardRow"] = {
+    ["in"]   = "decor.detailBody",
+    layout   = "horizontal",
+    gap      = "sm",
+    order    = 21,
+    visible  = "decor.hasManyPicks",
+}
+LC.sections["decor.picksCard"] = {
+    ["in"]    = "decor.picksCardRow",
+    layout    = "vertical",
+    padding   = "md",
+    gap       = "xs",
+    width     = "fill",
+    order     = 10,
+    chrome    = "inset",
+}
+LC.sections["decor.picksHead"] = {
+    ["in"]    = "decor.picksCard",
+    layout    = "horizontal",
+    height    = 22,
+    order     = 10,
+}
+LC.sections["decor.picksList"] = {
+    ["in"]    = "decor.picksCard",
+    layout    = "fill",
+    order     = 20,
+}
+LC.sections["decor.picksActions"] = {
+    ["in"]    = "decor.picksCardRow",
+    layout    = "vertical",
+    padding   = { top = 0, right = "sm", bottom = "sm", left = "sm" },   -- as decor.noteCard
+    gap       = "sm",
+    width     = 220,
+    order     = 20,
 }
 LC.sections["decor.detailCard"] = {
     ["in"]    = "decor.detailCardRow",
@@ -330,14 +367,14 @@ LC.widgets["decorBlankPanel.label"] = {
 LC.widgets["decorPanel.title"] = {
     tooltip = false,
     kind = "label", ["in"] = "decorPanel", slot = "header",
-    text = "locale:DECOR_BROWSER_TITLE", font = "heading",
+    text = "locale:TAB_DECOR", font = "heading",
     height = 18, width = "auto", order = 10,
 }
 LC.widgets["decorPanel.headerSpacer"] = {
     tooltip = false, kind = "spacer", ["in"] = "decorPanel", slot = "header",
     width = "fill", height = 14, order = 50,
 }
--- Mouse hints: right-click-to-favorite has no affordance until favorited, so hint surfaces it.
+-- Mouse hints: what each click on a row does.
 LC.widgets["decorPanel.clickHints"] = {
     tooltip = false,   -- self-owned tooltip composed from leftText/rightText
     kind = "clickHints", ["in"] = "decorPanel", slot = "header",
@@ -346,6 +383,12 @@ LC.widgets["decorPanel.clickHints"] = {
     shiftText = "locale:DECOR_HINT_SHIFT",
     ctrlText  = "locale:DECOR_HINT_CTRL",
     width = 34, height = 16, order = 90,
+}
+-- Select all: everything the filters show (HDG.DecorPicks).
+LC.widgets["decorPanel.selectAllBtn"] = {
+    tooltip = { recipe = "DecorSelectAll" },
+    kind = "button", ["in"] = "decorPanel", slot = "header", font = "button",
+    text = "locale:DECOR_SELECT_ALL", width = "auto", height = 20, order = 55, variant = "tertiary",
 }
 -- Uncollected toggle in the browser header (moved here from the filter row), left
 -- of the mouse hints. tertiary so it tints with the active scheme like the rest.
@@ -415,7 +458,7 @@ LC.widgets["decorPanel.searchHelp"] = {
 LC.widgets["decorPanel.resetFilters"] = {
     tooltip = false,
     kind = "button", ["in"] = "decor.filterRowTop", font = "subheading",
-    text = "locale:DECOR_CLEAR_ALL", width = 96, height = 25, order = 20, variant = "primary",
+    text = "locale:COMMON_CLEAR_ALL", width = 110, height = 25, order = 20, variant = "primary",
     binding = { active = "decor.filterActive" },
 }
 -- Match: Every filter | Best first (session.ui.decor.match). Wired in Controller_Decor.
@@ -509,9 +552,8 @@ LC.widgets["decorPanel.list"] = {
     binding = "decor.items",
     rowKind  = "decorRow",
     spacing  = 1,
-    -- SelectionBehaviorMixin owns highlight (O(2) rows vs O(visible)).
-    -- Controller_Decor syncs to Store.selectedItemID after data refreshes.
-    selection = { deselectable = false },
+    -- No `selection`: several rows can be selected, and Controller_Decor stamps
+    -- them from the Store (WireStoreSelectionSync's pickStates).
     order = 10,
 }
 
@@ -645,9 +687,9 @@ LC.widgets["decorDetailPanel.destroyBtn"] = {
     textTone = "error",
     visible = "decor.showDestroyButton",
 }
--- Detail action row (note column, above the note editbox): + Cart / Map / Waypoint sharing
--- the width. Map + Waypoint reuse Shop-by-Vendor's actions against the decor's primary vendor
--- and hide when there's no mappable vendor, leaving + Cart to fill the row.
+-- Detail action rows (note column, above the note editbox), two buttons to a row:
+-- + Shopping list | Favorite, then what fits the piece: Map and Waypoint when a
+-- vendor sells it, Queue recipe when it is crafted, and Link for any.
 LC.sections["decor.detailActionRow"] = {
     ["in"]  = "decor.noteCard",
     layout  = "horizontal",
@@ -655,42 +697,119 @@ LC.sections["decor.detailActionRow"] = {
     gap     = "xs",
     order   = 5,
 }
--- + Cart: adds the selected item with no vendor (npcID=nil), so it lands in the
+LC.sections["decor.detailSourceRow"] = {
+    ["in"]  = "decor.noteCard",
+    layout  = "horizontal",
+    height  = 22,
+    gap     = "xs",
+    order   = 6,
+    visible = "decor.hasSelectedItem",
+}
+-- + Shopping list: adds the selected item with no vendor (npcID=nil), so it lands in the
 -- Wishlist section (or Crafting / Auction House when crafted). Wired in HDGR_Controller_Decor.
 LC.widgets["decorDetailPanel.cartBtn"] = {
     tooltip = { recipe = "CartAdd" },
     kind = "button", ["in"] = "decor.detailActionRow", font = "small",
-    text = "locale:CART_ADD_BTN", width = "fill", height = 22,
+    text = "locale:COMMON_ADD_SHOPPING", width = "fill", height = 22,
     order = 10, variant = "tertiary",
     visible = "decor.hasSelectedItem",
 }
--- Show on Map / Waypoint: same actions as Shop by Vendor, on the decor's map vendor
+-- Favorite: the row's right-click as a button, lit while the piece is a favorite.
+LC.widgets["decorDetailPanel.favoriteBtn"] = {
+    tooltip = { recipe = "DecorFavorite" },
+    kind = "button", ["in"] = "decor.detailActionRow", font = "small",
+    text = "", width = "fill", height = 22,
+    order = 20, variant = "tertiary",
+    visible = "decor.hasSelectedItem",
+    binding = { text = "decor.favoriteButtonText", active = "decor.selectedItemIsFavorite" },
+}
+-- Map / Waypoint: same actions as Shop by Vendor, on the decor's map vendor
 -- (first with a location, your faction first). Shown for any vendor-sold piece; greyed
 -- with a why-tooltip when no vendor has a location yet (owner 2026-10-15).
 LC.widgets["decorDetailPanel.showOnMapBtn"] = {
     tooltip = { recipe = "DecorVendorMap" },
-    kind = "button", ["in"] = "decor.detailActionRow", font = "small",
-    text = "locale:DECOR_MAP_BTN", width = "fill", height = 22,
+    kind = "button", ["in"] = "decor.detailSourceRow", font = "small",
+    text = "locale:COMMON_MAP", width = "fill", height = 22,
     order = 20, variant = "tertiary",
     visible = "decor.selectedItemHasVendor",
     binding = { enabled = "decor.selectedItemHasVendorWaypoint" },
 }
 LC.widgets["decorDetailPanel.waypointBtn"] = {
     tooltip = { recipe = "DecorVendorWay" },
-    kind = "button", ["in"] = "decor.detailActionRow", font = "small",
-    text = "locale:DECOR_WAYPOINT_BTN", width = "fill", height = 22,
+    kind = "button", ["in"] = "decor.detailSourceRow", font = "small",
+    text = "locale:ACQ_WAYPOINT", width = "fill", height = 22,
     order = 30, variant = "tertiary",
     visible = "decor.selectedItemHasVendor",
     binding = { enabled = "decor.selectedItemHasVendorWaypoint" },
 }
+LC.widgets["decorDetailPanel.queueBtn"] = {
+    tooltip = { recipe = "DecorQueue" },
+    kind = "button", ["in"] = "decor.detailSourceRow", font = "small",
+    text = "locale:DECOR_QUEUE_RECIPE", width = "fill", height = 22,
+    order = 40, variant = "tertiary",
+    visible = "decor.selectedItemIsCraftable",
+}
+LC.widgets["decorDetailPanel.linkBtn"] = {
+    tooltip = { recipe = "DecorLink" },
+    kind = "button", ["in"] = "decor.detailSourceRow", font = "small",
+    text = "", width = "fill", height = 22,
+    order = 50, variant = "tertiary",
+    visible = "decor.hasSelectedItem",
+    binding = { text = "decor.linkButtonText" },
+}
+-- ===== Several picked ========================================================
+-- Wired in HDGR_Controller_DecorPicks.
+LC.widgets["decorDetailPanel.picksTitle"] = {
+    tooltip = false,
+    kind = "label", role = "TextHeading", ["in"] = "decor.picksHead", font = "subheading",
+    text = "", width = "fill", height = 22, order = 10,
+    binding = "decor.picksTitle",
+}
+LC.widgets["decorDetailPanel.picksClearBtn"] = {
+    tooltip = false,
+    kind = "button", ["in"] = "decor.picksHead", font = "small",
+    text = "locale:COMMON_CLEAR", width = "auto", height = 22, order = 20, variant = "tertiary",
+}
+LC.widgets["decorDetailPanel.picksList"] = {
+    tooltip = false,
+    kind = "scrollbox", ["in"] = "decor.picksList",
+    binding = "decor.pickRows",
+    rowKind = "decorPickRow",
+    order = 10,
+}
+LC.widgets["decorDetailPanel.picksCartBtn"] = {
+    tooltip = { recipe = "DecorPicksCart" },
+    kind = "button", ["in"] = "decor.picksActions", font = "small",
+    text = "", width = "fill", height = 24, order = 10, variant = "primary",
+    binding = { text = "decor.picksCartText" },
+}
+LC.widgets["decorDetailPanel.picksFavoriteBtn"] = {
+    tooltip = { recipe = "DecorPicksFavorite" },
+    kind = "button", ["in"] = "decor.picksActions", font = "small",
+    text = "", width = "fill", height = 22, order = 20, variant = "tertiary",
+    binding = { text = "decor.picksFavoriteText", active = "decor.picksAllFavorite" },
+}
+-- My tags: the single piece's menu, for every picked decor.
+LC.widgets["decorDetailPanel.picksTagsBtn"] = {
+    tooltip = { recipe = "DecorPicksTags" },
+    kind = "button", ["in"] = "decor.picksActions", font = "small",
+    text = "locale:DECOR_MY_TAGS_BTN", width = "fill", height = 22, order = 25, variant = "tertiary",
+}
+LC.widgets["decorDetailPanel.picksQueueBtn"] = {
+    tooltip = { recipe = "DecorPicksQueue" },
+    kind = "button", ["in"] = "decor.picksActions", font = "small",
+    text = "", width = "fill", height = 22, order = 30, variant = "tertiary",
+    binding = { text = "decor.picksQueueText" },
+    visible = "decor.hasPickedCraft",
+}
 -- Quest steps (R4, pick D, owner 10-30): Decor Quests on this decor, its steps on screen. A
--- full-width row of its own under the action row (its three buttons fill the column); only
+-- full-width row of its own under the action rows; only
 -- for a decor a quest gives.
 LC.widgets["decorDetailPanel.questStepsBtn"] = {
     tooltip = { recipe = "DecorQuestSteps" },
     kind = "button", ["in"] = "decor.noteCard", font = "small",
     text = "locale:DQ_QUEST_STEPS_BTN", width = "fill", height = 22,
-    order = 6, variant = "tertiary",
+    order = 7, variant = "tertiary",
     visible = "decorQuests.decorTabHasSteps",
 }
 -- Find similar | My tags: what the piece is tagged with, sharing one row.
@@ -699,7 +818,7 @@ LC.sections["decor.detailTagRow"] = {
     layout  = "horizontal",
     height  = 22,
     gap     = "xs",
-    order   = 7,
+    order   = 8,
     visible = "decor.hasSelectedItem",
 }
 -- Find similar: the selected piece's own words become the filters, the closest

@@ -33,6 +33,7 @@ HDG.Constants = {
     PET_CHARACTER_HEIGHT = 2.242,
     -- Generic bullet/blip dot glyph (tone varies per site; the atlas never does).
     BULLET_DOT_ATLAS = "PlayerPartyBlip",
+    FAVORITE_ATLAS   = "delves-scenario-heart-icon",   -- ships pre-tinted red
     BLUEPRINT_REQUEST_TIMEOUT = 30,  -- s; big manifests take 5-10s, and some requests are silently dropped (no event at all)
     -- Currencies shown inline on the detail cost badge before "+N more". The
     -- badge shares a 22px band with the fit verdict, and a real build priced in
@@ -139,13 +140,13 @@ HDG.Constants = {
           -- esES "Kultirano" + ptBR "Kul Tiraz" were the last Latin-European gap (the
           -- BfA faction expansionName; DB2 SharedString 960/963, wago.tools 12.0.7.68453).
           aliases = { "Kul", "Kul Tiran", "Zandalari", "Zandalar", "Kul Tiras", "Kultirano", "Kul Tiraz", "Культирас", "Кул-Тирас", "Кул-тирас", "Зандалари", "Зандалар", "库尔提拉斯", "争霸艾泽拉斯", "庫爾提拉斯", "決戰艾澤拉斯", "赞达拉", "贊達拉", "쿨 티란", "잔달라", "격전의 아제로스" } },
-        { display = "Shadowlands",          api = "Shadowlands",  abbr = "SL",      short = "SL",  color = { 0.6, 0.4, 0.8 },
+        { display = "Shadowlands",          api = "Shadowlands",  abbr = "SL",      short = "SL",  color = { 0.7, 0.65, 1.0 },
           aliases = { "Schattenlande", "Ombreterre", "Tierras Sombrías", "Terre Ombrose", "Terras Sombrias", "Темные Земли", "暗影国度", "暗影之境", "暗影界", "어둠땅" } },
         { display = "Dragonflight",         api = "Dragon Isles", abbr = "DF",      short = "DF",  color = { 0.2, 0.6, 1.0 },
           aliases = { "Dragon", "Dracheninseln", "Islas del Dragón", "Islas Dragón", "Îles aux Dragons", "Isole dei Draghi", "Ilhas do Dragão", "Драконьи острова", "巨龙群岛", "巨龙时代", "巨龍群島", "巨龍崛起", "용의 섬", "용군단" } },
         { display = "The War Within",       api = "Khaz Algar",   abbr = "TWW",     short = "TWW", color = { 1.0, 0.5, 0.2 },
           aliases = { "Khaz", "Каз'Алгар", "Каз-Алгар", "Каз-алгар", "Каз Алгар", "卡兹阿加", "地心之战", "卡茲阿爾加", "地心之戰", "카즈 알가르", "내부 전쟁" } },
-        { display = "Midnight",             api = "Midnight",     abbr = "MN",      short = "MN",  color = { 0.6, 0.2, 0.8 },
+        { display = "Midnight",             api = "Midnight",     abbr = "MN",      short = "MN",  color = { 0.85, 0.55, 1.0 },
           aliases = { "至暗之夜", "한밤" } },
     },
 
@@ -907,8 +908,8 @@ HDG.Constants = {
     TABS = {
         { view = "decor",        label = "Decor" },
         { view = "acquisition",  label = "Acquire" },
-        { view = "shoppingList", label = "Shopping" },
-        { view = "zoneScanner",  label = "Zone" },
+        { view = "shoppingList", label = "Shopping List" },
+        { view = "zoneScanner",  label = "Zone Scanner" },
         { view = "recipes",      label = "Recipes" },
         { view = "warehouse",    label = "Warehouse" },
         { view = "recipeSources", label = "Recipe Sources" },
@@ -990,8 +991,8 @@ HDG.Constants = {
             { label = "Import",    launcher = "STYLES_OPEN_IMPORT" },
             { label = "Export",    launcher = "STYLES_OPEN_EXPORT" },
             { label = "Your Data", view = "data" },
-            { label = "Shopping",  launcher = "SHOPPING_WIDGET_TOGGLE" },
-            { label = "Zone",      launcher = "ZONE_POPUP_TOGGLE" },
+            { label = "Shopping List", launcher = "SHOPPING_WIDGET_TOGGLE" },
+            { label = "Zone Scanner",  launcher = "ZONE_POPUP_TOGGLE" },
             { label = "Quest Tracker", launcher = "DQ_TRACKER_TOGGLE" },
             -- Debug leaf: shown only in debug mode (gatedBy selector -> omitted when false).
             { label = "Debug",     view = "debug", gatedBy = "config.debug" },
@@ -1089,7 +1090,10 @@ HDG.Constants = {
         DECOR_FIND_SIMILAR            = "HDGR_DECOR_FIND_SIMILAR",      -- payload: { ticks = { [tick] = true } }
         DECOR_TOGGLE_ONLY_STORED      = "HDGR_DECOR_TOGGLE_ONLY_STORED",
         DECOR_SET_SEARCH              = "HDGR_DECOR_SET_SEARCH",        -- payload: { query = string }
+        DECOR_SELECT                  = "HDGR_DECOR_SELECT",            -- payload: { itemID?, variantKey? }; empty clears the selection
+        DECOR_PICK                    = "HDGR_DECOR_PICK",              -- payload: { op = "set"|"add"|"remove", rows = { { itemID, variantKey } }, focus?, anchor? }
         FAVORITE_TOGGLE               = "HDGR_FAVORITE_TOGGLE",         -- payload: { itemID }
+        FAVORITES_SET                 = "HDGR_FAVORITES_SET",           -- payload: { itemIDs, on }
         MY_TAG_SET                    = "HDGR_MY_TAG_SET",              -- payload: { itemIDs = { id, ... }, tag, on = bool }
         NOTE_SET                      = "HDGR_NOTE_SET",                -- payload: { itemID, text, ts? }
         NOTE_CLEAR                    = "HDGR_NOTE_CLEAR",              -- payload: { itemID }
@@ -1221,6 +1225,7 @@ HDG.Constants = {
         -- ===== Crafting queue + history =====
         -- CRAFT_QUEUE_DECREMENT matches by (position, recipeID) -- both needed for uniqueness.
         CRAFT_QUEUE_ADD       = "HDGR_CRAFT_QUEUE_ADD",       -- payload: { recipeID, itemID, qty }
+        CRAFT_QUEUE_ADD_ALL   = "HDGR_CRAFT_QUEUE_ADD_ALL",   -- payload: { itemIDs }, one of each
         CRAFT_QUEUE_REMOVE    = "HDGR_CRAFT_QUEUE_REMOVE",    -- payload: { position }
         CRAFT_QUEUE_CLEAR     = "HDGR_CRAFT_QUEUE_CLEAR",
         CRAFT_QUEUE_DECREMENT = "HDGR_CRAFT_QUEUE_DECREMENT", -- payload: { recipeID, qty, position }
@@ -1329,7 +1334,7 @@ HDG.Constants = {
         STYLES_IMPORT_COMMIT           = "HDGR_STYLES_IMPORT_COMMIT",           -- payload: { displayName? = string } -- Shopping List
         STYLES_IMPORT_COMMIT_AS_STYLE  = "HDGR_STYLES_IMPORT_COMMIT_AS_STYLE",  -- payload: { displayName? = string } -- My Styles (type=style collection)
         STYLES_IMPORT_COMMIT_AS_SET    = "HDGR_STYLES_IMPORT_COMMIT_AS_SET",    -- payload: { displayName? = string } -- Project Set (account.furnishingSets entry)
-        STYLES_IMPORT_COMMIT_AS_SMARTSET = "HDGR_STYLES_IMPORT_COMMIT_AS_SMARTSET", -- no payload -- a parsed Smart Set code -> a Smart Set (Filtered Sets)
+        STYLES_IMPORT_COMMIT_AS_SMARTSET = "HDGR_STYLES_IMPORT_COMMIT_AS_SMARTSET", -- no payload -- a parsed Smart Set code -> a new Smart Set
         STYLES_IMPORT_RESET            = "HDGR_STYLES_IMPORT_RESET",
         STYLES_OPEN_IMPORT             = "HDGR_STYLES_OPEN_IMPORT",            -- open Import view fresh: sets Styles tab + import sub-view + resets. Used by the in-Styles button AND the Tools > Import nav leaf.
         STYLES_OPEN_EXPORT             = "HDGR_STYLES_OPEN_EXPORT",            -- open Export view fresh: sets Styles tab + export sub-view + resets. Used by the in-Styles button AND the Tools > Export nav leaf.
@@ -1350,6 +1355,7 @@ HDG.Constants = {
         SHOPPING_LIST_SET_META     = "HDGR_SHOPPING_LIST_SET_META",     -- payload: { id, key, value }
         SHOPPING_LIST_IMPORT       = "HDGR_SHOPPING_LIST_IMPORT",       -- payload: { encoded, name? }  (name: the public API's list name, kept whole)
         SHOPPING_ITEM_ADD          = "HDGR_SHOPPING_ITEM_ADD",          -- payload: { listID?, itemID, npcID?, qty? }
+        SHOPPING_ITEMS_ADD         = "HDGR_SHOPPING_ITEMS_ADD",         -- payload: { itemIDs }, one of each, no vendor
         SHOPPING_TOGGLE_EXPANDED   = "HDGR_SHOPPING_TOGGLE_EXPANDED",   -- payload: { bucket = "zones"|"vendors"|"wishList", key? }
         SHOPPING_ITEM_REMOVE       = "HDGR_SHOPPING_ITEM_REMOVE",       -- payload: { listID?, itemID, npcID? }
         SHOPPING_ITEM_SET_QTY      = "HDGR_SHOPPING_ITEM_SET_QTY",      -- payload: { listID?, itemID, npcID?, qty }  (absolute; EditBox direct entry)
@@ -1568,24 +1574,24 @@ HDG.Constants.CLASS_COLORS = {
 
 HDG.Constants.SOURCE_KINDS = {
     { key="REP",      donorCode=13, filterValue="reputation",  label="Reputation",   chipLabel="REP",  useInFilter=true },
-    { key="CRAFT",    donorCode=6,  filterValue="crafted",     label="Crafted",      chipLabel="PROF", useInFilter=true },
-    { key="QUEST",    donorCode=2,  filterValue="quest",       label="Quest",        chipLabel="QUST", useInFilter=true },
+    { key="CRAFT",    donorCode=6,  filterValue="crafted",     label="Crafted",      chipLabel="CRAFTED", useInFilter=true },
+    { key="QUEST",    donorCode=2,  filterValue="quest",       label="Quest",        chipLabel="QUEST", useInFilter=true },
     { key="ACH",      donorCode=1,  filterValue="achievement", label="Achievement",  chipLabel="ACH",  useInFilter=true },
     -- PROMO ranks above VENDOR: for promo-reward items also buyable, the promo IS the acquisition.
     { key="PROMO",    donorCode=10, filterValue="promotional", label="Promotional",  chipLabel="PROMO", useInFilter=true },
     -- TALE (donor 15): catalog "Game Mode: Talebound" line (12.1.7), the decor of the
     -- Talebound mode. The catalog names the mode and nothing else, so the mode IS the source.
     { key="TALE",     donorCode=15, filterValue="talebound",   label="Talebound",    chipLabel="TALE", useInFilter=true },
-    { key="VENDOR",   donorCode=5,  filterValue="vendor",      label="Vendor",       chipLabel="VEND", useInFilter=false },
+    { key="VENDOR",   donorCode=5,  filterValue="vendor",      label="Vendor",       chipLabel="VENDOR", useInFilter=false },
     { key="SHOP",     donorCode=12, filterValue="shop",        label="In-Game Shop", chipLabel="SHOP", useInFilter=true },
     -- EVENT (donor 14): catalog "Event:" prefix; distinct from PROMO (out-of-game promos).
-    { key="EVENT",    donorCode=14, filterValue="event",       label="Event",        chipLabel="EVNT", useInFilter=true },
-    { key="TREASURE", donorCode=9,  filterValue="treasure",    label="Treasure",     chipLabel="TREA", useInFilter=true },
+    { key="EVENT",    donorCode=14, filterValue="event",       label="Event",        chipLabel="EVENT", useInFilter=true },
+    { key="TREASURE", donorCode=9,  filterValue="treasure",    label="Treasure",     chipLabel="TREASURE", useInFilter=true },
     { key="DROP",     donorCode=4,  filterValue="drop",        label="Drop",         chipLabel="DROP", useInFilter=true },
     -- Honest fallback when NO source signal exists. donorCode 0 = the existing
     -- [0] UNKNOWN color. Lowest priority so any real signal wins; filterable so
     -- the data gaps surface (never silently default to DROP).
-    { key="UNKN",     donorCode=0,  filterValue="unknown",     label="Unknown",      chipLabel="UNKN", useInFilter=true },
+    { key="UNKN",     donorCode=0,  filterValue="unknown",     label="Unknown",      chipLabel="UNKNOWN", useInFilter=true },
 }
 
 -- Derived indexes -- built once, O(1) lookup thereafter.
@@ -1891,6 +1897,10 @@ HDG.Constants.REP_FACTIONS = {
     [2808] = { name = "Preyhunter's Journey",       faction = "N" },  -- renown-type track; Wowhead calls its levels ranks
     [2773] = { name = "Captain Tokka",              faction = "N", friendship = true },
 }
+
+-- The eight standings in English, in the game's order: FACTION_STANDING_LABEL1-8 are in the
+-- client's language, and HDG's data is not.
+HDG.Constants.STANDINGS_EN = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
 
 -- Reverse index: name -> factionID. Lowercase aliases absorb catalog casing drift ("the Honorbound").
 HDG.Constants.REP_FACTION_BY_NAME = {}

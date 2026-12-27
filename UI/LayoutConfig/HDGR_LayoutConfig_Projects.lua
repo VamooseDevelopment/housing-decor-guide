@@ -793,7 +793,7 @@ LC.widgets["projectsPickerPreviewPanel.queueCraft"] = {
 LC.widgets["projectsPickerPreviewPanel.addShopping"] = {
     tooltip = { recipe = "ProjectsAddShopping" }, kind = "button",
     ["in"] = "projectsPickerPreviewPanel.acquireRow",
-    font = "caption", text = "locale:PROJ_ADD_SHOPPING", width = "fill", height = 20, order = 20,
+    font = "caption", text = "locale:COMMON_ADD_SHOPPING", width = "fill", height = 20, order = 20,
     variant = "tertiary",
 }
 

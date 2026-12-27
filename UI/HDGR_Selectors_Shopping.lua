@@ -88,6 +88,17 @@ Selectors:Register("shopping.activeList", {
     end,
 })
 
+-- { [itemID] = true }: the decor on the active list, from any vendor or none.
+Selectors:Register("shopping.activeListItemIDs", {
+    calls = { "shopping.activeList" },
+    fn = function(state, ctx)
+        local list, out = Selectors:Call("shopping.activeList", state, ctx), {}
+        if not list then return out end   -- exception(nullable): the player has no list yet
+        for _, entry in ipairs(list.items) do out[entry.itemID] = true end
+        return out
+    end,
+})
+
 -- Active list ID as bare primitive for dropdown binding.current.
 Selectors:Register("shopping.activeListId", {
     reads = { "account.activeShoppingListId" },
@@ -399,7 +410,8 @@ end
 -- every character once one has finished it.
 function NEED.QUEST(tag, questID)
     if not questID or HDG.QuestNameResolver:IsCompleteOnAccount(questID) then return nil end  -- exception(nullable): a new patch's quest ItemAugment has no ID for yet
-    return HDG.Locale:Get("SHOP_NEEDS_QUEST"):format(tag.text)
+    local one = type(questID) == "table" and questID[1] or questID   -- a side's variants are one quest under one name
+    return HDG.Locale:Get("SHOP_NEEDS_QUEST"):format(HDG.QuestNameResolver:TitleOf(one, tag.text))
 end
 
 -- The achievement too: the row's line opens it.
@@ -515,7 +527,7 @@ Selectors:Register("shopping.entriesByZone", {
         -- An item row's "Needs ..." line. questLog too: a quest's flag can land after its
         -- turn-in, and leaving the log asks again.
         "session.resolvers.rep.tick", "session.resolvers.questStatus.tick", "session.resolvers.questLog.tick",
-        "session.resolvers.achievementStatus.tick", "account.config.locale",
+        "session.resolvers.achievementStatus.tick", "session.resolvers.questTitles.tick", "account.config.locale",
     },
     calls = { "shopping.activeListEntries" },
     fn = function(state, ctx)

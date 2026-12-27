@@ -420,9 +420,9 @@ function R.AcqCurrentZone()
              anchor = "ANCHOR_BOTTOM" }
 end
 
--- ===== + Cart (Decor, Shop by Item, Shop by Vendor) =========================
+-- ===== + Shopping list (Decor, Shop by Item, Shop by Vendor) =========================
 -- One word on all three buttons: a player who met "+ Wish" in one tab and
--- "+ Cart" in another took them for different lists. The vendor one says where
+-- "+ Cart" (its name then) in another took them for different lists. The vendor one says where
 -- the item lands, because it keeps the vendor.
 R.CartAdd       = { title = "locale:TIP_CART_ADD_TITLE", body = "locale:TIP_CART_ADD_BODY",        anchor = "ANCHOR_TOP" }
 R.CartAddVendor = { title = "locale:TIP_CART_ADD_TITLE", body = "locale:TIP_CART_ADD_VENDOR_BODY", anchor = "ANCHOR_TOP" }
@@ -436,6 +436,15 @@ R.DecorSearchHelp   = { title = "locale:TIP_DECOR_SEARCH_TITLE",        body = "
 R.DecorMatch_all    = { title = "locale:DECOR_MATCH_ALL",               body = "locale:TIP_DECOR_MATCH_ALL_BODY",     anchor = "ANCHOR_BOTTOM" }
 R.DecorMatch_best   = { title = "locale:DECOR_MATCH_BEST",              body = "locale:TIP_DECOR_MATCH_BEST_BODY",    anchor = "ANCHOR_BOTTOM" }
 R.DecorFindSimilar  = { title = "locale:DECOR_FIND_SIMILAR",            body = "locale:TIP_DECOR_FIND_SIMILAR_BODY",  anchor = "ANCHOR_TOP" }
+R.DecorFavorite     = { title = "locale:DECOR_FAVORITE_BTN",            body = "locale:TIP_DECOR_FAVORITE_BODY",      anchor = "ANCHOR_TOP" }
+R.DecorSelectAll    = { title = "locale:DECOR_SELECT_ALL",              body = "locale:TIP_DECOR_SELECT_ALL_BODY",    anchor = "ANCHOR_BOTTOM" }
+R.DecorLink         = { title = "locale:COMMON_LINK_LONG",              body = "locale:TIP_DECOR_LINK_BODY",          anchor = "ANCHOR_TOP" }
+R.DecorQueue        = { title = "locale:DECOR_QUEUE_RECIPE",            body = "locale:TIP_DECOR_QUEUE_BODY",         anchor = "ANCHOR_TOP" }
+R.DecorDestroyOne   = { title = "locale:DECOR_DESTROY_ONE",             body = "locale:TIP_DECOR_DESTROY_ONE_BODY",   anchor = "ANCHOR_TOP" }
+R.DecorPicksCart    = { title = "locale:COMMON_ADD_SHOPPING",           body = "locale:TIP_DECOR_PICKS_CART_BODY",    anchor = "ANCHOR_TOP" }
+R.DecorPicksFavorite = { title = "locale:DECOR_FAVORITE_BTN",           body = "locale:TIP_DECOR_PICKS_FAVORITE_BODY", anchor = "ANCHOR_TOP" }
+R.DecorPicksTags    = { title = "locale:DECOR_MY_TAGS_BTN",            body = "locale:TIP_CURATOR_TAG_BODY",         anchor = "ANCHOR_TOP" }
+R.DecorPicksQueue   = { title = "locale:DECOR_QUEUE_RECIPES",           body = "locale:TIP_DECOR_PICKS_QUEUE_BODY",   anchor = "ANCHOR_TOP" }
 R.DecorMyTags       = { title = "locale:DECOR_MY_TAGS_BTN",             body = "locale:TIP_DECOR_MY_TAGS_BODY",       anchor = "ANCHOR_TOP" }
 
 -- ===== Goblin price-source + actions ========================================
@@ -503,8 +512,8 @@ R.MogulModeProfit     = { title = "locale:TIP_MOGUL_MODE_PROFIT_TITLE",      bod
 R.MogulModeCollection = { title = "locale:TIP_MOGUL_MODE_COLLECTION_TITLE", body = "locale:TIP_MOGUL_MODE_COLLECTION_BODY", anchor = "ANCHOR_BOTTOMRIGHT" }
 R.MogulViewChar       = { title = "locale:TIP_MOGUL_VIEW_CHAR_TITLE",       body = "locale:TIP_MOGUL_VIEW_CHAR_BODY",       anchor = "ANCHOR_BOTTOMRIGHT" }
 R.MogulViewAccount    = { title = "locale:TIP_MOGUL_VIEW_ACCOUNT_TITLE",    body = "locale:TIP_MOGUL_VIEW_ACCOUNT_BODY",    anchor = "ANCHOR_BOTTOMRIGHT" }
-R.MogulOptOwned       = { title = "locale:TIP_MOGUL_OPT_OWNED_TITLE",       body = "locale:TIP_MOGUL_OPT_OWNED_BODY",       anchor = "ANCHOR_BOTTOMRIGHT" }
-R.MogulOptBuy         = { title = "locale:TIP_MOGUL_OPT_BUY_TITLE",         body = "locale:TIP_MOGUL_OPT_BUY_BODY",         anchor = "ANCHOR_BOTTOMRIGHT" }
+R.MogulOptIgnore      = { title = "locale:TIP_MOGUL_OPT_IGNORE_TITLE",      body = "locale:TIP_MOGUL_OPT_IGNORE_BODY",      anchor = "ANCHOR_BOTTOMRIGHT" }
+R.MogulOptSubtract    = { title = "locale:TIP_MOGUL_OPT_SUBTRACT_TITLE",    body = "locale:TIP_MOGUL_OPT_SUBTRACT_BODY",    anchor = "ANCHOR_BOTTOMRIGHT" }
 R.MogulFrugal         = { title = "locale:TIP_MOGUL_FRUGAL_TITLE",          body = "locale:TIP_MOGUL_FRUGAL_BODY",          anchor = "ANCHOR_BOTTOMRIGHT" }
 R.MogulSupplyImpact   = { title = "locale:TIP_MOGUL_SUPPLY_IMPACT_TITLE",   body = "locale:TIP_MOGUL_SUPPLY_IMPACT_BODY",   anchor = "ANCHOR_BOTTOMRIGHT" }
 

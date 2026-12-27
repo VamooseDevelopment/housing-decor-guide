@@ -482,6 +482,14 @@ local function _filterToCurrentZone()
     CH.Mechanics.DispatchNamed("ACQ_SET_ZONE_FILTER", { zones = zones })
 end
 
+-- One search box per view mode, both on searchQuery: only their placeholders differ.
+local SEARCH_BOXES = { "acquisitionListPanel.search", "acquisitionListPanel.itemSearch" }
+
+-- Explicit, because a focused box is left alone by _reconcileSearchBoxes.
+local function _clearSearchBoxes(rootFrame)
+    for _, id in ipairs(SEARCH_BOXES) do HDG.UI.W(rootFrame, id):SetText("") end
+end
+
 -- The list's header: active-filter chips overflow horizontally (the layout engine
 -- has no flow/wrap), so clip the list panel -- chips cut off at its edge instead of
 -- bleeding into the detail panel; dropdown popups are top-level frames, never
@@ -489,7 +497,7 @@ end
 -- on Decor. Preset chips: SSoT ACQ_PRESETS; the reducer toggles a re-click off.
 function AcquisitionController:_wireListChrome(rootFrame)
     rootFrame.panels.acquisitionListPanel:SetClipsChildren(true)
-    HDG.UI.WireSearchBox(rootFrame, "acquisitionListPanel.search", "acquisition", "searchQuery")
+    for _, id in ipairs(SEARCH_BOXES) do HDG.UI.WireSearchBox(rootFrame, id, "acquisition", "searchQuery") end
     for _, p in ipairs(HDG.Constants.ACQ_PRESETS) do
         HDG.UI.OnClick(rootFrame, "acquisitionListPanel.preset_" .. p.value, function()
             CH.Mechanics.DispatchNamed("ACQ_SET_PRESET", { value = p.value })
@@ -508,18 +516,17 @@ function AcquisitionController:_wireFilters(rootFrame)
     end)
     HDG.UI.OnClick(rootFrame, "acquisitionListPanel.resetFilters", function()
         CH.Mechanics.DispatchNamed("UI_FILTER_RESET", { tab = "acquisition" })
-        HDG.UI.W(rootFrame, "acquisitionListPanel.search"):SetText("")
+        _clearSearchBoxes(rootFrame)
     end)
 end
 
 -- Filter tag chips: a click clears its axis. The tags are LayoutConfig._activeFilterTags
 -- (the SSoT); one without a reset here is an error at Wire, not a dead chip.
 function AcquisitionController:_wireFilterTags(rootFrame)
-    local searchBox = HDG.UI.W(rootFrame, "acquisitionListPanel.search")
     local TAG_RESETS = {
         search    = function()
             CH.Mechanics.SetUITransientView("acquisition", "searchQuery", "")
-            searchBox:SetText("")
+            _clearSearchBoxes(rootFrame)
         end,
         faction   = _clearAxis("ACQ_TOGGLE_FACTION",   "faction"),
         expansion = _clearAxis("ACQ_TOGGLE_EXPANSION", "expansion"),
@@ -563,7 +570,7 @@ function AcquisitionController:_wireLists(rootFrame)
 end
 
 -- Map All: pin every filtered vendor with a location, open the map once
--- (HDG.Waypoints:MapAll). The X beside it takes every HDG pin off the map.
+-- (HDG.Waypoints:MapAll). Clear pins beside it takes every HDG pin off the map.
 function AcquisitionController:_wireMapButtons(rootFrame)
     HDG.UI.OnClick(rootFrame, "acquisitionListPanel.mapAllBtn", function()
         local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
@@ -685,7 +692,7 @@ function AcquisitionController:_wireAchievementHyperlinks(rootFrame)
 end
 
 -- |Hhdgrdecor:<itemID>|h on the selected item's name (acq.selectedItem.name):
--- click opens the item's Decor entry, where + Cart, notes and the model live.
+-- click opens the item's Decor entry, where + Shopping list, notes and the model live.
 local function _onDecorLinkClick(_, link)
     local itemID = _linkItemID(link, "hdgrdecor")
     if not itemID then return end
@@ -725,9 +732,11 @@ end
 
 -- Search box reconcile: state is the SSoT (JumpToVendor clears searchQuery from
 -- another window); never clobber mid-typing.
-local function _reconcileSearchBox(rootFrame, query)
-    local sb = HDG.UI.W(rootFrame, "acquisitionListPanel.search")
-    if not sb:HasFocus() and sb:GetText() ~= query then sb:SetText(query) end
+local function _reconcileSearchBoxes(rootFrame, query)
+    for _, id in ipairs(SEARCH_BOXES) do
+        local sb = HDG.UI.W(rootFrame, id)
+        if not sb:HasFocus() and sb:GetText() ~= query then sb:SetText(query) end
+    end
 end
 
 -- A selection is "still listed" if it matches a listed vendor by npcID
@@ -756,7 +765,7 @@ function AcquisitionController:Refresh(rootFrame, ctx)
     end
     local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
     local acqUI = state.session.ui.acquisition
-    _reconcileSearchBox(rootFrame, acqUI.searchQuery)
+    _reconcileSearchBoxes(rootFrame, acqUI.searchQuery)
     if acqUI.viewMode ~= "vendor" then return end
     local vendors = HDG.Selectors:Call("acq.vendors", state, {})
     if #vendors == 0 or _selectionListed(vendors, acqUI) then return end

@@ -409,7 +409,7 @@ local function _wireCartButton(row, missing)
     b._missing = missing
     b:SetSize(CART_BUTTON_W, 18)
     b:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    b:SetText(L("RS_ADD_MISSING"))
+    b:SetText(L("RS_SEND_TO_AUCTIONATOR"))
     b:SetScript("OnClick", _onAddMissing)
     HDG.TooltipEngine:Attach(b, CART_TIP)
     b:Show()

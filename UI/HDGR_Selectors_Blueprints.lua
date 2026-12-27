@@ -720,19 +720,20 @@ Selectors:Register("blueprints.libraryCanRemove", { calls = { "blueprints.librar
         if d == nil then return false end  -- exception(nullable): no selection
         return d.src == "pasted" or (d.src == "mine" and d.blueprintID ~= nil)  -- exception(nullable): blueprintID nil on pre-68569 catalog rows
     end })
-local NAME_LABEL  = { pasted = "Label (HDG only)", mine = "Name (renames in your catalog)", backup = "Name (read-only backup)" }
-local REMOVE_TEXT = { pasted = "Forget code", mine = "Delete blueprint", backup = "" }
+-- Locale keys. A backup has no remove button (blueprints.libraryCanRemove), so no text for one.
+local NAME_LABEL  = { pasted = "BP_NAME_PASTED", mine = "BP_NAME_MINE", backup = "BP_NAME_BACKUP" }
+local REMOVE_TEXT = { pasted = "BP_REMOVE_PASTED", mine = "BP_REMOVE_MINE" }
 Selectors:Register("blueprints.libraryDetailNameLabel", { calls = { "blueprints.libraryDetail" },
-    fn = function(state, ctx) local d = _detail(state, ctx); return d and NAME_LABEL[d.src] or "" end })  -- exception(nullable): no selection
+    fn = function(state, ctx) local d = _detail(state, ctx); return d and HDG.Locale:Get(NAME_LABEL[d.src]) or "" end })  -- exception(nullable): no selection
 Selectors:Register("blueprints.libraryRemoveText", { calls = { "blueprints.libraryDetail" },
-    fn = function(state, ctx) local d = _detail(state, ctx); return d and REMOVE_TEXT[d.src] or "" end })  -- exception(nullable): no selection
+    fn = function(state, ctx) local d = _detail(state, ctx); return d and REMOVE_TEXT[d.src] and HDG.Locale:Get(REMOVE_TEXT[d.src]) or "" end })  -- exception(nullable): no selection, or a backup
 -- "Pasted 09 Sep 2026" for a pasted code, "Saved 09 Sep 2026" for a catalog row.
 Selectors:Register("blueprints.libraryDetailMeta", { calls = { "blueprints.libraryDetail" },
     fn = function(state, ctx)
         local d = _detail(state, ctx)
         if not d then return "" end  -- exception(nullable): no selection
-        local verb = d.src == "pasted" and "Pasted" or "Saved"
-        return d.date and (verb .. " " .. HDG.Format.ShortDate(d.date)) or (verb .. " --")  -- exception(nullable): undated paste
+        local when = d.date and HDG.Format.ShortDate(d.date) or "--"  -- exception(nullable): undated paste
+        return HDG.Locale:Get(d.src == "pasted" and "BP_META_PASTED" or "BP_META_SAVED"):format(when)
     end })
 
 -- "Manual blueprints 2 / 50 -- Backups 1 / 10 -- Pasted codes 2 (no limit)
@@ -856,12 +857,12 @@ Selectors:Register("blueprints.failureText", {
         if m.timedOut then
             -- Ticker-swept timeout: the server silently dropped the request
             -- (no RECEIVED or FAILURE ever fires for some foreign codes).
-            return "No response from the server -- this code may not be readable from here."
+            return HDG.Locale:Get("BP_NO_RESPONSE")
         end
         if m.reasonCode == Enum.HousingResult.DbError then    -- exception(boundary): Blizzard enum (never hardcode values)
             -- Cause-neutral: our only DbError sample was a PTR db-wipe; a live
             -- deleted code may return BlueprintNotFound(8), which the map covers.
-            return "This blueprint no longer exists on the server."
+            return HDG.Locale:Get("BP_GONE")
         end
         local map = _G.HousingResultToErrorText  -- exception(boundary): Blizzard global map (verified global, 68629)
         return map[m.reasonCode] or _G.ERR_HOUSING_RESULT_BLUEPRINT_GENERIC_CONTENT_ERROR  -- exception(boundary): not every value is mapped
@@ -883,10 +884,10 @@ Selectors:Register("blueprints.pendingText", {
         if not m or m.status ~= "pending" then return nil end  -- exception(nullable): not pending
         local elapsed = math.max(0, math.floor(sb.pendingNow - (m.requestedAt or sb.pendingNow)))  -- exception(optional): first render may precede the first tick
         if elapsed >= BP_PENDING_ESCALATE_S then
-            return ("Still waiting (%ds) -- some codes never get a reply; this gives up at %ds."):format(
+            return HDG.Locale:Get("BP_STILL_WAITING"):format(
                 elapsed, HDG.Constants.BLUEPRINT_REQUEST_TIMEOUT)
         end
-        return ("Waiting for the server... (%ds)"):format(elapsed)
+        return HDG.Locale:Get("BP_WAITING"):format(elapsed)
     end,
 })
 
@@ -999,10 +1000,9 @@ Selectors:Register("blueprints.fitVerdict", {
         local b = Selectors:Call("blueprints.budgetFit", state, ctx)
         if not b.fits then return table.concat(b.blockingReasons, " ") end   -- Blizzard's strings are full sentences
         if insp.missingTotal > 0 then
-            return ("Fits this house -- %d piece%s to acquire first"):format(
-                insp.missingTotal, insp.missingTotal == 1 and "" or "s")
+            return HDG.Locale:Get("BP_FITS_MISSING"):format(insp.missingTotal)
         end
-        return "Fits this house -- you have everything"
+        return HDG.Locale:Get("BP_FITS_ALL")
     end,
 })
 
@@ -1066,7 +1066,7 @@ Selectors:Register("blueprints.statusLine", {
     calls = { "blueprints.pendingText", "blueprints.failureText" },
     fn = function(state, ctx)
         if state.session.ui.blueprints.pasteError then
-            return "That doesn't look like a share code -- check the paste and try again."
+            return HDG.Locale:Get("BP_BAD_CODE")
         end
         return Selectors:Call("blueprints.pendingText", state, ctx)
             or Selectors:Call("blueprints.failureText", state, ctx)

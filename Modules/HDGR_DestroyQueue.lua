@@ -1,5 +1,5 @@
 -- HDGR_DestroyQueue.lua -- the ONE destroy path for stored decor copies. The
--- Decor tab's destroy dialog and the browser's Ctrl-Shift-click both run here.
+-- Decor tab's destroy dialog and the selected row's Destroy 1 both run here.
 --
 -- WHY THE TOTAL (live 12.1, 2026-09-19). The client takes every destroy off its
 -- stored count at once, kept or not, until /reload, and nothing in the API
@@ -161,7 +161,7 @@ function Q:_Finish(reason)
 end
 
 -- target = { entryID, itemID, variantKey, name }. A second Start for the SAME row
--- while its run is going adds to that run (Ctrl-Shift-clicking faster than the
+-- while its run is going adds to that run (Destroy 1 pressed faster than the
 -- server confirms); any other row is refused while a run is going.
 function Q:Start(target, count)
     local run = self._run

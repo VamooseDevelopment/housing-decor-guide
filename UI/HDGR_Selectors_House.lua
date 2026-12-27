@@ -52,13 +52,13 @@ Selectors:Register("houseTab.designMode", {
 Selectors:Register("house.pickerButtonLabel", {
     reads = {"session.ui.houseTab.pickerOpen"},
     fn = function(state)
-        return state.session.ui.houseTab.pickerOpen and "Close Picker" or "Customise"
+        return HDG.Locale:Get(state.session.ui.houseTab.pickerOpen and "HT_CLOSE_PICKER" or "HT_CUSTOMIZE")
     end,
 })
 Selectors:Register("house.designButtonLabel", {
     reads = {"session.ui.houseTab.designMode"},
     fn = function(state)
-        return state.session.ui.houseTab.designMode and "Exit Design" or "Design Mode"
+        return HDG.Locale:Get(state.session.ui.houseTab.designMode and "HT_EXIT_DESIGN" or "HT_DESIGN_MODE")
     end,
 })
 

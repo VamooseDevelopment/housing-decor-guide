@@ -77,7 +77,7 @@ LC.sections["acq.presetStrip"] = {
 }
 -- SECOND CHIP ROW: the "what can I just go and buy" axis, kept off row 1 rather
 -- than appended to it. Row 1 already carries five chips, a divider and the
--- Missing checkbox and has no room; and the two rows ask different questions --
+-- Uncollected checkbox and has no room; and the two rows ask different questions --
 -- row 1 is how you EARN a thing, row 2 is what needs nothing earned at all.
 -- A sibling section, not anchors: the panel owns the flow (cookbook 14).
 LC.sections["acq.presetStrip2"] = {
@@ -325,11 +325,11 @@ LC.sections["acq.actionCol.viewToggles"] = {
 
 -- ===== Widgets -- list panel =================================================
 
--- Title flips with viewMode ("Vendors" or "Items").
+-- Title flips with viewMode, each named as its sidebar row ("Shop by Vendor" / "Find Decor").
 LC.widgets["acquisitionListPanel.title"] = {
     tooltip = false,
     kind = "label", ["in"] = "acquisitionListPanel", slot = "header",
-    text = "locale:ACQ_VENDORS_TITLE", font = "heading",
+    text = "locale:ACQ_VIEW_VENDORS", font = "heading",
     height = 18, width = "auto", order = 10,
     binding = "acq.listTitle",
 }
@@ -352,6 +352,18 @@ LC.widgets["acquisitionListPanel.search"] = {
     height = 22, width = "fill", order = 10,
     multiline = false,
     placeholder = "locale:ACQ_SEARCH_PLACEHOLDER",
+    -- Its placeholder names vendors, so Find Decor swaps in itemSearch, as Decor and
+    -- Pets do. Both write session.ui.acquisition.searchQuery.
+    visible = "acq.isViewMode_vendor",
+}
+LC.widgets["acquisitionListPanel.itemSearch"] = {
+    search = true,
+    tooltip = false,
+    kind = "editbox", ["in"] = "acq.filterBar", font = "body",
+    height = 22, width = "fill", order = 11,
+    multiline = false,
+    placeholder = "locale:COMP_SEARCH_PLACEHOLDER",
+    visible = "acq.isViewMode_item",
 }
 LC.widgets["acquisitionListPanel.mapAllBtn"] = {
     tooltip = false,
@@ -363,7 +375,7 @@ LC.widgets["acquisitionListPanel.mapAllBtn"] = {
 LC.widgets["acquisitionListPanel.clearPinsBtn"] = {
     tooltip = { recipe = "WarnClearPins" },
     kind = "button", ["in"] = "acq.filterBar", font = "small",
-    text = "X", width = "auto", height = 22, order = 30, variant = "tertiary",
+    text = "locale:COMMON_CLEAR_PINS", width = "auto", height = 22, order = 30, variant = "tertiary",
     visible = "acq.isViewMode_vendor",
 }
 -- Faction dropdown: filters vendors by Alliance / Horde / Neutral (sibling of Source dropdown).
@@ -396,7 +408,7 @@ LC.widgets["acquisitionListPanel.advancedToggle"] = {
 LC.widgets["acquisitionListPanel.resetFilters"] = {
     tooltip = false,
     kind = "button", ["in"] = "acq.advancedToggleRow", font = "small",
-    text = "locale:COMMON_RESET", width = "auto", height = 20, order = 20, variant = "tertiary",
+    text = "locale:COMMON_CLEAR_ALL", width = "auto", height = 20, order = 20, variant = "tertiary",
 }
 -- Per-axis dropdowns: multi-select checkbox menus (clone of Recipes). Each dispatches
 -- its ACQ_TOGGLE_* action; the "All X" master entry (isAll) clears the set.
@@ -529,7 +541,7 @@ LC.widgets["acquisitionDetailPanel.waypointBtn"] = {
 LC.widgets["acquisitionDetailPanel.showOnMapBtn"] = {
     tooltip = { recipe = "AcqVendorMap" },
     kind = "button", ["in"] = "acq.actionCol", font = "button",
-    text = "locale:ACQ_SHOW_ON_MAP", width = "fill", height = 22, order = 30, variant = "tertiary",
+    text = "locale:COMMON_MAP", width = "fill", height = 22, order = 30, variant = "tertiary",
     visible = "acq.hasSelectedVendor",
     binding = { enabled = "acq.selectedVendorMappable" },
 }
@@ -570,7 +582,7 @@ LC.widgets["acquisitionDetailPanel.itemPreview"] = {
     defaultSceneID = 859,   -- HOUSING_CATALOG_DECOR_MODELSCENEID_DEFAULT (12.0.5)
 }
 
--- Item-view info box: name -> ribbon -> gate line -> cart row (Wowhead + Cart+).
+-- Item-view info box: name -> ribbon -> gate line -> shopping row (Wowhead + Shopping list).
 LC.widgets["acquisitionDetailPanel.itemInfoName"] = {
     tooltip = false,
     kind = "label", ["in"] = "acq.itemInfoBox", font = "subheading",
@@ -608,7 +620,7 @@ LC.widgets["acquisitionDetailPanel.itemWowheadBtn"] = {
     width = 26, height = 22, order = 8, variant = "tertiary",
     visible = "acq.hasSelectedItem",
 }
--- Quest steps (R4, owner 10-30): Decor Quests on this decor, beside + Cart; only for a decor
+-- Quest steps (R4, owner 10-30): Decor Quests on this decor, beside + Shopping list; only for a decor
 -- a quest gives.
 LC.widgets["acquisitionDetailPanel.itemQuestStepsBtn"] = {
     tooltip = { recipe = "DecorQuestSteps" },
@@ -619,7 +631,7 @@ LC.widgets["acquisitionDetailPanel.itemQuestStepsBtn"] = {
 LC.widgets["acquisitionDetailPanel.itemInfoCartBtn"] = {
     tooltip = { recipe = "CartAdd" },
     kind = "button", ["in"] = "acq.itemInfoCartRow", font = "small",
-    text = "locale:CART_ADD_BTN", width = "auto", height = 22, order = 10, variant = "tertiary",
+    text = "locale:COMMON_ADD_SHOPPING", width = "auto", height = 22, order = 10, variant = "tertiary",
     visible = "acq.hasSelectedItem",
 }
 -- Vendor list header ("Available from (N)"). Height 18 (was 32) -- phantom space
@@ -694,11 +706,11 @@ LC.widgets["acquisitionDetailPanel.selectedDetail"] = {
     justifyV = "TOP",
     binding = "acq.selectedItem.compactDetail",
 }
--- Cart+: adds selected item to active shopping list. Wired in HDGR_Controller_Acquisition.
+-- + Shopping list: adds selected item to active shopping list. Wired in HDGR_Controller_Acquisition.
 LC.widgets["acquisitionDetailPanel.selectedAddToCartBtn"] = {
     tooltip = { recipe = "CartAddVendor" },
     kind = "button", ["in"] = "acq.actionCol.selectedBlock",
-    font = "small", text = "locale:CART_ADD_BTN", width = "fill", height = 20,
+    font = "small", text = "locale:COMMON_ADD_SHOPPING", width = "fill", height = 20,
     order = 30, variant = "tertiary",
 }
 
@@ -740,7 +752,7 @@ for i, p in ipairs(HDG.Constants.ACQ_PRESETS or {}) do
         binding = { active = "acq.preset.active_" .. p.value },
     }
 end
--- Collection axis: vdivider + "Missing" checkbox (orthogonal to source; order 20+ = right of chips).
+-- Collection axis: vdivider + "Uncollected" checkbox (orthogonal to source; order 20+ = right of chips).
 LC.widgets["acquisitionListPanel.presetDivider"] = {
     tooltip = false,
     kind = "vdivider", ["in"] = "acq.presetStrip",
@@ -749,7 +761,7 @@ LC.widgets["acquisitionListPanel.presetDivider"] = {
 LC.widgets["acquisitionListPanel.missingToggle"] = {
     tooltip = { recipe = "AcqMissingToggle" },
     kind = "checkbox", ["in"] = "acq.presetStrip", font = "button",
-    text = "locale:ACQ_MISSING_TOGGLE", width = 86, height = 22, order = 21,
+    text = "locale:DECOR_UNCOLLECTED", width = 108, height = 22, order = 21,
     binding = { checked = "acq.missingOnly" },
 }
 -- Row 2's end mirrors row 1's: vdivider + Current zone. Not a preset -- one click

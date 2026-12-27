@@ -1085,6 +1085,9 @@ Palettes.Housing = function()
     p.accent_brighter = hex("#ffe45c")   -- lightened gold
     p.accent_darker   = hex("#c99700")   -- darkened gold
     p.border          = hex("#705c42")   -- bronze-wood (donor border; Badwolf's was warm grey)
+    -- Badwolf's #ff2c4b reads at 2.8:1 on the light stone panels; this is 4.5:1.
+    p.error           = hex("#ff8888")
+    p.diag_error      = p.error
     p.panel_header    = hex("#452e1c")   -- dark wood (donor header_bar)
     p.statusline_bg   = hex("#452e1c")   -- dark wood, matching the header band
     -- Chrome atlas table -- the contract the atlas-aware Skinners read (step 2).

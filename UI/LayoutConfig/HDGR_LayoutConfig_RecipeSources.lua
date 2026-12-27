@@ -162,7 +162,7 @@ LC.widgets["recipeSourcesListPanel.mapAllBtn"] = {
 LC.widgets["recipeSourcesListPanel.clearPinsBtn"] = {
     tooltip = { recipe = "WarnClearPins" },
     kind = "button", ["in"] = "recipeSources.filterBar", font = "small",
-    text = "X", width = "auto", height = 22, order = 30, variant = "tertiary",
+    text = "locale:COMMON_CLEAR_PINS", width = "auto", height = 22, order = 30, variant = "tertiary",
 }
 
 -- Filter menus: multi-select checkbox dropdowns. Profession is the Recipes tab's
@@ -234,7 +234,7 @@ LC.widgets["recipeSourcesListPanel.activeFiltersLabel"] = {
 LC.widgets["recipeSourcesListPanel.resetFilters"] = {
     tooltip = false,
     kind = "button", ["in"] = "recipeSources.activeFiltersRow", font = "caption",
-    text = "locale:COMMON_RESET", width = "auto", height = 16, order = 15, variant = "chip",
+    text = "locale:COMMON_CLEAR_ALL", width = "auto", height = 16, order = 15, variant = "chip",
     visible = "recipeSources.anyFilter",
 }
 

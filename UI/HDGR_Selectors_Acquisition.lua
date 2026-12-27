@@ -210,11 +210,11 @@ Selectors:Register("acq.isViewMode_item_decor", {
 })
 
 
--- List panel title flips with viewMode -- "Vendors" or "Search for Decor".
+-- List panel title flips with viewMode, each named as its sidebar row.
 Selectors:Register("acq.listTitle", {
     calls = {"acq.viewMode"},
     fn = function(state, ctx)
-        return Selectors:Call("acq.viewMode", state, ctx) == "item" and "Search for Decor" or "Vendors"
+        return HDG.Locale:Get(Selectors:Call("acq.viewMode", state, ctx) == "item" and "ACQ_VIEW_ITEMS" or "ACQ_VIEW_VENDORS")
     end,
 })
 
@@ -238,11 +238,11 @@ Selectors:Register("acq.detailTitle", {
         local mode = Selectors:Call("acq.viewMode", state, ctx)
         if mode == "item" then
             local item = Selectors:Call("acq.selectedItem", state, ctx)
-            if not item then return "Select an item" end
+            if not item then return HDG.Locale:Get("ACQ_CLICK_ITEM") end
             return HDG.Theme:CollectionLabel(item.isCollected, item.name)
         end
         local vendor = Selectors:Call("acq.selectedVendor", state, ctx)
-        if not vendor then return "Select a vendor" end
+        if not vendor then return HDG.Locale:Get("ACQ_CLICK_VENDOR") end
         local icon = FACTION_ATLAS[vendor.side]
         local prefix = icon
             and string.format("|A:%s:14:14|a ", icon)
@@ -1226,9 +1226,9 @@ Selectors:Register("acq.activeFiltersLabel", {
     calls = {"acq.anyFilterActive"},
     fn = function(state, ctx)
         if Selectors:Call("acq.anyFilterActive", state, ctx) then
-            return "Active filters:"
+            return HDG.Locale:Get("ACQ_ACTIVE_FILTERS")
         end
-        return "No active filters"
+        return HDG.Locale:Get("ACQ_NO_ACTIVE_FILTERS")
     end,
 })
 
@@ -1294,13 +1294,13 @@ Selectors:Register("acq.tagPreset", {
         return tagText("Preset", v)
     end,
 })
--- Missing is a valueless toggle, so its tag is just "Missing  [x]" (no
+-- Uncollected is a valueless toggle, so its tag is just "Uncollected  [x]" (no
 -- "Axis: Value" form -- there is no value).
 Selectors:Register("acq.tagMissing", {
     calls = {"acq.missingOnly"},
     fn = function(state, ctx)
         if not Selectors:Call("acq.missingOnly", state, ctx) then return "" end
-        return "Missing  [x]"
+        return HDG.Locale:Get("DECOR_UNCOLLECTED") .. "  [x]"
     end,
 })
 Selectors:Register("acq.tagSource", {
@@ -1584,13 +1584,13 @@ Selectors:Register("acq.vendorRows", {
 Selectors:Register("acq.mapAllLabel", {
     calls = {"acq.vendors", "acq.viewMode"},
     fn = function(state, ctx)
-        if Selectors:Call("acq.viewMode", state, ctx) ~= "vendor" then return "Map Vendors" end
+        if Selectors:Call("acq.viewMode", state, ctx) ~= "vendor" then return HDG.Locale:Get("ACQ_MAP_VENDORS") end
         -- the count it will PIN: a vendor with no location gets no pin
         local n = 0
         for _, v in ipairs(Selectors:Call("acq.vendors", state, ctx)) do
             if v.canWaypoint then n = n + 1 end
         end
-        return string.format("Map %d Vendors", n)
+        return HDG.Locale:Get("ACQ_MAP_N_VENDORS"):format(n)
     end,
 })
 
@@ -1740,9 +1740,9 @@ local function _recipeRepLine(recipe, textCC)
     end
     local prog = HDG.RepObserver:GetProgress(recipe.factionID, recipe.minRep)
     if prog and prog.met then  -- exception(nullable): GetProgress is nil for a faction the client cannot read
-        return HDG.Theme:GetTextStateColorToken("collected") .. "|A:common-icon-checkmark:12:12|a Requires " .. reqStr .. "|r"
+        return HDG.Theme:GetTextStateColorToken("collected") .. "|A:common-icon-checkmark:12:12|a " .. HDG.Locale:Get("ACQ_REQUIRES"):format(reqStr) .. "|r"
     end
-    return textCC .. "Requires " .. reqStr .. "|r"
+    return textCC .. HDG.Locale:Get("ACQ_REQUIRES"):format(reqStr) .. "|r"
 end
 
 -- A selected recipe shows the RECIPE facts (known / cost / rep / profession), not
@@ -1752,10 +1752,10 @@ end
 local function _recipeDetailLines(recipe, textCC)
     local lines = {}
     if recipe.teaches then  -- exception(nullable): only the Find Decor recipes list names what the scroll teaches
-        lines[#lines + 1] = textCC .. "Teaches: " .. recipe.teaches .. "|r"
+        lines[#lines + 1] = textCC .. HDG.Locale:Get("ACQ_TEACHES"):format(recipe.teaches) .. "|r"
     end
-    lines[#lines + 1] = textCC .. (recipe.isKnown and "Recipe known" or "Recipe not known") .. "|r"
-    if recipe.costText ~= "" then lines[#lines + 1] = textCC .. "Cost: |r" .. recipe.costText end
+    lines[#lines + 1] = textCC .. HDG.Locale:Get(recipe.isKnown and "ACQ_RECIPE_KNOWN" or "ACQ_RECIPE_NOT_KNOWN") .. "|r"
+    if recipe.costText ~= "" then lines[#lines + 1] = textCC .. HDG.Locale:Get("ACQ_COST") .. "|r" .. recipe.costText end
     if recipe.factionID then lines[#lines + 1] = _recipeRepLine(recipe, textCC) end  -- exception(nullable): only a rep-gated source carries factionID
     lines[#lines + 1] = textCC .. recipe.profession .. "|r"
     return table.concat(lines, "\n")
@@ -2076,7 +2076,7 @@ Selectors:Register("acq.selectedItem.sourceLine", {
             elseif t.kind ~= "VENDOR" then
                 -- VENDOR chip suppressed in the detail panel -- item-view-only,
                 -- and the "Available from (N)" vendor list below already names
-                -- every vendor, so [VEND] is pure redundancy here. (Row-list
+                -- every vendor, so [VENDOR] is pure redundancy here. (Row-list
                 -- chips keep it -- they render via UI.GateChips, not this selector.)
                 strip[#strip+1] = prefix .. chip
             end
@@ -2483,7 +2483,7 @@ Selectors:Register("acq.selectedItem.name", {
         local recipe = Selectors:Call("acq.selectedRecipe", state, ctx)
         if recipe then return HDG.Theme:CollectionLabel(recipe.isKnown, recipe.name) end
         local v = Selectors:Call("acq.selectedItem", state, ctx)
-        if not v then return "Click an item" end
+        if not v then return HDG.Locale:Get("ACQ_CLICK_ITEM") end
         local label = HDG.Theme:CollectionLabel(v.isCollected, v.name)
         -- A decor item's name links to its Decor entry (wired in
         -- AcquisitionController:_wireDecorHyperlink), so a player browsing a

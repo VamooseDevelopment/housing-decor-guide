@@ -1590,8 +1590,8 @@ end
 -- A decor each side buys from its own vendor behind its own rep (the Brawler's Guild:
 -- Bizmo's Brawlpub in the Deeprun Tram, Brawl'gar Arena in Orgrimmar). The catalog
 -- names the vendor of the character's side, so the row's gate is that vendor's, from
--- the override's factionGateBySide. A vendor VendorAugment cannot place (a non-English
--- client's name) has no side: its row keeps the override's factionGate, which names
+-- the override's factionGateBySide. A vendor VendorAugment cannot place (one newer than
+-- the data) has no side: its row keeps the override's factionGate, which names
 -- neither rep. Every reader of row.factionGate sees one gate.
 local function _vendorSide(vendors)
     for _, v in ipairs(vendors) do
@@ -1836,6 +1836,8 @@ local function _standingStringToCode(s)
             local lbl = _G["FACTION_STANDING_LABEL" .. i]
             if lbl then _STANDING_TO_CODE[lbl] = i end
         end
+        -- HDG's own data, and CatalogText's, name a rank in English on every client.
+        for i, lbl in ipairs(HDG.Constants.STANDINGS_EN) do _STANDING_TO_CODE[lbl] = i end
         for n = 1, 40 do _STANDING_TO_CODE["Renown " .. n] = 8 + n end
         -- A friendship's rank, coded as RepObserver codes it (rank + 8): the Brawler's
         -- Guild gates in HDGR_CatalogOverrides, whose ranks run to 10 in PlayerCondition.
@@ -1944,7 +1946,7 @@ function R:_bakeSourceTypes(row)
     if bestVendor then
         -- Vendor: surface the vendor's name (Hesta Forlath) and zone
         -- (Silvermoon City) in the label. Detail-panel renders as
-        --   [VEND] Hesta Forlath (Silvermoon City)
+        --   [VENDOR] Hesta Forlath (Silvermoon City)
         row.sourceType, row.sourceName = 5, bestVendor.name or ""
         row.sourceDetail              = bestVendor.zone or ""
     elseif row.quest then
@@ -1978,7 +1980,7 @@ function R:_bakeSourceTypes(row)
         -- Nothing in the catalog's own text. Only curated VENDORS reached this
         -- label before (through _bakeVendors and VendorRank), so a quest or a
         -- drop the catalog never mentions -- the Elodor Barrel's missive, the
-        -- Last Architect's weekly gift -- chipped [QUST] or [DROP] and then named
+        -- Last Architect's weekly gift -- chipped [QUEST] or [DROP] and then named
         -- nothing: in the Decor panel, the catalog tooltip and a copied blueprint
         -- list alike (KevinW on CurseForge, 2026-09-09). The curated source is
         -- the answer the chip was already pointing at.
@@ -2304,6 +2306,19 @@ function R:_SlimRow(fat)
     return setmetatable(row, ROW_META)
 end
 
+-- Coins are money textures ("2|TInterface\MoneyFrame\UI-GoldIcon...|t50|T...UI-SilverIcon...|t"),
+-- not |Hcurrency: links. One amount, in gold: 2 gold 50 silver is 2.5, one price and
+-- not two. The icon's path comes in either case.
+local COPPER_IN = { gold = 10000, silver = 100, copper = 1 }
+local function _goldIn(raw)
+    if not raw:find("[Mm][Oo][Nn][Ee][Yy][Ff][Rr][Aa][Mm][Ee]") then return 0 end
+    local copper = 0
+    for amt, coin in raw:gmatch("([%d,]+)|[Tt][^|]-\\[Uu][Ii]%-(%a-)[Ii][Cc][Oo][Nn]") do
+        copper = copper + tonumber((amt:gsub(",", ""))) * COPPER_IN[coin:lower()]
+    end
+    return copper / 10000
+end
+
 -- _ParseSourceText: extract Vendor:/Zone:/Faction:/Cost:/Quest:/Achievement:/Category:
 -- lines. Multi-vendor items repeat the Vendor/Zone/Faction/Cost block.
 -- row.factionGate = first Faction: line; selectors fall back to ItemAugment if absent.
@@ -2352,18 +2367,8 @@ local function _extractCostEntries(raw)
             end
         end
     end
-    -- Gold is a money texture ("<amt>|TInterface\MoneyFrame\UI-GoldIcon...|t"), NOT a
-    -- |Hcurrency: link, so the loop above misses it -- an item can charge a currency AND
-    -- gold (e.g. 2000 Order Resources + 1000g). Match the gold icon case-folded in
-    -- place and emit a GOLD entry.
-    if raw:find("[Mm][Oo][Nn][Ee][Yy][Ff][Rr][Aa][Mm][Ee]") then
-        for amt in raw:gmatch("([%d,]+)|[Tt][^|]-[Mm][Oo][Nn][Ee][Yy][Ff][Rr][Aa][Mm][Ee]") do
-            local g = tonumber((amt:gsub(",", "")))
-            if g and g > 0 then
-                entries[#entries + 1] = { currencyID = HDG.Constants.CURRENCY_GOLD, amount = g }
-            end
-        end
-    end
+    local gold = _goldIn(raw)
+    if gold > 0 then entries[#entries + 1] = { currencyID = HDG.Constants.CURRENCY_GOLD, amount = gold } end
     return entries
 end
 
@@ -2503,6 +2508,7 @@ function R:_ParseSourceText(sourceText, row)
     while raw do
         local ts, hks
         if _sweepProf then ts, hks = _G.debugprofilestop(), collectgarbage("count") end
+        raw = HDG.CatalogText:Line(raw)   -- another language's line, in English
         local line = SHL(raw, false, false, false, false, false)
         if ts then _lap(STRIP_STAGE, ts, hks) end
         if line:find("^%s") or line:find("%s$") then   -- trim only a line that needs it (a copy otherwise)
@@ -2569,6 +2575,7 @@ function R:_ParseSourceText(sourceText, row)
             -- Bare "Promotion" line -> promotional source (e.g. Framed Alliance/Horde Pride).
             row.promo = true
         elseif zone and current then
+            zone = HDG.CatalogText:Zone(zone)
             current.zones[#current.zones + 1] = zone
             current.zone = zone   -- last-seen; _flushVendor overwrites per emitted record
         elseif zone and pendingZoneTarget then

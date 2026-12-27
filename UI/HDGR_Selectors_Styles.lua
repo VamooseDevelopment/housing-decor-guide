@@ -86,7 +86,7 @@ Selectors:DefinePath("styles.curator.searchQuery", "session.ui.styles.curator.se
 local LANDING_SECTIONS = {
     { type = "style",      label = "My Styles",          subtitle = "built with Style Curator",
       countSuffix = "style" },
-    { type = "smartset",   label = "Filtered Sets",      subtitle = "built with Smart Set Builder",
+    { type = "smartset",   label = "Smart Sets",         subtitle = "built with Smart Set Builder",
       countSuffix = "set" },
     { type = "shopping",   label = "Shopping Lists",     subtitle = "import from wowhead.com or build from Acquire / Preview tab",
       countSuffix = "list" },
@@ -1448,17 +1448,15 @@ Selectors:Register("styles.curator.recentUndoRows", {
         local out = {}
         for i = #stack, 1, -1 do
             local entry = stack[i]
-            local toName = "Unassigned"
+            local toName = HDG.Locale:Get("STY_UNASSIGNED")
             if entry.to and entry.to ~= "unassigned" then
                 local coll = collections[entry.to]
                 toName = (coll and coll.displayName) or entry.to
             end
             local n = entry.items and #entry.items or 0
-            local verb = (entry.action == "copy") and "Copied" or "Moved"
             out[#out + 1] = {
                 kind  = "stylesCuratorRecentRow",
-                label = string.format("%s %d item%s to %s",
-                            verb, n, n == 1 and "" or "s", toName),
+                label = HDG.Locale:Get(entry.action == "copy" and "STY_RECENT_COPIED" or "STY_RECENT_MOVED"):format(n, toName),
                 ord   = i,
             }
         end
@@ -2196,7 +2194,7 @@ Selectors:Register("styles.import.destinationItems", {
     end,
 })
 
--- A Smart Set code hides the destination choice: it always lands in Filtered Sets.
+-- A Smart Set code hides the destination choice: it always lands in Smart Sets.
 Selectors:Register("styles.import.choosesDestination", {
     reads = { "session.ui.styles.import.parseSmartSet" },
     fn = function(state) return state.session.ui.styles.import.parseSmartSet == nil end,
@@ -2343,10 +2341,10 @@ Selectors:Register("styles.smartset.hintLabel", {
     fn = function(state, ctx)
         if _hasNoTagsToPick(state, ctx) then return HDG.Locale:Get("STY_SMARTSET_NO_MY_TAGS") end
         if Selectors:Call("styles.smartset.isEmpty", state, ctx) then
-            return "Select tags to see preview"
+            return HDG.Locale:Get("STY_SMARTSET_HINT")
         end
         local n = Selectors:Call("styles.smartset.matchingCount", state, ctx)
-        return string.format("%d matching", n)
+        return HDG.Locale:Get("STY_SMARTSET_MATCHING"):format(n)
     end,
 })
 

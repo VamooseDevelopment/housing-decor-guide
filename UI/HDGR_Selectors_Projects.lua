@@ -300,14 +300,14 @@ Selectors:Register("projects.planValidationSummary", {
     calls = { "projects.planValidation" },
     fn = function(state, ctx)
         local v = Selectors:Call("projects.planValidation", state, ctx)
-        if v.roomCount == 0 then return "Plan empty - click a shape to add a room" end
+        if v.roomCount == 0 then return HDG.Locale:Get("PROJ_PLAN_EMPTY") end
         local issues = {}
-        if v.collide    then issues[#issues + 1] = "rooms overlap" end
-        if v.overBudget then issues[#issues + 1] = "over room budget" end
+        if v.collide    then issues[#issues + 1] = HDG.Locale:Get("PROJ_PLAN_OVERLAP") end
+        if v.overBudget then issues[#issues + 1] = HDG.Locale:Get("PROJ_PLAN_OVER_BUDGET") end
         if #issues == 0 then
-            return string.format("Valid - %d rooms, cost %d/%d", v.roomCount, v.roomCost, v.roomMax)
+            return HDG.Locale:Get("PROJ_PLAN_VALID"):format(v.roomCount, v.roomCost, v.roomMax)
         end
-        return "Fix: " .. table.concat(issues, ", ")
+        return HDG.Locale:Get("PROJ_PLAN_FIX"):format(table.concat(issues, ", "))
     end,
 })
 
@@ -1374,7 +1374,7 @@ Selectors:Register("projects.pickerTargetTotals", {
     reads = { "session.ui.projects.pickerCrateID", "account.furnishingSets" },
     fn = function(state)
         local _, set = _pickerTarget(state)
-        if not set or #set.items == 0 then return "No pieces yet -- click a card to add" end
+        if not set or #set.items == 0 then return HDG.Locale:Get("PROJ_PICKER_EMPTY") end
         local kinds, pieces = #set.items, 0
         for _, d in ipairs(set.items) do pieces = pieces + (d.count or 1) end
         return ("%d item%s  -  %d piece%s"):format(
@@ -1701,7 +1701,7 @@ Selectors:Register("projects.roomDetailName", {
     fn = function(state)
         local roomID = state.session.ui.projects.selectedRoomID
         local room = roomID and _activeRooms(state)[roomID]
-        if not room then return "Select a room" end   -- exception(boundary): stale or nil selection
+        if not room then return HDG.Locale:Get("PROJ_SELECT_ROOM") end   -- exception(boundary): stale or nil selection
         -- room.floor direct: v8 keys are slot keys, parsePath never matched them,
         -- so the floor segment of "Hallway 1-2" never rendered (2026-08-10 review #9).
         return _roomLabel(room, room.floor)

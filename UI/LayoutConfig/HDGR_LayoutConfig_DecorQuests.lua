@@ -7,7 +7,7 @@
 -- Sources' two columns (docs/mockups/decor_quests_lab.html is the design).
 --   decorQuestsListPanel   (list, col 1)   -- By Decor / By Chain, presets with counts,
 --                                            search, Expansion / Kind menus + Reset +
---                                            Hide collected, the view's list grouped
+--                                            Uncollected, the view's list grouped
 --                                            by expansion
 --   decorQuestsDetailPanel (detail, col 2) -- one scrollbox: the decor, its campaign
 --                                            card and its chain's ladder (or its one
@@ -76,7 +76,7 @@ LC.sections["decorQuests.filterBar"] = {
     ["in"] = "decorQuests.listBody",
     layout = "horizontal", height = 22, gap = "md", order = 10,
 }
--- Expansion, Kind, Reset; Hide collected at the far end (the layout engine has no wrap,
+-- Expansion, Kind, Clear all; Uncollected at the far end (the layout engine has no wrap,
 -- so it rides this row rather than the presets').
 LC.sections["decorQuests.dropdownRow"] = {
     ["in"] = "decorQuests.listBody",
@@ -141,11 +141,11 @@ LC.widgets["decorQuestsListPanel.search"] = {
     multiline = false, search = true,   -- magnifier + clear "x", as every HDG search box
     placeholder = "locale:DQ_SEARCH_PLACEHOLDER",
 }
--- Clear map pins: the X by Find Decor's and Recipe Sources' search boxes (owner 10-30).
+-- Clear map pins, as by Shop by Vendor's and Recipe Sources' search boxes (owner 10-30).
 LC.widgets["decorQuestsListPanel.clearPinsBtn"] = {
     tooltip = { recipe = "WarnClearPins" },
     kind = "button", ["in"] = "decorQuests.filterBar", font = "small",
-    text = "X", width = "auto", height = 22, order = 20, variant = "tertiary",
+    text = "locale:COMMON_CLEAR_PINS", width = "auto", height = 22, order = 20, variant = "tertiary",
 }
 
 -- Filter menus: multi-select checkbox dropdowns, each value with its decor count.
@@ -168,7 +168,7 @@ LC.widgets["decorQuestsListPanel.kindDropdown"] = {
 LC.widgets["decorQuestsListPanel.resetFilters"] = {
     tooltip = false,
     kind = "button", ["in"] = "decorQuests.dropdownRow", font = "caption",
-    text = "locale:COMMON_RESET", width = "auto", height = 18, order = 30, variant = "chip",
+    text = "locale:COMMON_CLEAR_ALL", width = "auto", height = 18, order = 30, variant = "chip",
     visible = "decorQuests.anyMenuFilter",
 }
 LC.widgets["decorQuestsListPanel.dropdownSpacer"] = {
@@ -179,7 +179,7 @@ LC.widgets["decorQuestsListPanel.dropdownSpacer"] = {
 LC.widgets["decorQuestsListPanel.hideCollected"] = {
     tooltip = { recipe = "DqHideCollected" },
     kind = "button", ["in"] = "decorQuests.dropdownRow", font = "caption",
-    text = "locale:DQ_HIDE_COLLECTED", width = "auto", height = 18, order = 50, variant = "chip",
+    text = "locale:DECOR_UNCOLLECTED", width = "auto", height = 18, order = 50, variant = "chip",
     binding = { active = "decorQuests.hideCollected" },   -- no count: it isn't a preset
 }
 

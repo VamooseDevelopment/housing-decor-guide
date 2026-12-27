@@ -1,6 +1,6 @@
 -- HDG.QuestNameResolver
 -- ============================================================================
--- The quest surface (sole owner of C_QuestLog, ADR-011): five facades on four
+-- The quest surface (sole owner of C_QuestLog, ADR-011): six facades on four
 -- resolver ticks (Core/HDGR_Store.lua registers them):
 --   IsComplete -> questStatus  "has this character finished the quest (or a variant)?"
 --                              QUEST_TURNED_IN bumps it, then RecordCompletions
@@ -16,7 +16,8 @@
 --                              until the game has it. A miss asks the game once
 --                              (QuestEventListener); arrivals coalesce into one
 --                              QUEST_TITLES_RESOLVED per batch window.
--- Decor Quests is the title consumer: its ladder names every step, most of which no
+--   TitleOf    -> questTitles  what to call the quest on screen; always a name.
+-- Decor Quests is the main title consumer: its ladder names every step, most of which no
 -- catalog row carries. Titles are not copied into state -- the game keeps them, and
 -- the tick tells the selectors to ask again.
 
@@ -46,6 +47,15 @@ function R:GetTitle(questID)
     if title and title ~= "" then return title end   -- exception(boundary): GetTitleForQuestID is nil on a cold quest cache
     self:_RequestTitle(questID)
     return nil
+end
+
+-- What to call a quest on screen: the catalog's own "Quest:" line when the row has one,
+-- else the game's quest cache, else the index's enUS name (the game can refuse to load
+-- any quest, and which ones moves from day to day), else its number. Never nil: off an
+-- English client the catalog's line is not read, so a row can hold a quest's ID alone.
+function R:TitleOf(questID, catalogName)
+    return catalogName or self:GetTitle(questID) or HDG.StaticData.DecorQuests:Title(questID)   -- exception(nullable): uncached until QUEST_TITLES_RESOLVED; a quest the index does not ship has no name
+        or HDG.Locale:Get("DQ_QUEST_N"):format(questID)
 end
 
 local function _drainTitles()
@@ -140,7 +150,7 @@ HDG.Modules:Declare({
     blizzardEvents = {
         -- Not window-gated: a turn-in with HDG closed was dropped, so its decor
         -- quest waited for the next catalog load to be recorded, and satellites
-        -- showing [QUST] chips stayed stale. Recording walks the loaded catalog
+        -- showing [QUEST] chips stayed stale. Recording walks the loaded catalog
         -- once per turn-in (cheap; nothing to walk before the first load).
         QUEST_TURNED_IN        = { handler = "OnQuestTurnedIn" },
         -- The log's contents, for Decor Quests' "In your log". Not window-gated either:

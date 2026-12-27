@@ -24,14 +24,15 @@ New to the addon? [Watch the Housing Decor Guide tutorial on YouTube](https://ww
 - **Descriptive search** -- type what a piece looks like ("red velvet chair", "wrought iron lamp", "round rug") and the list narrows to the decor that fits every word: colour, material, style, culture, shape, where it sits and where it is from.
 - **Filter menus** -- two rows of menus above the list: Collection, My Tags, Type, Room, Sits on, Size (footprint and placement cost), Source (vendor / quest / achievement / reputation / crafted / ..., and crafted by profession), Expansion and Holiday, then Colour, Material, Shape, Motif, Palette, Finish, Glow, Mood, Style, Culture and Place, with condition, faction and indoor or outdoor under More. Tick any number of values in any number of menus; each value shows how many decor it would list, your active filters show as chips above the list, and Clear all resets them -- with a live "collected / shown" status readout.
 - **Best first or Every filter** -- Best first ranks the decor by how many of your ticked filters it fits, closest first, with each piece's score on its row and what the selected piece misses under the preview; Every filter lists only the decor that fits them all. **Find similar** ticks the selected decor's own object, colours, materials, moods and cultures.
-- **My Tags** -- put tags of your own on any decor, such as "winter lodge" or "party barn", one piece at a time or a whole selection at once in the Style Curator. The search finds them, the My Tags menu filters by them here and in the Style Curator, and Smart Sets can use them.
+- **My Tags** -- put tags of your own on any decor, such as "winter lodge" or "party barn", one piece at a time or a whole selection at once. The search finds them, the My Tags menu filters by them here and in the Style Curator, and Smart Sets can use them.
 - **Sort** the list by name, newest expansion, budget cost or most owned.
 - **"New in" button** -- when a patch or hotfix adds decor to the catalog, a "New in" button appears first on the What row (and in the Collection menu) so you can browse exactly what was added (and what you're still missing, with Uncollected ticked beside it).
 - **Hide PvP decor** -- a setting that takes the decor bought with Honor or Marks of Honor out of the lists.
-- **Uncollected** toggle to focus on what you're missing; **Destroy Decor** toggle to manage stored duplicates, with a confirmed destroy dialog that counts each copy as the game takes it, or Ctrl-Shift-click a row to destroy one copy.
+- **Uncollected** toggle to focus on what you're missing; **Destroy Decor** toggle to manage stored duplicates, with a confirmed destroy dialog that counts each copy as the game takes it, or a Destroy 1 button on the selected row for one copy at a time.
+- **Select several decor** -- Ctrl-click, Shift-click or Select all, then add them all to your shopping list or your favorites, put your own tags on them, or queue their recipes, with one button.
 - **3D model preview** of any piece -- rotate, zoom, swap the backdrop, and preview specific dye variants.
 - **Rich detail card**: category breadcrumb, size, source, owned/stored/placed counts, first-acquisition House XP bonus, and style/faction tags.
-- **Private notes** per item and a one-click **+ Cart** that adds to your active shopping list.
+- **Private notes** per item and a one-click **+ Shopping list** button that adds to your active shopping list.
 
 - **Placeable pets** -- a Decor | Pets switch lists the pets in your collection that can be placed on decor, ordered by size, with each pet's height shown against your own character, a Family menu, a full-size preview, and Summon or Dismiss.
 
@@ -65,10 +66,10 @@ Housing crafting runs on lumber, so there's a dedicated **Lumber Tracker** -- a 
 
 ## Styles -- organize and design
 
-- **Browse** -- all your sets in one place: My Styles (grouped under categories you create, each folding with a click), Filtered Sets, Shopping Lists, Snapshots, plus pre-authored Room Concepts and Useful Collections, each with a preview strip and collection count.
+- **Browse** -- all your sets in one place: My Styles (grouped under categories you create, each folding with a click), Smart Sets, Shopping Lists, Snapshots, plus pre-authored Room Concepts and Useful Collections, each with a preview strip and collection count.
 - **Style Curator** -- a workspace to file your decor into named styles: pick a source, multi-select from a category-browsable grid, move into a target style, with single-step undo and a coverage bar showing how much of your collection is organized.
-- **Filtered Sets** -- build filter-based sets from a deep tag taxonomy (room, mood, material, color, culture, motif, season, and more). Mark tags **Signature / Accent / Clashing** and watch a live, scored preview update against the whole catalog.
-- **Share** any set as a code that Styles Import reads back; a Filtered Set's code carries its tags.
+- **Smart Sets** -- build filter-based sets from a deep tag taxonomy (room, mood, material, color, culture, motif, season, and more). Mark tags **Signature / Accent / Clashing** and watch a live, scored preview update against the whole catalog.
+- **Share** any set as a code that Styles Import reads back; a Smart Set's code carries its tags.
 - **Snapshots** -- capture everything you've placed in a house as a saved set.
 - **Import a Build** -- paste a friend's string, a wowhead.com URL, or a housing.wowdb.com build, preview it, and file it into My Styles, a Project Set, or a Shopping List.
 

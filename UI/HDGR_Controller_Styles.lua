@@ -1577,7 +1577,7 @@ _openAddStylesMenu = function(anchor, categoryID, categoryName)
     HDG.UI.ShowMenu(anchor, items)
 end
 
--- A Smart Set code always lands in Filtered Sets (the destination row hides for
+-- A Smart Set code always lands in Smart Sets (the destination row hides for
 -- it). tagCount is read before the commit, which resets the import state.
 local function _commitSmartSetImport(tagCount)
     local A = HDG.Constants.ACTIONS

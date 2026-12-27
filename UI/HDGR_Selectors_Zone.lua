@@ -294,7 +294,7 @@ Selectors:Register("zone.summary", {
     calls = { "zone.vendorsInZone" },
     fn = function(state, ctx)
         local vendors = Selectors:Call("zone.vendorsInZone", state, ctx)
-        if #vendors == 0 then return "No vendors in this zone" end
+        if #vendors == 0 then return HDG.Locale:Get("ZONE_NO_VENDORS") end
         -- Count only vendors you actually need to visit (uncollected OR shopping-list
         -- items) -- NOT every decor vendor in the zone. zone.vendorsInZone returns ALL
         -- zone vendors; `#vendors` over-reports ("4 vendors" when 3 have nothing missing).

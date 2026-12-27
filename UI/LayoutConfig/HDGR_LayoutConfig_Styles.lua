@@ -428,7 +428,7 @@ LC.sections["styles.import.previewList"] = {
     order    = 50,
     chrome   = "inset",
 }
--- Hidden for a Smart Set code: it always lands in Filtered Sets.
+-- Hidden for a Smart Set code: it always lands in Smart Sets.
 LC.sections["styles.import.destRow"] = {
     ["in"]  = "styles.import",
     layout  = "horizontal",
@@ -1047,7 +1047,7 @@ LC.widgets["stylesPanel.smartsetPreviewArea"] = {
 LC.widgets["stylesPanel.smartsetClear"] = {
     tooltip = false,
     kind = "button", ["in"] = "styles.smartset.footer", font = "small",
-    text = "locale:STY_SMARTSET_CLEAR_ALL", width = "auto", height = 22, order = 10, variant = "tertiary",
+    text = "locale:COMMON_CLEAR_ALL", width = "auto", height = 22, order = 10, variant = "tertiary",
 }
 LC.widgets["stylesPanel.smartsetHint"] = {
     tooltip = false,
@@ -1073,7 +1073,7 @@ LC.widgets["stylesPanel.smartsetSave"] = {
 local STYLES_FILTER_CHIPS = {
     { value = "all",        label = "All"         },
     { value = "style",      label = "My Styles"   },
-    { value = "smartset",   label = "Filtered Sets" },
+    { value = "smartset",   label = "Smart Sets" },
     { value = "shopping",   label = "Shopping"    },
     { value = "snapshot",   label = "Snapshots"   },
     { value = "concept",    label = "Room Concepts" },

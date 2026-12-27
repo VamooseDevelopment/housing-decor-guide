@@ -240,11 +240,11 @@ LC.sections["mogul.goblinDetailList"] = {
 
 -- ===== Widgets ===============================================================
 
--- Title binding reads session.ui.mogul.subView ("Goblin" / "Mogul (N crafts)").
+-- Title binding reads session.ui.mogul.subView ("Goblin" / "Optimizer (N crafts planned)").
 LC.widgets["mogulPanel.title"] = {
     tooltip = false,
     kind = "label", ["in"] = "mogulPanel", slot = "header",
-    text = "locale:MOG_PANEL_TITLE", font = "heading",
+    text = "locale:MOG_OPTIMIZER_TITLE", font = "heading",
     height = 18, width = "auto", order = 10,
     binding = "mogul.title",
 }
@@ -322,15 +322,15 @@ LC.widgets["mogulPanel.viewAccount"] = {
 }
 -- OptimizeBy chips
 LC.widgets["mogulPanel.optLumber"] = {
-    tooltip = { recipe = "MogulOptOwned" },
+    tooltip = { recipe = "MogulOptIgnore" },
     kind = "button", ["in"] = "mogul.controlsRow2", variant = "tertiary", font = "button",
-    text = "locale:MOG_OPT_USE_OWNED_MATS", width = 130, height = 22, order = 10,
+    text = "locale:MOG_OPT_IGNORE_MAT_COST", width = 130, height = 22, order = 10,
     binding = { active = "mogul.isOpt_lumberOnly" },
 }
 LC.widgets["mogulPanel.optAH"] = {
-    tooltip = { recipe = "MogulOptBuy" },
+    tooltip = { recipe = "MogulOptSubtract" },
     kind = "button", ["in"] = "mogul.controlsRow2", variant = "tertiary", font = "button",
-    text = "locale:MOG_OPT_BUY_MATS_FROM_AH", width = 150, height = 22, order = 20,
+    text = "locale:MOG_OPT_SUBTRACT_MAT_COST", width = 150, height = 22, order = 20,
     binding = { active = "mogul.isOpt_lumberPlusMats" },
 }
 -- Supply impact: "Supply impact:" label + radioGroup (Off/Smooth%/Cap) + optional editbox.

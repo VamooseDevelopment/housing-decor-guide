@@ -2,7 +2,7 @@
 ## Title: Vamoose's Housing Decor Guide
 ## Notes: Track, craft, preview, and acquire housing decorations across all professions
 ## Author: Vamoose
-## Version: 3.55.0
+## Version: 3.56.0
 ## SavedVariables: HDG_DB
 ## SavedVariablesPerCharacter: HDG_DB_CURRENT_PROFILE
 ## IconTexture: Interface\AddOns\HousingDecorGuide\textures\Vamoose_HDG_400_trans
@@ -62,6 +62,17 @@ Locale\ptBR.lua
 Locale\ruRU.lua
 Locale\zhCN.lua
 Locale\zhTW.lua
+# Blizzard's catalog text back to English, one language each (Modules\HDGR_CatalogText.lua).
+Locale\HDGR_CatalogText_deDE.lua
+Locale\HDGR_CatalogText_esES.lua
+Locale\HDGR_CatalogText_esMX.lua
+Locale\HDGR_CatalogText_frFR.lua
+Locale\HDGR_CatalogText_itIT.lua
+Locale\HDGR_CatalogText_koKR.lua
+Locale\HDGR_CatalogText_ptBR.lua
+Locale\HDGR_CatalogText_ruRU.lua
+Locale\HDGR_CatalogText_zhCN.lua
+Locale\HDGR_CatalogText_zhTW.lua
 Core\HDGR_TagData.lua
 Core\HDGR_DecorFilters.lua
 Core\HDGR_Expansion.lua
@@ -208,6 +219,7 @@ Modules\HDGR_MapRenderer.lua
 # StaticData facade -- ADR-003c. Load before any module that reads it.
 Modules\HDGR_StaticData.lua
 # Logic ports / resolvers
+Modules\HDGR_CatalogText.lua
 Modules\HDGR_HousingCatalogObserver.lua
 Modules\HDGR_BlueprintObserver.lua
 Modules\HDGR_RepObserver.lua
@@ -272,6 +284,7 @@ Modules\HDGR_Vamoose.lua
 UI\HDGR_SettingsPanel.lua
 UI\HDGR_Controller_Chrome.lua
 UI\HDGR_Controller_Nav.lua
+UI\HDGR_Controller_DecorPicks.lua
 UI\HDGR_Controller_Decor.lua
 UI\HDGR_Controller_Pets.lua
 UI\HDGR_Controller_Menagerie.lua

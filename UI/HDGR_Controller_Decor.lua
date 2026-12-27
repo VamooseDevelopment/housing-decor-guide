@@ -13,7 +13,6 @@ local CH = HDG.ControllerHelpers
 -- [fav 14x14] [name] ... [dye dots] [collected 12x12] [owned-count 22w (craftable star underlaid top-right)]
 -- MakeRowFactory row: layout builds texture children; paint writes per-paint values.
 
-local ATLAS_FAV_FILLED   = "delves-scenario-heart-icon"        -- ships pre-tinted red
 local ATLAS_CHECK        = "common-icon-checkmark"
 local ATLAS_CRAFT_STAR   = "auctionhouse-icon-favorite-off"    -- outline variant; accepts SetVertexColor (filled = baked gold)
 
@@ -24,6 +23,39 @@ local ATLAS_CRAFT_STAR   = "auctionhouse-icon-favorite-off"    -- outline varian
 -- row leaves the score to the base row above it).
 local FIT_RIGHT, FIT_WIDTH = 46, 26
 local NAME_RIGHT, NAME_RIGHT_FIT = 44, FIT_RIGHT + FIT_WIDTH + 2
+-- The selected row's Destroy 1, in the Destroy decor view.
+local DESTROY_W, DESTROY_H = 84, 19
+
+-- A line along each side of the row the preview shows, while several are picked.
+-- The left side has the selected row's own bar.
+local function _buildShownEdges(row)
+    local edges = {}
+    for i, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+        local line = row:CreateTexture(nil, "OVERLAY")
+        line:SetPoint(side[1])
+        line:SetPoint(side[2])
+        if i == 3 then line:SetWidth(1) else line:SetHeight(1) end
+        HDG.Theme:Register(line, "AccentBar")
+        edges[i] = line
+    end
+    return edges
+end
+
+local function _onDestroyOneClick(btn)
+    local ed = btn:GetParent()._ed
+    DecorController:_DestroyOneFromRow(ed.itemID, ed.variantKey, ed.name)
+end
+
+local function _buildDestroyOne(row)
+    local b = HDG.UI.RowButton(row, HDG.Locale:Get("DECOR_DESTROY_ONE"), DESTROY_W, DESTROY_H)
+    b._textTone = "error"
+    HDG.Theme:Register(b, "Button")
+    HDG.Theme:Register(b:GetFontString(), "TextError")
+    HDG.TooltipEngine:Attach(b, HDG.TooltipRecipes.DecorDestroyOne)
+    b:RegisterForClicks("LeftButtonUp")
+    b:SetScript("OnClick", _onDestroyOneClick)
+    return b
+end
 
 local function _layoutDecorRow(row)
     HDG.TooltipEngine:Attach(row, HDG.TooltipRecipes.DecorRow)
@@ -31,7 +63,7 @@ local function _layoutDecorRow(row)
     local fav = row:CreateTexture(nil, "OVERLAY")
     fav:SetSize(14, 14)
     fav:SetPoint("LEFT", row, "LEFT", 4, 0)
-    fav:SetAtlas(ATLAS_FAV_FILLED)
+    fav:SetAtlas(HDG.Constants.FAVORITE_ATLAS)
     row._favStar = fav
 
     -- Owned-count column: always-on, hard right, right-aligned + tabular so digits line
@@ -93,6 +125,9 @@ local function _layoutDecorRow(row)
         d:Hide()
         row._droplets[i] = d
     end
+
+    row._shownEdges = _buildShownEdges(row)
+    row._destroyBtn = _buildDestroyOne(row)
 end
 
 -- Favourite heart (left edge) + count (right column) -- now independent. The count is
@@ -126,10 +161,9 @@ local function _paintName(row, ed)
 end
 
 -- Dye droplets: ed.dyeColorIDs is the flat channel-ordered list (sparse 0/1/2, bake-collapsed).
--- Tinted via swatchColorStart; name right bound tightened to reserve the droplet zone.
+-- Tinted via swatchColorStart.
 local function _paintDroplets(row, ed)
     local ids = ed.dyeColorIDs
-    local n   = (ids and #ids) or 0
     for i = 1, 3 do
         local d = row._droplets[i]
         local dyeColorID = ids and ids[i]
@@ -147,21 +181,38 @@ local function _paintDroplets(row, ed)
             d:Hide()
         end
     end
-    -- Reserve name space when droplets present (-34 default; -34 each paint is
-    -- a harmless no-op for the common non-variant row).
-    row._nameFs:SetPoint("RIGHT", row, "RIGHT", n > 0 and (-NAME_RIGHT - n * 9 - 2) or -NAME_RIGHT, 0)
 end
 
--- Best first's score on a base row: "3/4". Runs after the droplets, which set the
--- name's right bound for every row.
+-- Best first's score on a base row: "3/4".
+local function _showsFit(ed) return ed.fit ~= nil and not ed.isVariantRow end   -- exception(nullable): fit is nil outside Best first
+
 local function _paintFit(row, ed)
-    if not ed.fit or ed.isVariantRow then   -- exception(nullable): fit is nil outside Best first
-        row._fitFs:Hide()
-        return
+    row._fitFs:SetShown(_showsFit(ed))
+    if _showsFit(ed) then row._fitFs:SetText(ed.fit .. "/" .. ed.fitOf) end
+end
+
+-- Where the name stops: short of the dye droplets or the score, whichever the row has.
+local function _nameRight(ed)
+    if _showsFit(ed) then return NAME_RIGHT_FIT end
+    local n = ed.dyeColorIDs and #ed.dyeColorIDs or 0   -- exception(nullable): only a dyed stack has dyes
+    return n > 0 and NAME_RIGHT + n * 9 + 2 or NAME_RIGHT
+end
+
+-- Destroy 1 on the one selected row of the Destroy decor view, then the name in
+-- what is left. Pressing it again and again takes one copy each time.
+local function _paintDestroyAndName(row, ed)
+    local right = _nameRight(ed)
+    local shown = ed.inStoredMode and ed.pickState == "only" and ed.destroyableCount > 0
+    row._destroyBtn:SetShown(shown)
+    if shown then
+        row._destroyBtn:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+        right = right + DESTROY_W + 4
     end
-    row._fitFs:SetText(ed.fit .. "/" .. ed.fitOf)
-    row._fitFs:Show()
-    row._nameFs:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT_FIT, 0)
+    row._nameFs:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+end
+
+local function _paintShownEdges(row, on)
+    for _, line in ipairs(row._shownEdges) do line:SetShown(on) end
 end
 
 -- A Best first heading ("Fits 3 of 4 (11)"): the label alone, in the accent colour.
@@ -174,56 +225,29 @@ local function _paintBandRow(row, ed)
     row._checkIcon:Hide()
     row._craftStar:Hide()
     row._fitFs:Hide()
+    row._destroyBtn:Hide()
+    _paintShownEdges(row, false)
     for i = 1, 3 do row._droplets[i]:Hide() end
 end
 
--- Left = select, right = favorite toggle. The handlers are file-level and read the
+-- Left = select (HDG.DecorPicks), right = favorite toggle. The handlers are file-level and read the
 -- row's current data off the frame (row._ed): rows are rewired on every paint, and
 -- two closures per paint were garbage on every scroll and refill (memory plan
 -- 2026-10-19 sec 6).
 local function _onDecorLeftClick(row)
-    local ed = row._ed
-    local itemID = ed.itemID
-    -- Ctrl-click queues the item's recipe (decor rows carry no recipeID,
-    -- so resolve it via the Professions reverse index); non-craftable
-    -- decor toasts a "no recipe" note instead. Shift-click links the item
-    -- in chat (active editbox, or opens chat). A plain click selects.
-    -- Ctrl-Shift-click destroys one stored copy of THIS row's variant with
-    -- no dialog (Soul, Discord 2026-09-19: "hover, hold ctrl+shift and
-    -- brrrr"). Checked first: it is also a Ctrl-click.
-    if IsControlKeyDown() and IsShiftKeyDown() then
-        DecorController:_DestroyOneFromRow(itemID, ed.variantKey, ed.name)
-        return
-    end
-    if IsControlKeyDown() then
-        local rid = HDG.StaticData.Recipes:Get(itemID) and itemID
-        if rid then
-            HDG.UI.QueueRecipe(rid, itemID, ed.name)
-        else
-            HDG.Log:Info("queue", ed.name .. " has no recipe")
-        end
-        return
-    end
-    if IsShiftKeyDown() then
-        HDG.UI.LinkItem(itemID)
-        return
-    end
-    -- selectedItemID drives the detail pane (base item data); the
-    -- separate selectedVariantKey drives the list highlight + the dyed
-    -- model preview (which specific owned variant was clicked).
-    CH.Mechanics.SetUITransientView("decor", "selectedItemID", itemID)
-    CH.Mechanics.SetUITransientView("decor", "selectedVariantKey", ed.variantKey)
+    HDG.DecorPicks.Click(row._ed)
 end
 
+-- A row's right-click and the detail pane's Favorite button.
 -- Toast reads state BEFORE dispatch (sync Store; order matters).
+local function _toggleFavorite(itemID, name)
+    local wasFav = HDG.Store:GetState().account.favorites[itemID]  -- exception(false-positive): top-level controller read
+    HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.FAVORITE_TOGGLE, payload = { itemID = itemID } })
+    HDG.Log:Info("decor_action", (wasFav and "Unfavorited: " or "Favorited: ") .. name)
+end
+
 local function _onDecorRightClick(row)
-    local ed = row._ed
-    local wasFav = HDG.Store:GetState().account.favorites[ed.itemID]  -- exception(false-positive): top-level controller read
-    HDG.Store:Dispatch({
-        type    = HDG.Constants.ACTIONS.FAVORITE_TOGGLE,
-        payload = { itemID = ed.itemID },
-    })
-    HDG.Log:Info("decor_action", (wasFav and "Unfavorited: " or "Favorited: ") .. ed.name)
+    _toggleFavorite(row._ed.itemID, row._ed.name)
 end
 
 local function _wireDecorClicks(row, ed)
@@ -244,6 +268,8 @@ local function _paintDecorRow(row, ed)
     _paintName(row, ed)
     _paintDroplets(row, ed)
     _paintFit(row, ed)
+    _paintDestroyAndName(row, ed)
+    _paintShownEdges(row, ed.pickState == "shown")
     _paintFavAndCount(row, ed)
     _paintCheckmark(row, ed)
     if row._craftStar then
@@ -297,7 +323,7 @@ HDG.Rows:Register("decorRow", {
         layout     = _layoutDecorRow,
         paint      = _paintDecorRow,
         laidOutTag = "_decorLaidOut",
-        selectable = true,
+        selectedFn = function(ed) return ed.pickState ~= nil end,   -- stamped by the list (StampPicks)
         wire       = _wireDecorClicks,
         resetText  = { "_nameFs" },
         reset      = function(row)
@@ -309,6 +335,8 @@ HDG.Rows:Register("decorRow", {
             if row._fitFs     then row._fitFs:Hide()     end
             -- pre-layout: _droplets nil until _layoutDecorRow runs on a fresh slot.
             if row._droplets then for i = 1, 3 do row._droplets[i]:Hide() end end
+            if row._destroyBtn then row._destroyBtn:Hide() end
+            if row._shownEdges then _paintShownEdges(row, false) end
         end,
     }),
     -- variantKey = itemID:<variant>|base (stamped by decor.items); itemID alone collides for variant rows.
@@ -533,19 +561,16 @@ end
 
 -- ===== Destroy runs (Modules/HDGR_DestroyQueue.lua) =========================
 -- The queue sends and confirms. This controller starts runs, paints the dialog
--- from session.destroying, and when a run ends clears a selection it emptied and
--- closes the dialog. DecorController._destroyTarget = the row the running
--- destroy belongs to, for that selection rule.
+-- from session.destroying, and when a run ends drops a row it emptied from the
+-- selection and closes the dialog. DecorController._destroyTarget = the row the
+-- running destroy belongs to, for that rule.
 
--- Did the run empty the very row that is selected? Only then does the
--- selection go: an emptied row drops out of the Stored list, and the row taking
--- its place would read as selected. Another item, another variant of the same
--- item, or copies left over (a Ctrl-Shift-click taking one of five) are the
--- player's selection to keep -- and a run outlasts the click by seconds.
-local function _emptiedSelectedRow(target)
+-- Did the run empty its row? Only then does the row leave the selection: it drops
+-- out of the Stored list. Copies left over (Destroy 1 taking one of five) are the
+-- player's selection to keep, as is any other row -- a run outlasts the click by
+-- seconds.
+local function _emptiedRow(target)
     local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller read, not a row factory
-    if HDG.Selectors:Call("decor.selectedItemID", state, {}) ~= target.itemID then return false end
-    if HDG.Selectors:Call("decor.selectedVariantKey", state, {}) ~= target.variantKey then return false end
     local _, left = HDG.Selectors:Call("decor.destroyTarget", state, {})(target.itemID, target.variantKey)
     return (left or 0) == 0  -- exception(nullable): no catalog row left = nothing left
 end
@@ -576,16 +601,13 @@ function DecorController:_StartDestroy(target, count)
     return true
 end
 
--- The run ended (session.destroying went nil): clear a selection it emptied and
+-- The run ended (session.destroying went nil): drop a row it emptied and
 -- close the dialog. Hiding the dialog re-enters OnHide -> DestroyQueue:Stop,
 -- which finds no run and does nothing.
 function DecorController:_OnDestroyEnded()
     local target = self._destroyTarget
     self._destroyTarget = nil
-    if target and _emptiedSelectedRow(target) then
-        CH.Mechanics.SetUITransientView("decor", "selectedItemID", nil)
-        CH.Mechanics.SetUITransientView("decor", "selectedVariantKey", nil)
-    end
+    if target and _emptiedRow(target) then HDG.DecorPicks.Drop(target.itemID, target.variantKey) end
     if _destroyDialog then _destroyDialog:Hide() end
 end
 
@@ -597,7 +619,7 @@ function DecorController:_OnDestroyProgress(payload)
     C_Timer.After(0, function() DecorController:_OnDestroyEnded() end)
 end
 
--- Subscribed at file load, like the quantity picker's: a Ctrl-Shift-click run
+-- Subscribed at file load, like the quantity picker's: a Destroy 1 run
 -- has no dialog, and its end still has to be handled whether or not the main
 -- window was ever built.
 HDG.Store:Subscribe(function(actionType, _, action)
@@ -606,7 +628,7 @@ HDG.Store:Subscribe(function(actionType, _, action)
     end
 end)
 
--- The browser's Ctrl-Shift-click: one copy of the clicked row's own variant, no
+-- The selected row's Destroy 1: one copy of that row's own variant, no
 -- dialog. Same gate as the Destroy button (Stored filter on), the same target
 -- rule (decor.destroyTarget) and the same queue, so it logs and confirms the same
 -- way. Clicking faster than the game confirms adds to the running destroy for
@@ -642,7 +664,7 @@ local function ShowDestroyStepperDialog(sel)
     if not _destroyDialog then _destroyDialog = buildDestroyDialog() end
     local f  = _destroyDialog
     -- A run is going: bring its counter back rather than start a second one.
-    -- Paint first: a run started by Ctrl-Shift-click never painted this dialog,
+    -- Paint first: a run started by Destroy 1 never painted this dialog,
     -- and an old paint shows a live Destroy button whose click would Stop the run.
     if HDG.DestroyQueue:IsRunning() then refreshDestroyDialog(); f:Show(); f:Raise(); return end
     local st = _destroyState
@@ -678,12 +700,11 @@ local function ShowDestroyStepperDialog(sel)
     f:Show(); f:Raise()
 end
 
--- Keyboard nav: host:SelectByArrow handles selection + ScrollToElementData.
-
 function DecorController:Wire(rootFrame)
     local searchBox = HDG.UI.WireSearchBox(rootFrame, "decorPanel.search", "decor", "searchQuery")
 
     self:_wireListBox(rootFrame)
+    HDG.DecorPicks.Wire(rootFrame)
     self:_wireFilterStrip(rootFrame)
     self:_wireFilterChips(rootFrame)
 
@@ -708,6 +729,8 @@ function DecorController:Wire(rootFrame)
     end
 
     self:_wireCart(rootFrame)
+    self:_wireFavorite(rootFrame)
+    self:_wireLinkAndQueue(rootFrame)
     self:_wireVendorNav(rootFrame)
     self:_wireQuestSteps(rootFrame)
     self:_wireVendorHyperlink(rootFrame)
@@ -746,7 +769,7 @@ function DecorController:_wireVendorHyperlink(rootFrame)
     HDG.UI.WireHyperlinkHost(rootFrame, "decorDetailPanel.itemSource", _onVendorLinkClick, _onVendorLinkEnter)
 end
 
--- List box: arrow-key navigation + SelectionBehaviorMixin store-sync.
+-- List box: arrow keys, and the selection stamped on its rows from the Store.
 function DecorController:_wireListBox(rootFrame)
     local listBox = HDG.UI.W(rootFrame, "decorPanel.list")
     if listBox and listBox.EnableKeyboard then
@@ -757,21 +780,18 @@ function DecorController:_wireListBox(rootFrame)
                     return
                 end
                 self:SetPropagateKeyboardInput(false)
-                local ed = self.SelectByArrow and self:SelectByArrow(key)
-                -- Best first's headings are not decor: step over one. A heading is
-                -- always followed by a decor, so one more step lands on a row.
-                if ed and ed.isBand then ed = self:SelectByArrow(key) end   -- exception(nullable): an empty list has no row to step to
-                if ed and ed.itemID then
-                    CH.Mechanics.SetUITransientView("decor", "selectedItemID", ed.itemID)
-                    CH.Mechanics.SetUITransientView("decor", "selectedVariantKey", ed.variantKey)
-                end
+                HDG.DecorPicks.Step(key == "DOWN" and 1 or -1)
             end)
     end
 
-    -- SelectionBehaviorMixin sync. Highlight syncs on variantKey (variant rows share an itemID).
+    -- By variantKey: a decor's dyed rows share its itemID.
     if listBox and listBox.WireStoreSelectionSync then
         listBox:WireStoreSelectionSync("session.ui.decor.selectedVariantKey",
-            function(ed, key) return key ~= nil and ed.variantKey == key end)
+            function(ed, key) return key ~= nil and ed.variantKey == key end,
+            function()
+                local states = HDG.Selectors:Call("decor.pickStates", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read, not a row factory
+                return function(ed) return states[ed.variantKey] end
+            end)
     end
 end
 
@@ -854,12 +874,33 @@ function DecorController:_wireNoteBox(rootFrame)
         "itemID", "NOTE_CLEAR", "NOTE_SET")
 end
 
--- + Cart: the selected item onto the shopping list with no vendor (its "(any vendor)" group).
+-- + Shopping list: the selected item onto the shopping list with no vendor (its "(any vendor)" group).
 function DecorController:_wireCart(rootFrame)
     HDG.UI.OnClick(rootFrame, "decorDetailPanel.cartBtn", function()
         local item = HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller click, not a row factory
         if not item then return end  -- exception(nullable): no item selected, or its catalog row not loaded
         CH.Mechanics.AddToShoppingList(item.itemID, nil, "decor cart")
+    end)
+end
+
+-- Link and Queue recipe, for the selected piece.
+function DecorController:_wireLinkAndQueue(rootFrame)
+    local function selected()
+        return HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller click, not a row factory
+    end
+    HDG.UI.OnClick(rootFrame, "decorDetailPanel.linkBtn", function()
+        HDG.UI.LinkItemInChat(selected().itemID)
+    end)
+    HDG.UI.OnClick(rootFrame, "decorDetailPanel.queueBtn", function()
+        local item = selected()
+        HDG.UI.QueueRecipe(item.itemID, item.itemID, item.name)
+    end)
+end
+
+function DecorController:_wireFavorite(rootFrame)
+    HDG.UI.OnClick(rootFrame, "decorDetailPanel.favoriteBtn", function()
+        local item = HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller click, not a row factory
+        _toggleFavorite(item.itemID, item.name)
     end)
 end
 

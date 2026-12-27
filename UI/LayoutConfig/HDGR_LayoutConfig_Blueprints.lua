@@ -107,7 +107,7 @@ LC.sections["blueprintsListPanel.footerRow"] = {
 -- once Refresh joined it.
 LC.widgets["blueprintsListPanel.linkBtn"] = {
     tooltip = { recipe = "BlueprintLink" }, kind = "button", ["in"] = "blueprintsListPanel.footerRow",
-    font = "body", text = "locale:BP_LINK_LONG", width = 96, height = 22, order = 3,
+    font = "body", text = "locale:COMMON_LINK_LONG", width = 96, height = 22, order = 3,
     binding = { enabled = "blueprints.hasSelection" },
 }
 LC.widgets["blueprintsListPanel.footerSpacer"] = {
@@ -330,7 +330,7 @@ LC.sections["blueprintsDetailPanel.actions"] = {
 }
 LC.widgets["blueprintsDetailPanel.routeBtn"] = {
     tooltip = { recipe = "BlueprintRoute" }, kind = "button", ["in"] = "blueprintsDetailPanel.actions",
-    font = "body", text = "locale:BP_ROUTE_SHOPPING", width = 120, height = 22, order = 5,
+    font = "body", text = "locale:COMMON_ADD_SHOPPING", width = 120, height = 22, order = 5,
     binding = { enabled = "blueprints.hasSelection" },
 }
 LC.widgets["blueprintsDetailPanel.setBtn"] = {
@@ -539,7 +539,7 @@ LC.widgets["blueprintsLibraryPanel.inspectBtn"] = {
 }
 LC.widgets["blueprintsLibraryPanel.linkBtn"] = {
     tooltip = { recipe = "BlueprintLink" }, kind = "button", ["in"] = "blueprintsLibraryPanel.detailActions",
-    font = "body", text = "locale:BP_LINK_LONG", width = "fill", height = 22, order = 10,
+    font = "body", text = "locale:COMMON_LINK_LONG", width = "fill", height = 22, order = 10,
 }
 -- Slack between the two harmless buttons and the one that removes something.
 LC.widgets["blueprintsLibraryPanel.actionsGap"] = {

@@ -70,9 +70,9 @@ Selectors:Register("config.scanButtonLabel", {
     fn = function(state)
         local s = state.session.prices
         if s.scanning then
-            return string.format("Scanning... %d/%d", s.scanFound or 0, s.scanTotal or 0)
+            return HDG.Locale:Get("MOG_SCANNING"):format(s.scanFound or 0, s.scanTotal or 0)
         end
-        return "Refresh from AH"
+        return HDG.Locale:Get("MOG_REFRESH_FROM_AH")
     end,
 })
 

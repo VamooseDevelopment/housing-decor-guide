@@ -451,8 +451,8 @@ Selectors:Register("decor.matchingRows", {
         "decor.destroyableCount",
         "decor.isFavorite",
         "decor.craftableState",
-        -- decor.selectedItemID retired: selection highlight owned by
-        -- SelectionBehaviorMixin; clicks no longer invalidate the items list.
+        -- Not the selection: the list stamps it on its rows (decor.pickStates), so a
+        -- click never rebuilds the list.
     },
     fn = function(state, ctx)
         local all = Selectors:Call("decor.allItems", state, ctx)
@@ -526,12 +526,145 @@ Selectors:Register("decor.selectedItemID", {
     end,
 })
 -- Which variant row is selected ("itemID:variantIdentifier" or "itemID:base").
--- Drives list highlight + dyed model preview.
+-- Drives the dyed model preview; the list's highlight is decor.pickStates.
 Selectors:Register("decor.selectedVariantKey", {
     memoized = true,
     reads = {"session.ui.decor.selectedVariantKey"},
     fn = function(state, ctx)
         return state.session.ui.decor.selectedVariantKey or nil
+    end,
+})
+
+-- ===== The selection ========================================================
+-- The selected rows: { { itemID, variantKey } }, one or several (DECOR_SELECT,
+-- DECOR_PICK). A piece's undyed row and its dyed stacks are rows of their own.
+Selectors:Register("decor.picks", {
+    reads = {"session.ui.decor.picks"},
+    fn = function(state, ctx) return state.session.ui.decor.picks end,
+})
+
+-- Several picked: the list and the shared buttons take the detail cards' place.
+Selectors:Register("decor.hasManyPicks", {
+    calls = {"decor.picks"},
+    fn = function(state, ctx) return #Selectors:Call("decor.picks", state, ctx) > 1 end,
+})
+Selectors:Register("decor.showPieceCards", {
+    calls = {"decor.hasManyPicks"},
+    fn = function(state, ctx) return not Selectors:Call("decor.hasManyPicks", state, ctx) end,
+})
+
+-- { [variantKey] = state } for the list's rows: "only" = the one selected row,
+-- "shown" = of several, the one in the preview, "picked" = any other of them.
+Selectors:Register("decor.pickStates", {
+    memoized = true,
+    calls = {"decor.picks", "decor.selectedVariantKey"},
+    fn = function(state, ctx)
+        local picks = Selectors:Call("decor.picks", state, ctx)
+        local shown = Selectors:Call("decor.selectedVariantKey", state, ctx)
+        local out = {}
+        for _, pick in ipairs(picks) do out[pick.variantKey] = "picked" end
+        if shown then out[shown] = #picks > 1 and "shown" or "only" end
+        return out
+    end,
+})
+
+-- The picks' card: one row per pick, by name, with its main source's tag.
+Selectors:Register("decor.pickRows", {
+    memoized = true,
+    calls = {"decor.picks"},
+    reads = {"session.resolvers.catalog.tick", "account.config.scheme", "account.config.locale"},
+    fn = function(state, ctx)
+        local out = {}
+        for _, pick in ipairs(Selectors:Call("decor.picks", state, ctx)) do
+            local row = HDG.HousingCatalogObserver:GetRow(pick.itemID)
+            if row then   -- exception(nullable): the catalog is cold
+                local kind = HDG.Constants.SOURCE_KIND_BY_DONOR[row.sourceType]
+                out[#out + 1] = {
+                    itemID = pick.itemID, variantKey = pick.variantKey,
+                    name = row.name or "?",   -- exception(boundary): the catalog can answer a row before its name
+                    chip = kind and HDG.Format.SourceChip(kind.key) or "",
+                }
+            end
+        end
+        table.sort(out, function(a, b)
+            if a.name ~= b.name then return a.name < b.name end
+            return a.variantKey < b.variantKey
+        end)
+        return out
+    end,
+})
+
+-- What the shared buttons act on: each decor once, however many of its dyed
+-- stacks are picked.
+Selectors:Register("decor.pickedItemIDs", {
+    memoized = true,
+    calls = {"decor.picks"},
+    fn = function(state, ctx)
+        local seen, out = {}, {}
+        for _, pick in ipairs(Selectors:Call("decor.picks", state, ctx)) do
+            if not seen[pick.itemID] then
+                seen[pick.itemID] = true
+                out[#out + 1] = pick.itemID
+            end
+        end
+        return out
+    end,
+})
+-- Those of them a recipe makes.
+Selectors:Register("decor.pickedCraftIDs", {
+    memoized = true,
+    calls = {"decor.pickedItemIDs", "decor.craftableState"},
+    fn = function(state, ctx)
+        local craftable, out = Selectors:Call("decor.craftableState", state, ctx), {}
+        for _, itemID in ipairs(Selectors:Call("decor.pickedItemIDs", state, ctx)) do
+            if craftable(itemID) ~= HDG.Constants.RECIPE_STATE.NotARecipe then out[#out + 1] = itemID end
+        end
+        return out
+    end,
+})
+Selectors:Register("decor.hasPickedCraft", {
+    calls = {"decor.pickedCraftIDs"},
+    fn = function(state, ctx) return #Selectors:Call("decor.pickedCraftIDs", state, ctx) > 0 end,
+})
+Selectors:Register("decor.picksAllFavorite", {
+    calls = {"decor.pickedItemIDs", "decor.isFavorite"},
+    fn = function(state, ctx)
+        local isFavorite = Selectors:Call("decor.isFavorite", state, ctx)
+        for _, itemID in ipairs(Selectors:Call("decor.pickedItemIDs", state, ctx)) do
+            if not isFavorite(itemID) then return false end
+        end
+        return true
+    end,
+})
+
+local function _withCount(text, itemIDs) return ("%s (%d)"):format(text, #itemIDs) end
+
+Selectors:Register("decor.picksTitle", {
+    calls = {"decor.picks"},
+    reads = {"account.config.locale"},
+    fn = function(state, ctx)
+        return HDG.Locale:Get("DECOR_PICKS_TITLE"):format(#Selectors:Call("decor.picks", state, ctx))
+    end,
+})
+Selectors:Register("decor.picksCartText", {
+    calls = {"decor.pickedItemIDs"},
+    reads = {"account.config.locale"},
+    fn = function(state, ctx)
+        return _withCount(HDG.Locale:Get("COMMON_ADD_SHOPPING"), Selectors:Call("decor.pickedItemIDs", state, ctx))
+    end,
+})
+Selectors:Register("decor.picksFavoriteText", {
+    calls = {"decor.pickedItemIDs", "decor.favoriteButtonText"},
+    fn = function(state, ctx)
+        return _withCount(Selectors:Call("decor.favoriteButtonText", state, ctx),
+            Selectors:Call("decor.pickedItemIDs", state, ctx))
+    end,
+})
+Selectors:Register("decor.picksQueueText", {
+    calls = {"decor.pickedCraftIDs"},
+    reads = {"account.config.locale"},
+    fn = function(state, ctx)
+        return _withCount(HDG.Locale:Get("DECOR_QUEUE_RECIPES"), Selectors:Call("decor.pickedCraftIDs", state, ctx))
     end,
 })
 
@@ -542,8 +675,8 @@ Selectors:Register("decor.selectedVariantKey", {
 -- entryVariantID DestroyEntry takes and the stored copies of THAT variant: the
 -- base entry's aggregate destroyableInstanceCount is off by one, and a destroy
 -- through the base entry never touches dyed copies. nil when the catalog has no
--- row. ONE rule for the detail panel's Destroy button and the browser's
--- Ctrl-Shift-click, so the two can never disagree about which copies go.
+-- row. ONE rule for the detail panel's Destroy button and the selected
+-- row's Destroy 1, so the two can never disagree about which copies go.
 Selectors:Register("decor.destroyTarget", {
     reads = {"session.resolvers.catalog.tick"},
     fn = function(state, ctx)
@@ -642,12 +775,30 @@ Selectors:Register("decor.hasSelectedItem", {
     end,
 })
 
--- True when the selected decor is sold by a vendor -> + Map / + Way are shown.
+-- True when the selected decor is sold by a vendor -> Map / Waypoint are shown.
 Selectors:Register("decor.selectedItemHasVendor", {
     calls = {"decor.selectedItem"},
     fn = function(state, ctx)
         local sel = Selectors:Call("decor.selectedItem", state, ctx)
         return sel ~= nil and sel.hasVendor
+    end,
+})
+
+-- True when a recipe makes the selected decor -> Queue recipe is shown.
+Selectors:Register("decor.selectedItemIsCraftable", {
+    calls = {"decor.selectedItemID", "decor.craftableState"},
+    fn = function(state, ctx)
+        local id = Selectors:Call("decor.selectedItemID", state, ctx)
+        return id ~= nil and Selectors:Call("decor.craftableState", state, ctx)(id) ~= HDG.Constants.RECIPE_STATE.NotARecipe
+    end,
+})
+
+-- The Link button: "Link" beside Map and Waypoint, "Link in chat" where it has room.
+Selectors:Register("decor.linkButtonText", {
+    calls = {"decor.selectedItemHasVendor"},
+    reads = {"account.config.locale"},
+    fn = function(state, ctx)
+        return HDG.Locale:Get(Selectors:Call("decor.selectedItemHasVendor", state, ctx) and "COMMON_LINK" or "COMMON_LINK_LONG")
     end,
 })
 
@@ -744,7 +895,7 @@ Selectors:Register("decor.selectedItem.itemID", {
     end,
 })
 
--- Source label: chip-style [VEND] / [QST] / [PROF] + name + "(detail)".
+-- Source label: chip-style [VENDOR] / [QUEST] / [CRAFTED] + name + "(detail)".
 -- Consistent with sourceLine rendering across every detail-panel source surface.
 Selectors:Register("decor.selectedItem.sourceLabel", {
     reads = {"account.config.scheme"},
@@ -998,8 +1149,6 @@ Selectors:Register("decor.selectedItem.note", {
 -- (decor.previewInfo removed: model preview dispatcher resolves selectedItemID
 --  -> previewInfo at the UI seam where the Blizzard catalog API call belongs.)
 
--- (decor.countLabel retired: no widget bound after decorPanel.count -> decor.headerLabel.)
-
 -- Rich header: "1557/1958 (79%)" + "  *  M shown" when any filter is active.
 Selectors:Register("decor.headerDenominator", {
     memoized = true,
@@ -1045,7 +1194,7 @@ Selectors:Register("decor.listSummary", {
     end,
 })
 
-Selectors:Register("decor.headerLabel", {
+Selectors:Register("decor.countLabel", {
     calls = {"decor.headerDenominator", "decor.ownedCount", "decor.filterActive", "decor.listSummary"},
     fn = function(state, ctx)
         local denom = Selectors:Call("decor.headerDenominator", state, ctx)
@@ -1069,6 +1218,16 @@ Selectors:Register("decor.headerLabel", {
             out = out .. " + " .. sum.dyedRows .. " dyed"
         end
         return out
+    end,
+})
+
+-- The line under the list: the count, and how many are selected once it is several.
+Selectors:Register("decor.headerLabel", {
+    calls = {"decor.countLabel", "decor.hasManyPicks", "decor.picksTitle"},
+    fn = function(state, ctx)
+        local count = Selectors:Call("decor.countLabel", state, ctx)
+        if not Selectors:Call("decor.hasManyPicks", state, ctx) then return count end
+        return count .. ", " .. Selectors:Call("decor.picksTitle", state, ctx)
     end,
 })
 
@@ -1130,6 +1289,21 @@ Selectors:Register("decor.isFavorite", {
     fn = function(state, ctx)
         local favs = state.account.favorites
         return function(itemID) return favs[itemID] == true end
+    end,
+})
+
+-- The detail pane's Favorite button: the list's heart beside the word, lit when it is one.
+Selectors:Register("decor.selectedItemIsFavorite", {
+    calls = {"decor.selectedItemID", "decor.isFavorite"},
+    fn = function(state, ctx)
+        local id = Selectors:Call("decor.selectedItemID", state, ctx)
+        return id ~= nil and Selectors:Call("decor.isFavorite", state, ctx)(id)
+    end,
+})
+Selectors:Register("decor.favoriteButtonText", {
+    reads = {"account.config.locale"},
+    fn = function()
+        return ("|A:%s:12:12|a %s"):format(HDG.Constants.FAVORITE_ATLAS, HDG.Locale:Get("DECOR_FAVORITE_BTN"))
     end,
 })
 
@@ -1648,7 +1822,7 @@ Selectors:Register("decor.filterChips", {
         -- Clear all closes the strip, beside the filters it clears (owner
         -- 2026-11-22): the strip's own button is a row away from the chips.
         if #chips > 0 then
-            chips[#chips + 1] = { clearAll = true, label = HDG.Locale:Get("DECOR_CLEAR_ALL") }
+            chips[#chips + 1] = { clearAll = true, label = HDG.Locale:Get("COMMON_CLEAR_ALL") }
         end
         return chips
     end,
@@ -1737,10 +1911,12 @@ Selectors:Register("decor.fortune.entry", {
 -- for non-special items.
 -- It gives way to the Destroy button: the card above has no room for that and the
 -- vendor's note, and a player destroying a copy is not collecting fortunes to buy one.
+-- It belongs to one piece, so it goes with the piece's cards while several are picked.
 Selectors:Register("decor.fortune.visible", {
-    calls = {"decor.fortune.entry", "decor.showDestroyButton"},
+    calls = {"decor.fortune.entry", "decor.showDestroyButton", "decor.showPieceCards"},
     fn = function(state, ctx)
         return Selectors:Call("decor.fortune.entry", state, ctx) ~= nil
+            and Selectors:Call("decor.showPieceCards", state, ctx)
             and not Selectors:Call("decor.showDestroyButton", state, ctx)
     end,
 })

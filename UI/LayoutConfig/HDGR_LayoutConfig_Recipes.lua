@@ -302,7 +302,7 @@ LC.widgets["recipesStripPanel.toolbarSpacer"] = {
 LC.widgets["recipesStripPanel.runClear"] = {
     tooltip = false,
     kind = "button", ["in"] = "recipes.profStrip", font = "small",
-    text = "locale:REC_CLEAR_ALL", width = "auto", height = 22, order = 30, variant = "tertiary",
+    text = "locale:COMMON_CLEAR", width = "auto", height = 22, order = 30, variant = "tertiary",
     visible = "recipes.runVisible",
 }
 
@@ -376,7 +376,7 @@ LC.widgets["recipesListPanel.search"] = {
 LC.widgets["recipesListPanel.resetFilters"] = {
     tooltip = false,
     kind = "button", ["in"] = "recipes.filterBar", font = "small",
-    text = "locale:COMMON_RESET", width = "auto", height = 22, order = 20, variant = "tertiary",
+    text = "locale:COMMON_CLEAR_ALL", width = "auto", height = 22, order = 20, variant = "tertiary",
 }
 LC.widgets["recipesListPanel.list"] = {
     tooltip = false,

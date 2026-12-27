@@ -313,8 +313,8 @@ Selectors:DefineEnumOver("recipes.isDepth", "recipes.materialsDepth",
 Selectors:Register("recipes.materialsGroupingLabel", {
     calls = {"recipes.materialsGrouping"},
     fn = function(state, ctx)
-        return Selectors:Call("recipes.materialsGrouping", state, ctx) == "byRecipe"
-            and "By Recipe" or "Totals"
+        return HDG.Locale:Get(Selectors:Call("recipes.materialsGrouping", state, ctx) == "byRecipe"
+            and "REC_GROUP_BY_RECIPE" or "REC_GROUP_TOTALS")
     end,
 })
 -- Depth radio options: {text,value} menu-item shape for radioGroup. Not memoized (2 items, trivial).

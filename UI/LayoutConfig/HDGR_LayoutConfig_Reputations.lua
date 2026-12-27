@@ -186,7 +186,7 @@ LC.widgets["reputationsListPanel.blankSpacerL"] = {
 LC.widgets["reputationsListPanel.resetFilters"] = {
     tooltip = false,
     kind = "button", ["in"] = "reputations.blankActions", font = "caption",
-    text = "locale:COMMON_RESET", width = "auto", height = 20, order = 20, variant = "chip",
+    text = "locale:COMMON_CLEAR_ALL", width = "auto", height = 20, order = 20, variant = "chip",
 }
 LC.widgets["reputationsListPanel.blankSpacerR"] = {
     tooltip = false,

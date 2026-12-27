@@ -76,17 +76,42 @@ function Mech.SelectVendor(npcID, name, zone)
     Mech.SetUITransientView("acquisition", "selectedRecipeItemID", nil)
 end
 
+-- The Decor list's one selected row; both nil = nothing selected. A click, the arrow
+-- keys, Clear and a jump from another window all come through here. Several rows:
+-- HDG.DecorPicks.
+function Mech.SelectDecor(itemID, variantKey)
+    Mech.Dispatch(HDG.Constants.ACTIONS.DECOR_SELECT, { itemID = itemID, variantKey = variantKey })
+end
+
+-- Is there a list to add to? Says so when there is not.
+local function _hasShoppingList(surface)
+    if Mech.GetState().account.activeShoppingListId ~= "" then return true end
+    HDG.Log:Warn("shopping", "No active shopping list -- open the Shopping tab to create one (" .. surface .. ")")
+    return false
+end
+
 -- Add to Cart, from any tab: one of the item onto the active shopping list. npcID
 -- files it under that vendor; nil, under "(any vendor)" (the Shopping selector's
 -- grouping). `surface` names the button in the no-list warning, so a report says
 -- which one was pressed.
 function Mech.AddToShoppingList(itemID, npcID, surface)
-    if Mech.GetState().account.activeShoppingListId == "" then
-        HDG.Log:Warn("shopping", "No active shopping list -- open the Shopping tab to create one (" .. surface .. ")")
-        return
-    end
+    if not _hasShoppingList(surface) then return end
     Mech.Dispatch(HDG.Constants.ACTIONS.SHOPPING_ITEM_ADD, { itemID = itemID, npcID = npcID, qty = 1 })
     HDG.Log:Success("shopping", HDG.UI.ItemName(itemID) .. " added to shopping list")
+end
+
+-- One of each onto the active shopping list. What is on it already, from any vendor,
+-- is left as it is: adding a filter's decor again must not double the list.
+function Mech.AddAllToShoppingList(itemIDs, surface)
+    if not _hasShoppingList(surface) then return end
+    local listed, new = HDG.Selectors:Call("shopping.activeListItemIDs", Mech.GetState(), {}), {}
+    for _, itemID in ipairs(itemIDs) do
+        if not listed[itemID] then new[#new + 1] = itemID end
+    end
+    if #new > 0 then Mech.Dispatch(HDG.Constants.ACTIONS.SHOPPING_ITEMS_ADD, { itemIDs = new }) end
+    local already = #itemIDs - #new
+    HDG.Log:Success("shopping", "Added " .. #new .. " decor to your shopping list"
+        .. (already > 0 and (", " .. already .. " already on it") or ""))
 end
 
 -- Delete a design version (a what-if layout), with a confirm. Shared by the
@@ -197,8 +222,7 @@ end
 -- Stored filters that could leave that row out.
 function Mech.JumpToDecor(itemID)
     _openViewReset("decor")
-    Mech.SetUITransientView("decor", "selectedItemID", itemID)
-    Mech.SetUITransientView("decor", "selectedVariantKey", tostring(itemID) .. ":base")
+    Mech.SelectDecor(itemID, tostring(itemID) .. ":base")
 end
 
 -- Decor Quests deep-link (the Quest Tracker's Open in HDG): the tab on what the tracker

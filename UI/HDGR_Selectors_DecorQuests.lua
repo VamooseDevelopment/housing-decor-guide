@@ -973,7 +973,7 @@ Selectors:Register("decorQuests.countLabel", {
 })
 
 -- The empty list's sentence. A search that finds nothing under the chip says where its matches
--- are: the same search on All with Hide collected off. None there either: the filters' sentence.
+-- are: the same search on All with Uncollected off. None there either: the filters' sentence.
 function Search.presetName(value)
     for _, p in ipairs(HDG.Constants.DQ_PRESETS) do
         if p.value == value then return L(p.key) end
@@ -1170,17 +1170,9 @@ function Repeats.questText(m, P)
     return L("DQ_KIND_REPEATABLE")
 end
 
--- The quest's title in the client's language: the catalog's own "Quest:" line when the
--- row has one, else the game's quest cache, else the index's enUS name (the game can
--- refuse to load any quest, and which ones moves from day to day), else its number.
-local function _questTitle(q, catalogName)
-    return catalogName or HDG.QuestNameResolver:GetTitle(q) or HDG.StaticData.DecorQuests:Title(q)   -- exception(nullable): uncached until QUEST_TITLES_RESOLVED; a quest the index does not ship has no name
-        or L("DQ_QUEST_N"):format(q)
-end
-
 -- Line 2: "<line> - <zone>" for a chain, "<quest> - <zone>" for the rest.
 local function _whereText(m)
-    local what = m.lineName or _questTitle(m.q, m.questName)   -- exception(optional): solo decor have no line
+    local what = m.lineName or HDG.QuestNameResolver:TitleOf(m.q, m.questName)   -- exception(optional): solo decor have no line
     local zone = _zoneName(m.map)
     if not zone or zone == what then return what end   -- exception(nullable): no map, no zone; a line named after its zone says it once (review C8)
     return what .. " - " .. zone
@@ -1452,7 +1444,7 @@ local function _infoRow(m, P, ctx)
         for _, id in ipairs(m.twins or {}) do row.firstBy = row.firstBy or ctx.completions[id] end   -- exception(optional): most decor quests have no twin
     end
     if not m.repeats and _questDone(row.state) then   -- done: the zone line names the quest that unlocked it (owner 10-30)
-        local by = L("DQ_UNLOCKED_BY"):format(_questTitle(m.q, m.questName))
+        local by = L("DQ_UNLOCKED_BY"):format(HDG.QuestNameResolver:TitleOf(m.q, m.questName))
         row.zone = row.zone == "" and by or by .. " - " .. row.zone
     end
     return row
@@ -1591,7 +1583,7 @@ local function _stepRow(sub, s, ctx)
     local isCur, ms = s.num == sub.cur, sub.rewards[s.q]
     local inLog = s.cat ~= "done" and HDG.QuestNameResolver:IsOnQuest(s.q)
     local row = { kind = "step", key = sub.prefix .. s.i, num = s.num, cat = s.cat, leadIn = s.leadIn,
-                  title = _questTitle(s.q, ms and ms[1].questName), isCur = isCur, inLog = inLog,   -- exception(optional): only a decor quest has a catalog name
+                  title = HDG.QuestNameResolver:TitleOf(s.q, ms and ms[1].questName), isCur = isCur, inLog = inLog,   -- exception(optional): only a decor quest has a catalog name
                   rewards = ms and _rewardTexts(ms, ctx) }   -- exception(optional): most steps reward no decor
     row.who, row.whoLines = Place.ladderWho(sub, s, ctx.me.side, inLog)
     if s.cat ~= "done" then row.way = _questWay(inLog, s.q, _startOf(sub, s, ctx.me.side), row.title) end
@@ -1711,7 +1703,7 @@ local function _decorTrackLadder(m, ctx)
 end
 
 local function _stepTitleOf(lad, s)
-    return _questTitle(s.q, s.num == lad.rwAt and lad.m.questName or nil)   -- exception(optional): only a decor quest has a catalog name
+    return HDG.QuestNameResolver:TitleOf(s.q, s.num == lad.rwAt and lad.m.questName or nil)   -- exception(optional): only a decor quest has a catalog name
 end
 
 -- The step to head for (_questWay): greyed when no spot is known, its tip saying so (why) --
@@ -1986,7 +1978,7 @@ end
 local function _soloRows(out, m, ctx)
     out[#out + 1] = { kind = "section", key = "section", label = L("DQ_THE_QUEST"), sub = "" }
     local inLog = HDG.QuestNameResolver:IsOnQuest(m.q)
-    local row = { kind = "quest", key = "quest", title = _questTitle(m.q, m.questName),
+    local row = { kind = "quest", key = "quest", title = HDG.QuestNameResolver:TitleOf(m.q, m.questName),
                   state = ctx.P.state[m.decorID], stateText = Repeats.questText(m, ctx.P),
                   note = m.kind == TREASURE_GROUP and L("DQ_TREASURE_NOTE") or nil }   -- exception(optional): only a treasure hunt carries a note
     row.who, row.whoLines = Place.ladderWho({}, { q = m.q, map = m.map }, ctx.me.side, inLog)
@@ -2108,7 +2100,7 @@ end
 -- quest can still be played (never lock a player out, 10-26), then who else sells it.
 local function _missingRow(m, ctx)
     local v = _vendorOfDecor(m, ctx)
-    local text = L("DQ_MISSING_WHY"):format(_questTitle(m.q, m.questName),
+    local text = L("DQ_MISSING_WHY"):format(HDG.QuestNameResolver:TitleOf(m.q, m.questName),
         L(ctx.P.here[m.decorID] and "DQ_MISSING_HERE" or "DQ_MISSING_WARBAND"), m.name)
     if v then text = text .. " " .. L("DQ_MISSING_ALSO_SOLD"):format(v.name, v.zone or "?") end   -- exception(nullable): a vendor the augment has no zone for
     return _vendorCard("missing", L("DQ_MISSING_TITLE"), text, "error", v)
@@ -2186,7 +2178,7 @@ end
 -- does (owner 10-30).
 local function _chainDetail(e, ctx)
     local far, lead, ms, rewards = e.far, _chainTrackTarget(e, ctx), {}, {}
-    local sub = _questDone(e.state) and L("DQ_UNLOCKED_BY"):format(_questTitle(far.q, far.questName))
+    local sub = _questDone(e.state) and L("DQ_UNLOCKED_BY"):format(HDG.QuestNameResolver:TitleOf(far.q, far.questName))
         or L("DQ_CHAIN_LAST_STEP"):format(#ctx.P.steps[far.decorID])
     local out = { { kind = "section", key = "c:head", label = L("DQ_CHAIN_DECOR_HEAD"):format(#e.ms),
                     sub = sub, track = _decorTrack(lead, ctx) } }

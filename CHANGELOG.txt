@@ -1,3 +1,50 @@
+## [3.56.0] - 2026-12-27 (December 2026)
+
+### Added
+- Select several decor in the Decor tab's list. Ctrl-click adds a decor to the selection or takes it
+  off, Shift-click selects everything from the last click to here, and Ctrl-Shift-click adds that
+  range to what you have. "Select all" above the list takes everything your filters show. The
+  selection stays when you change the filters; a plain click or Clear drops it. On a Mac, Cmd works
+  like Ctrl.
+- With several selected, their list takes the place of the details, with buttons for all of them:
+  "+ Shopping list" adds one of each and skips what is already on your list, "Favorite" adds them to
+  your favorites, "My tags" puts your own tags on them or takes them off, and "Queue recipes" queues
+  those you can craft.
+- A Favorite button on a decor's details in the Decor tab, lit while the decor is a favorite.
+  Right-clicking a decor in the list still does the same.
+
+### Changed
+- What Ctrl, Shift and Ctrl-Shift clicks used to do in the Decor tab's list now has buttons. "Link in
+  chat" and "Queue recipe" are on the selected decor's details. With Destroy decor on, "Destroy 1" is
+  on the selected row and destroys one stored copy each time you press it, without asking first.
+- The same button now has the same name on every tab: "Clear all" clears the filters, "Clear pins"
+  takes Housing Decor Guide's pins off the map (it was an "X"), "Map" and "Waypoint" are the two
+  ways to a vendor, "+ Shopping list" was "+ Cart", and "Uncollected" shows only decor you don't
+  have.
+- Each page's title is now its name in the sidebar: Shop by Vendor, Find Decor, Decor and Optimizer.
+  In the sidebar, Zone is now Zone Scanner and Shopping is Shopping List. Filtered Sets are called
+  Smart Sets everywhere.
+- Source tags are spelled out: [QUEST], [VENDOR], [CRAFTED], [EVENT] and [TREASURE].
+- Source tags in a decor's details keep their colors when you own the decor. They used to turn grey.
+- Midnight's and Shadowlands' purples, and the Housing theme's red, are lighter, so they can be read
+  on the stone panels.
+- More of the text follows your game's language, such as the titles and hints on the Vendors,
+  Optimizer and House pages.
+
+### Fixed
+- When the game is not in English, decor now shows its vendors, prices and reputation requirements.
+  Most were missing, so Shop by Vendor listed 76 vendors instead of over 300. Works in German, French,
+  Spanish, Italian, Portuguese, Russian, Korean and Chinese. Vendor and zone names show in English.
+- The Shopping List was empty, with an error in chat, when it held decor that needs a quest and the
+  game was not in English. It opens again and names the quest. Thanks to dosheon for the report.
+- A price in gold and silver counted the silver as gold: Sethraliss Priest's Pillow showed 2 gold + 50
+  gold. It now shows 2 gold 50 silver.
+- The Optimizer's two material settings now say what they do: "Ignore Mat Cost" ranks crafts by sale
+  price alone, "Subtract Mat Cost" takes off what the missing materials cost. They were called "Use
+  Owned Mats" and "Buy Mats from AH", and the first never limited the plan to materials you own.
+- In Recipe Sources, "Add missing to cart" is now "Send to Auctionator", which is what it does.
+- Find Decor's search box no longer asks for a vendor's name.
+
 ## [3.55.0] - 2026-12-22 (December 2026)
 
 ### Added

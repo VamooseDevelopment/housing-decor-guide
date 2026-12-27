@@ -1209,12 +1209,7 @@ function C:_LinkInChat()
     if not code then return end  -- exception(nullable): nothing selected
     local link = HDG.BlueprintObserver:GetHyperlink(code)
     if not link then return end  -- exception(nullable): hyperlink may be unavailable
-    local CFU = _G.ChatFrameUtil
-    if CFU and CFU.GetActiveWindow and CFU.GetActiveWindow() then  -- exception(boundary): Blizzard chat API
-        CFU.InsertLink(link)
-    elseif CFU and CFU.OpenChat then
-        CFU.OpenChat(link)
-    end
+    HDG.UI.LinkInChat(link)
 end
 
 HDG.Controllers:Register("blueprints", C)

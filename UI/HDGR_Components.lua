@@ -3971,51 +3971,20 @@ function HDG.UI:ScrollBox(parent, opts)
         return match
     end
 
-    -- Arrow-key navigation with wrap-around. Returns the newly-selected ed
-    -- or nil if the provider is empty. Caller dispatches its own Store
-    -- update with the returned ed (the behavior-side selection already
-    -- happened atomically; Store-side dispatch then re-syncs us via
-    -- WireStoreSelectionSync, which is a no-op because ed is unchanged).
-    -- Scrolls the new selection into view with AlignNearest: the default
-    -- alignment is AlignCenter, which re-centred the list on EVERY keypress
-    -- even when the row was already visible. Replaces hand-rolled
-    -- navigateList helpers.
-    --
-    -- Wrap policy: at the first item, Up jumps to the last; at the last
-    -- item, Down jumps to the first. Matches HDG_DecorPreviewTab legacy
-    -- behaviour. Pass wrap=false to disable.
-    function host:SelectByArrow(direction, wrap)
-        local b = self.selectionBehavior
-        if not b then return nil end
-        local sb = self.scrollBox
-        if not (sb and sb.HasDataProvider and sb:HasDataProvider()) then return nil end
-        local provider = sb:GetDataProvider()
-        if not provider or provider:GetSize() == 0 then return nil end
-        if wrap == nil then wrap = true end   -- arg default: wrap on unless caller passes false
-        local ed
-        if not b:HasSelection() then
-            -- Nothing selected -- prime with first item regardless of direction.
-            ed = provider:Find(1)
-            if ed then b:SelectElementData(ed) end
-        elseif direction == "down" or direction == "DOWN" then
-            if wrap and b:IsLastElementDataSelected() then
-                ed = provider:Find(1)
-                if ed then b:SelectElementData(ed) end
-            else
-                ed = b:SelectNextElementData()
-            end
-        elseif direction == "up" or direction == "UP" then
-            if wrap and b:IsFirstElementDataSelected() then
-                ed = provider:Find(provider:GetSize())
-                if ed then b:SelectElementData(ed) end
-            else
-                ed = b:SelectPreviousElementData()
-            end
-        end
-        if ed then
-            sb:ScrollToElementData(ed, ScrollBoxConstants.AlignNearest, 0, true)
-        end
-        return ed
+    -- A list that holds several picks: stamp each row's `pickState` from
+    -- `stateOf(ed)` (nil = not picked) and repaint the rows in view once. The
+    -- SelectionBehavior would repaint per row, and Select all is 2,000 of them.
+    -- Returns the row `isFocus` names, or nil when it is filtered out.
+    function host:StampPicks(stateOf, isFocus)
+        if not self.provider then return nil end   -- exception(nullable): a closed window's list holds no rows
+        local changed, focus = false, nil
+        self.provider:ForEach(function(ed)
+            local pickState = stateOf(ed)
+            if ed.pickState ~= pickState then ed.pickState, changed = pickState, true end
+            if isFocus(ed) then focus = ed end
+        end)
+        if changed then self.scrollBox:ReinitializeFrames() end
+        return focus
     end
 
     -- Bind the SelectionBehavior to a Store-tracked id. Wires both seams:
@@ -4040,8 +4009,11 @@ function HDG.UI:ScrollBox(parent, opts)
     -- Caller pins the returned subscribe token to a frame's lifetime via
     -- the host frame itself (the closure keeps `host` alive; teardown
     -- happens when the addon unloads).
-    function host:WireStoreSelectionSync(statePath, matchFn)
-        if not (self.selectionBehavior and statePath and matchFn) then return end
+    -- `pickStates` (optional) makes it a list of several picks: called per sync, it
+    -- returns the stateOf(ed) StampPicks reads, and statePath's id is the pick the
+    -- preview shows. An action that retains the scroll (DECOR_PICK) reveals nothing.
+    function host:WireStoreSelectionSync(statePath, matchFn, pickStates)
+        if not ((self.selectionBehavior or pickStates) and statePath and matchFn) then return end
         local function read()
             local node = HDG.Store:GetState()
             for segment in statePath:gmatch("[^.]+") do
@@ -4050,22 +4022,24 @@ function HDG.UI:ScrollBox(parent, opts)
             end
             return node
         end
-        local function sync(invalidation)   -- nil on the provider re-push seam
+        local function sync(invalidation, actionType)   -- both nil on the provider re-push seam
             local id = read()
             local predicate = function(ed) return matchFn(ed, id) end
-            local match = self:SyncSelection(predicate)
+            local match
+            if pickStates then match = self:StampPicks(pickStates(), predicate)
+            else match = self:SyncSelection(predicate) end
             if not match then return end
-            if id ~= self._revealedSelectionID or _invalidationNames(invalidation, statePath) then
-                self._revealedSelectionID = id
-                HDG.UI.QueueSelectionReveal(self, predicate)
-            end
+            if id == self._revealedSelectionID and not _invalidationNames(invalidation, statePath) then return end
+            self._revealedSelectionID = id
+            if pickStates and actionType and HDG.Store:GetActionMeta(actionType).retainsScroll then return end
+            HDG.UI.QueueSelectionReveal(self, predicate)
         end
         -- (a) Hook the provider-swap path. hooksecurefunc on the host method.
         hooksecurefunc(self, "SetItems", function() sync(nil) end)
         hooksecurefunc(self, "Refresh", function() sync(nil) end)
         -- (b) Store invalidation path. HDG.Paths.MatchesAny handles "*" too.
-        self._selectionStoreToken = HDG.Store:Subscribe(function(_, invalidation)
-            if HDG.Paths.MatchesAny({ statePath }, invalidation) then sync(invalidation) end
+        self._selectionStoreToken = HDG.Store:Subscribe(function(actionType, invalidation)
+            if HDG.Paths.MatchesAny({ statePath }, invalidation) then sync(invalidation, actionType) end
         end)
     end
 

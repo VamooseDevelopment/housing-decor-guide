@@ -106,7 +106,7 @@ end
 -- string in would keep serving the old language after a locale switch.
 local GROUP_LABEL_KEY = {
     loose     = "STY_LANDING_LOOSE",          -- shared with the Browse fold: same fold, same words
-    smartsets = "COMP_GROUP_FILTERED_SETS",
+    smartsets = "COMP_GROUP_SMART_SETS",
 }
 local function _groupLabel(ed)
     local key = GROUP_LABEL_KEY[ed.groupKey]
@@ -114,7 +114,7 @@ local function _groupLabel(ed)
     return ed.displayName
 end
 
--- Group row (a category, the loose fold, or Filtered Sets): header band, text
+-- Group row (a category, the loose fold, or Smart Sets): header band, text
 -- chevron, member count, click folds. Unlike the plain header row it takes mouse.
 local function _paintGroupRow(row, ed)
     row._dividerTex:Hide()

@@ -684,6 +684,7 @@ end
 -- resolved yet, or resolved under a preference that no longer applies:
 --   DECOR_CATALOG_READY     -- the sweep that makes resolution possible at all
 --   SHOPPING_ITEM_ADD       -- an item wishlisted from any surface while we're open
+--   SHOPPING_ITEMS_ADD      -- several at once, from the Decor tab's selection
 --   SHOPPING_LIST_IMPORT    -- an import/re-import REPLACES the list record, so
 --                              entries arrive unresolved (npcID 0 decodes to nil)
 --   SHOPPING_SET_NEIGHBORHOOD -- re-resolve under the new preference
@@ -696,6 +697,7 @@ end
 local ENRICH_ON = {
     DECOR_CATALOG_READY       = true,
     SHOPPING_ITEM_ADD         = true,
+    SHOPPING_ITEMS_ADD        = true,
     SHOPPING_LIST_IMPORT      = true,
     SHOPPING_SET_NEIGHBORHOOD = true,
     SHOPPING_LIST_ACTIVATE    = true,

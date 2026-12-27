@@ -247,6 +247,11 @@ local function NewDecorSessionUI()
         -- { [variantKey] = stored count } the Destroy decor list sorts by once the
         -- player destroys from it (DECOR_PIN_STORED_SORT); nil = sort by live counts.
         pinnedSortCounts = nil,
+        -- The selected rows, in the order they were picked: { { itemID, variantKey } }.
+        -- selectedItemID / selectedVariantKey are the one the preview and the title
+        -- show. pickAnchor is the row a Shift-click measures from.
+        picks           = {},
+        pickAnchor      = nil,
     }
 end
 
@@ -2677,6 +2682,68 @@ HDG.Actions:Register{ name = "DECOR_SET_SEARCH",
     -- ===== Favorites (G2) ====================================================
     end }
 
+-- ===== Decor selection =====================================================
+-- One row (DECOR_SELECT) or several (DECOR_PICK). The picks outlast a filter
+-- change, so a selection can be built from several filters in turn.
+local DECOR_PICK_PATHS = {
+    "session.ui.decor.picks", "session.ui.decor.pickAnchor",
+    "session.ui.decor.selectedItemID", "session.ui.decor.selectedVariantKey",
+}
+
+HDG.Actions:Register{ name = "DECOR_SELECT",
+    persists = false, combatUnsafe = false,
+    invalidates = DECOR_PICK_PATHS,
+    reduce = function(state, payload)
+        local decor = state.session.ui.decor
+        local key = payload.variantKey   -- exception(nullable): an empty payload clears the selection
+        decor.picks = key and { { itemID = payload.itemID, variantKey = key } } or {}
+        decor.pickAnchor, decor.selectedVariantKey, decor.selectedItemID = key, key, payload.itemID
+    end }
+
+-- `picks` with `rows` left out, then put back at the end when `add`: a row is
+-- never in there twice.
+local function _pickRows(picks, rows, add)
+    local named, out = {}, {}
+    for _, row in ipairs(rows) do named[row.variantKey] = true end
+    for _, pick in ipairs(picks) do
+        if not named[pick.variantKey] then out[#out + 1] = pick end
+    end
+    if not add then return out end
+    for _, row in ipairs(rows) do
+        out[#out + 1] = { itemID = row.itemID, variantKey = row.variantKey }
+    end
+    return out
+end
+
+local function _pickByKey(picks, key)
+    for _, pick in ipairs(picks) do
+        if pick.variantKey == key then return pick end
+    end
+end
+
+HDG.Actions:Register{ name = "DECOR_PICK",
+    persists = false, combatUnsafe = false,
+    retainsScroll = true,   -- picked from the list or its card: neither may move under the mouse
+    invalidates = DECOR_PICK_PATHS,
+    reduce = function(state, payload)
+        local decor = state.session.ui.decor
+        local before = payload.op == "set" and {} or decor.picks
+        decor.picks = _pickRows(before, payload.rows, payload.op ~= "remove")
+        -- The preview keeps its piece while that piece is still picked.
+        local shown = _pickByKey(decor.picks, payload.focus or decor.selectedVariantKey) or decor.picks[1] or {}
+        decor.selectedItemID, decor.selectedVariantKey = shown.itemID, shown.variantKey
+        if payload.anchor then decor.pickAnchor = payload.anchor end
+    end }
+
+HDG.Actions:Register{ name = "FAVORITES_SET",
+    persists = true, combatUnsafe = false,
+    invalidates = { "account.favorites" },
+    reduce = function(state, payload)
+        for _, itemID in ipairs(payload.itemIDs) do
+            state.account.favorites[itemID] = payload.on or nil
+        end
+    end }
+
 HDG.Actions:Register{ name = "FAVORITE_TOGGLE",
     persists = true, combatUnsafe = false,
             invalidates = { "account.favorites" },
@@ -2804,36 +2871,49 @@ HDG.Actions:Register{ name = "VENDOR_NOTE_CLEAR",
     -- ===== Crafting queue + history ==============================
     end }
 
+local function _queueRecipe(state, payload)
+    local q   = state.account.craft.queue
+    local qty = payload.qty or 1   -- exception(boundary): slash-command dispatcher may omit qty for default-1 add
+    -- Coalesce into an existing row with the same recipeID so repeated
+    -- Add clicks accumulate qty instead of producing duplicate rows.
+    -- Matches HDG's queue semantics + keeps the byRecipe materials view
+    -- from showing the same recipe twice. Same recipeID = same craft;
+    -- sessionKey is a tiebreaker for cross-reload disambiguation only.
+    local merged = false
+    for _, row in ipairs(q) do
+        if row.recipeID == payload.recipeID then
+            row.requested = (row.requested or 0) + qty  -- exception(false-positive): requested accumulator lazy-init
+            row.remaining = (row.remaining or 0) + qty  -- exception(boundary): queue row from SVars may lack remaining
+            merged = true
+            break
+        end
+    end
+    if not merged then
+        q[#q + 1] = {
+            recipeID   = payload.recipeID,
+            itemID     = payload.itemID,
+            requested  = qty,
+            remaining  = qty,
+            source     = payload.source,
+            ts         = (_G.time and _G.time()) or 0,
+            sessionKey = payload.sessionKey,   -- reviewer C8: cross-reload disambiguator
+        }
+    end
+end
+
 HDG.Actions:Register{ name = "CRAFT_QUEUE_ADD",
     persists = true, combatUnsafe = false,
-            invalidates = { "account.craft.queue" },
+    invalidates = { "account.craft.queue" },
+    reduce = _queueRecipe }
+
+-- One of each, in one step: a refresh per recipe would stall on a long selection.
+-- A decor's recipe goes by the decor's own itemID.
+HDG.Actions:Register{ name = "CRAFT_QUEUE_ADD_ALL",
+    persists = true, combatUnsafe = false,
+    invalidates = { "account.craft.queue" },
     reduce = function(state, payload)
-        local q   = state.account.craft.queue
-        local qty = payload.qty or 1   -- exception(boundary): slash-command dispatcher may omit qty for default-1 add
-        -- Coalesce into an existing row with the same recipeID so repeated
-        -- Add clicks accumulate qty instead of producing duplicate rows.
-        -- Matches HDG's queue semantics + keeps the byRecipe materials view
-        -- from showing the same recipe twice. Same recipeID = same craft;
-        -- sessionKey is a tiebreaker for cross-reload disambiguation only.
-        local merged = false
-        for _, row in ipairs(q) do
-            if row.recipeID == payload.recipeID then
-                row.requested = (row.requested or 0) + qty  -- exception(false-positive): requested accumulator lazy-init
-                row.remaining = (row.remaining or 0) + qty  -- exception(boundary): queue row from SVars may lack remaining
-                merged = true
-                break
-            end
-        end
-        if not merged then
-            q[#q + 1] = {
-                recipeID   = payload.recipeID,
-                itemID     = payload.itemID,
-                requested  = qty,
-                remaining  = qty,
-                source     = payload.source,
-                ts         = (_G.time and _G.time()) or 0,
-                sessionKey = payload.sessionKey,   -- reviewer C8: cross-reload disambiguator
-            }
+        for _, itemID in ipairs(payload.itemIDs) do
+            _queueRecipe(state, { recipeID = itemID, itemID = itemID })
         end
     end }
 
@@ -5440,31 +5520,43 @@ HDG.Actions:Register{ name = "SHOPPING_TOGGLE_EXPANDED",
         end
     end }
 
+local function _addShoppingItem(state, payload)
+    local listID = payload.listID or state.account.activeShoppingListId
+    local list = state.account.vendorShoppingLists[listID]
+    if list then
+        -- Coalesce: same (itemID, npcID) tuple bumps qty instead of
+        -- producing a duplicate row.
+        local merged
+        for _, entry in ipairs(list.items) do
+            if entry.itemID == payload.itemID and entry.npcID == payload.npcID then
+                entry.qty = (entry.qty or 1) + (payload.qty or 1)
+                merged = true
+                break
+            end
+        end
+        if not merged then
+            list.items[#list.items + 1] = {
+                itemID  = payload.itemID,
+                npcID   = payload.npcID,   -- nil = wishlist
+                qty     = payload.qty or 1,  -- exception(boundary): Shopping ADD may omit qty default-1
+                addedAt = time(),
+            }
+        end
+    end
+end
+
 HDG.Actions:Register{ name = "SHOPPING_ITEM_ADD",
     persists = true, combatUnsafe = false,
-            invalidates = { "account.vendorShoppingLists" },
+    invalidates = { "account.vendorShoppingLists" },
+    reduce = _addShoppingItem }
+
+-- One of each onto the active list, in one step (as CRAFT_QUEUE_ADD_ALL).
+HDG.Actions:Register{ name = "SHOPPING_ITEMS_ADD",
+    persists = true, combatUnsafe = false,
+    invalidates = { "account.vendorShoppingLists" },
     reduce = function(state, payload)
-        local listID = payload.listID or state.account.activeShoppingListId
-        local list = state.account.vendorShoppingLists[listID]
-        if list then
-            -- Coalesce: same (itemID, npcID) tuple bumps qty instead of
-            -- producing a duplicate row.
-            local merged
-            for _, entry in ipairs(list.items) do
-                if entry.itemID == payload.itemID and entry.npcID == payload.npcID then
-                    entry.qty = (entry.qty or 1) + (payload.qty or 1)
-                    merged = true
-                    break
-                end
-            end
-            if not merged then
-                list.items[#list.items + 1] = {
-                    itemID  = payload.itemID,
-                    npcID   = payload.npcID,   -- nil = wishlist
-                    qty     = payload.qty or 1,  -- exception(boundary): Shopping ADD may omit qty default-1
-                    addedAt = time(),
-                }
-            end
+        for _, itemID in ipairs(payload.itemIDs) do
+            _addShoppingItem(state, { itemID = itemID })
         end
     end }
 
@@ -6540,7 +6632,7 @@ HDG.Resolver:Register{ name = "bag", facade = "BagObserver",
 
 -- Quest completion. QuestNameResolver:IsComplete (this character) and
 -- IsCompleteOnAccount (the warband) read live quest APIs; bumped on QUEST_TURNED_IN
--- so [QUST] checkmarks repaint live. Method-scoped: the completion facades on the
+-- so [QUEST] checkmarks repaint live. Method-scoped: the completion facades on the
 -- (shared) QuestNameResolver module.
 HDG.Resolver:Register{ name = "questStatus",
     facade = { { module = "QuestNameResolver", method = "IsComplete" },
@@ -6565,7 +6657,8 @@ HDG.Resolver:Register{ name = "questObjectives",
 -- for a cold one; bumped once per batch of arrivals (a long ladder opened cold
 -- brings several batches, hence noisy).
 HDG.Resolver:Register{ name = "questTitles",
-    facade = { module = "QuestNameResolver", method = "GetTitle" },
+    facade = { { module = "QuestNameResolver", method = "GetTitle" },
+               { module = "QuestNameResolver", method = "TitleOf" } },
     actions = { { name = "QUEST_TITLES_RESOLVED", noisy = true } } }
 
 -- Achievement earned. HDG.AchievementObserver:IsEarned reads the live API;

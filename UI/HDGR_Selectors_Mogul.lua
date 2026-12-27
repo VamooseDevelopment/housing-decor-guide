@@ -304,8 +304,8 @@ Selectors:Register("mogul.title", {
         local subView = state.session.ui.mogul.subView
         if subView == "goblin" then return "Goblin" end
         local plan = Selectors:Call("mogul.plan", state, ctx)
-        if #plan.rows == 0 then return "Mogul" end
-        return string.format("Mogul (%d crafts planned)", plan.totals.crafts)
+        if #plan.rows == 0 then return HDG.Locale:Get("MOG_OPTIMIZER_TITLE") end
+        return HDG.Locale:Get("MOG_OPTIMIZER_TITLE_N"):format(plan.totals.crafts)
     end,
 })
 
@@ -344,16 +344,16 @@ Selectors:Register("mogul.totalsLabel", {
     fn = function(state, ctx)
         local t = Selectors:Call("mogul.plan", state, ctx).totals
         if t.crafts == 0 then
-            return "No crafts planned -- no lumber, no learned recipes, or filters too tight."
+            return HDG.Locale:Get("MOG_NO_CRAFTS")
         end
         local mode = state.session.ui.mogul.mode
         if mode == "collection" then
-            return string.format("New appearances: %d  |  Mat cost: %s",
+            return HDG.Locale:Get("MOG_TOTALS_COLLECTION"):format(
                 t.uniqueDiscoveries, moneyOrUnknown(t.matSpend))
         end
         -- Plain text: widget applies Theme:ColorCode at render time. Revenue counts
         -- planned crafts only, and the planner never picks one without a sale price.
-        return string.format("Revenue (mats free): +%s     Net profit (mats bought): %s",
+        return HDG.Locale:Get("MOG_TOTALS_PROFIT"):format(
             moneyText(t.revenue), signedMoney(t.netProfit))
     end,
 })
@@ -917,10 +917,10 @@ Selectors:Register("mogul.matsTitle", {
     calls = {"mogul.plan"},
     fn = function(state, ctx)
         local list = Selectors:Call("mogul.plan", state, ctx).shoppingList
-        if #list == 0 then return "Reagents to buy: none" end
+        if #list == 0 then return HDG.Locale:Get("MOG_MATS_NONE") end
         -- One unpriced line makes the total unknown (a sum without it reads as the price).
         local total = 0
         for _, m in ipairs(list) do total = total and m.totalCost and total + m.totalCost end
-        return string.format("Reagents to buy: %d items, total %s", #list, moneyOrUnknown(total))
+        return HDG.Locale:Get("MOG_MATS_TITLE"):format(#list, moneyOrUnknown(total))
     end,
 })
