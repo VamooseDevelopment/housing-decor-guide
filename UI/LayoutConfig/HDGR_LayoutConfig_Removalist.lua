@@ -10,15 +10,16 @@
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- ===== View =================================================================
 
 LC.window.views.removalist = {
     controllers = { "removalist" },
-    width    = "auto",
-    height   = "auto",
-    columns  = { 140, 280, 280, 240 },   -- list trimmed ("Plot N" is short); maps wide; info column holds the key text
-    rows     = { 340, 150 },
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { 140, "fill", "fill", 240 },   -- plot list | two maps | info column
+    rows     = { "fill", 150 },
     cells = {
         list    = { col = 1, row = 1, colSpan = 1, rowSpan = 2 },
         srcMap  = { col = 2, row = 1, colSpan = 1, rowSpan = 1 },

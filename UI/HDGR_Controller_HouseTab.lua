@@ -1513,15 +1513,25 @@ end
 -- row frame that shows the same widgets again repaints the same cells, and one
 -- that is handed a different row of the dashboard hides the cells it no longer
 -- shows and builds only the ones it has never shown. Nothing is ever orphaned.
-local function _paintDashboardRow(row, ed)
+local _paintDashboardRow
+
+-- The picker takes its width from the dashboard, so a row can narrow while it is
+-- on screen, and its cells are sized from the row at paint: paint it again.
+local function _repaintAtNewWidth(row, width)
+    if row._dashEd and width ~= row._dashPaintedW then _paintDashboardRow(row, row._dashEd) end
+end
+
+function _paintDashboardRow(row, ed)
     if not row._dashLaidOut then
         row._dashLaidOut = true
         HDG.Theme:Register(row, "RowChrome")
+        row:HookScript("OnSizeChanged", _repaintAtNewWidth)
     end
 
     -- Cell sizing: subtract actual gap budget for THIS row (one gap per join), divide by 3.
     -- Result: every row's last cell aligns to the panel right edge.
     local rowW       = row:GetWidth() or 0  -- exception(boundary): frame geometry nil before first layout
+    row._dashEd, row._dashPaintedW = ed, rowW
     local rowH       = ed.height or 100  -- exception(optional): row height 100px fallback when def omits defaultHeight
     local numCells   = #ed.cells
     local gapBudget  = math.max(0, numCells - 1) * CELL_GAP
@@ -1547,6 +1557,7 @@ end
 -- A row going back to the pool hides its cells and keeps them: the next
 -- element it shows reuses whatever widgets it shares.
 local function _resetDashboardRow(row)
+    row._dashEd = nil   -- a pooled row's size changes paint nothing
     _kitBegin(row)
     _kitEnd(row)
 end

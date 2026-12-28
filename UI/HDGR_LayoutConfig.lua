@@ -38,9 +38,7 @@ local STATUS_RAIL_HEIGHT = 22   -- Bottom-row status surface
 local NAV_WIDTH = 150           -- sidebar width (spec section 5)
 
 HDG.LayoutConfig = {
-    -- Public re-exports of the chrome heights. Selectors that build
-    -- dynamic row arrays (mogul.dynamicRows) read these so the view
-    -- specs + the dynamic overrides share a single source of truth.
+    -- Public re-exports of the chrome sizes. A screen's own size is Constants.SCREEN.
     -- All layout dimensions live in LayoutConfig.
     CHROME_HEIGHT      = CHROME_HEIGHT,
     STATUS_RAIL_HEIGHT = STATUS_RAIL_HEIGHT,
@@ -231,6 +229,7 @@ HDG.LayoutConfig.windows = {
         -- top/bottom = chrome + status rail. left = sidebar nav. fill = active view.
         -- Close button lives inside chrome strip; no corner slot needed.
         slots = { top = "chrome", bottom = "status", left = "nav", fill = "@view" },
+        slotVisible = { left = "nav.isShown" },   -- the Decor screen's Full view takes its room
     },
 }
 

@@ -195,7 +195,6 @@ end
 -- reveal queue (UI.QueueSelectionReveal).
 function Mech.JumpToVendor(npcID, name, zone)
     _openViewReset("acquisition")
-    Mech.SetUITransientView("acquisition", "viewMode", "vendor")
     Mech.SelectVendor(npcID, name, zone)
 end
 

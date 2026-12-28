@@ -4,28 +4,23 @@
 -- after the main UI/HDGR_LayoutConfig.lua has assembled the base table.
 --
 -- Mogul tab: two sub-views (mogul / goblin).
--- dynamicColumns: 700 default; widens to 950 when TSM active in Goblin.
--- dynamicRows: body row grows 600->650 when a Goblin row is expanded.
+-- dynamicColumns: as wide as every other screen; wider when TSM is active in Goblin.
 --
 -- Dynamic widget blocks:
 --   mogulPanel.goblinProf_All + mogulPanel.goblinProf_<name>  (PROFESSION_DATA 1-9)
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- ===== View ==================================================================
--- 700 default; TSM+Goblin widens to 950 for the 4 extra columns.
--- Existing 7 columns stay fixed-anchored so they don't shift between widths.
-
 LC.window.views.mogul = {
     controllers = { "mogul" },
-    width    = "auto",       -- 4 + 700 + 4 = 708 (default)
-    height   = "auto",
-    columns  = { 700 },
+    width    = "auto",       -- SCREEN.WIDTH; wider for Goblin's TSM columns
+    height   = SCREEN.HEIGHT,
+    columns  = { SCREEN.PANEL_WIDTH },
     dynamicColumns = "mogul.dynamicColumns",
-    rows     = { 600 },      -- 600 baseline (matches mogul.dynamicRows) so the nav fills
-    -- Goblin row-expand grows body 600->650 to surface material-breakdown (mogul.dynamicRows).
-    dynamicRows = "mogul.dynamicRows",
+    rows     = { "fill" },
     cells    = {
         body   = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
     },
@@ -217,7 +212,7 @@ LC.sections["mogul.goblinStatusBar"] = {
     layout = "horizontal",
     height = 14, order = 30,
 }
--- Detail panel: visible when a row is expanded; body row grows via mogul.dynamicRows.
+-- Detail panel: visible when a row is expanded; the list above gives up the height.
 LC.sections["mogul.goblinDetailPanel"] = {
     ["in"] = "mogul.subView_goblin",
     layout = "vertical",
@@ -479,8 +474,8 @@ LC.widgets["mogulPanel.goblinCol_name"] = {
     tooltip = false,
     kind = "button", ["in"] = "mogul.goblinColumnHeader",
     font = "small", variant = "tertiary",
-    -- width=220 so header chain aligns with the row factory's fixed-anchor chain.
-    width = 220, height = 16, order = 10,
+    -- Takes the spare width; the rows' anchor (GOBLIN_GRID.PCT_RIGHT) follows from it.
+    width = "fill", height = 16, order = 10,
     binding = { text = "goblin.sortHeader_name", active = "goblin.sortActive_name" },
 }
 LC.widgets["mogulPanel.goblinCol_lumber"] = {
@@ -535,7 +530,7 @@ LC.widgets["mogulPanel.goblinCol_ah"] = {
     width = 40, height = 16, order = 81,
     binding = { text = "goblin.sortHeader_ahQty", active = "goblin.sortActive_ahQty" },
 }
--- TSM columns: visible-bound to goblin.isTSMActive; collapse when TSM absent -> window narrows to 745.
+-- TSM columns: visible-bound to goblin.isTSMActive; collapse when TSM absent.
 LC.widgets["mogulPanel.goblinCol_tsmMin"] = {
     tooltip = { recipe = "GoblinTsmServer" },
     kind = "button", ["in"] = "mogul.goblinColumnHeader",

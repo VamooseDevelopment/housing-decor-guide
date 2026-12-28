@@ -8,16 +8,17 @@
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- ===== View ==================================================================
 -- Re-ordering columns = swap the cells map only.
 
 LC.window.views.recipes = {
     controllers = { "recipes" },
-    width    = "auto",       -- 854
-    height   = "auto",       -- chrome + status now come from the window's slots
-    columns  = { 320, 300, 320 },   -- list / queue / materials (profs moved to the strip)
-    rows     = { 30, 570 },         -- static fallback; recipes.gridRows overrides (strip auto-grows w/ wrapped chips, body absorbs)
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { 320, "fill", 320 },   -- list | queue | materials
+    rows     = { 30, "fill" },   -- static fallback; recipes.gridRows overrides (the strip grows with wrapped chips)
     dynamicRows = "recipes.gridRows",
     cells    = {
         strip     = { col = 1, row = 1, colSpan = 3, rowSpan = 1 },

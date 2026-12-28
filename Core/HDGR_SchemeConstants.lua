@@ -61,6 +61,7 @@ local FONT_BODY    = _baseFont
 local FONT_SMALL   = _baseFont
 
 local DEFAULT_FONTS = {
+    title        = { file = FONT_HEADING, size = 22, flags = "" },
     heading      = { file = FONT_HEADING, size = 16, flags = "" },
     subheading   = { file = FONT_HEADING, size = 13, flags = "" },
     body         = { file = FONT_BODY,    size = 12, flags = "" },
@@ -1096,6 +1097,7 @@ Palettes.Housing = function()
     p.chrome = {
         windowBg     = "housing-dashboard-bg-activity",         -- main window background
         windowBorder = "housing-simple-wood-frame",             -- full-window carved-wood frame overlay
+        pictureFrame = "housing-wood-frame",                    -- carved corners over the Decor screen's large picture
         titleBand    = "catalog-nav-bg-primary",                -- title strip (Skinner rotates 90deg)
         headerSign   = "housing-woodsign",                      -- panel-header wood sign
         navPanel     = "housing-basic-panel--stone-background", -- sidebar stone column

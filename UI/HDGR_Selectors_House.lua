@@ -25,19 +25,6 @@ Selectors:Register("houseTab.pickerOpen", {
     fn    = function(state) return state.session.ui.houseTab.pickerOpen end,
 })
 
--- Dynamic columns: dashboard always 840px; picker column (320) appears when open.
--- Column removed (not hidden) on close so chrome/status colSpan cells shrink.
--- Column-collapse-via-visible doesn't work because they mark col 2 live via colSpan.
-Selectors:Register("house.viewColumns", {
-    reads = {"session.ui.houseTab.pickerOpen"},
-    fn = function(state)
-        if state.session.ui.houseTab.pickerOpen then
-            return { 840, 320 }
-        end
-        return { 840 }
-    end,
-})
-
 Selectors:Register("houseTab.designMode", {
     reads = {"session.ui.houseTab.designMode"},
     fn    = function(state) return state.session.ui.houseTab.designMode end,

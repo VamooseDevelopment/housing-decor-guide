@@ -1,7 +1,7 @@
 -- HDG.DecorController
 -- ============================================================================
--- Decor browser: filter strip (top chips, toggles, search, tag slots),
--- decorRow factory, note editbox, variant swatches, wishlist + destroy dialog.
+-- The Decor screen's list and filters: the decorRow factory, the set buttons, ticks and
+-- chips, the note's box, and the Destroy dialog.
 
 HDG = HDG or {}
 HDG.DecorController = HDG.DecorController or {}
@@ -61,8 +61,8 @@ local function _layoutDecorRow(row)
     HDG.TooltipEngine:Attach(row, HDG.TooltipRecipes.DecorRow)
 
     local fav = row:CreateTexture(nil, "OVERLAY")
-    fav:SetSize(14, 14)
-    fav:SetPoint("LEFT", row, "LEFT", 4, 0)
+    fav:SetSize(12, 12)
+    fav:SetPoint("LEFT", row, "LEFT", 3, 0)
     fav:SetAtlas(HDG.Constants.FAVORITE_ATLAS)
     row._favStar = fav
 
@@ -82,9 +82,10 @@ local function _layoutDecorRow(row)
     local name = row:CreateFontString(nil, "OVERLAY")
     HDG.UI.applyFontRole(name, "subheading")
     HDG.Theme:Register(name, "Text")
-    name:SetPoint("LEFT",  fav, "RIGHT", 6, 0)
+    name:SetPoint("LEFT",  fav, "RIGHT", 4, 0)
     name:SetPoint("RIGHT", row, "RIGHT", -44, 0)
     name:SetJustifyH("LEFT")
+    name:SetWordWrap(false)   -- a row is one line high; the tooltip has the whole name
     row._nameFs = name
 
     -- Collected check (just left of the count column)
@@ -238,16 +239,16 @@ local function _onDecorLeftClick(row)
     HDG.DecorPicks.Click(row._ed)
 end
 
--- A row's right-click and the detail pane's Favorite button.
+-- A row's right-click, or a picture's (Controller_DecorStage).
 -- Toast reads state BEFORE dispatch (sync Store; order matters).
-local function _toggleFavorite(itemID, name)
+function DecorController.ToggleFavorite(itemID, name)
     local wasFav = HDG.Store:GetState().account.favorites[itemID]
     HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.FAVORITE_TOGGLE, payload = { itemID = itemID } })
     HDG.Log:Info("decor_action", (wasFav and "Unfavorited: " or "Favorited: ") .. name)
 end
 
 local function _onDecorRightClick(row)
-    _toggleFavorite(row._ed.itemID, row._ed.name)
+    DecorController.ToggleFavorite(row._ed.itemID, row._ed.name)
 end
 
 local function _wireDecorClicks(row, ed)
@@ -279,14 +280,12 @@ local function _paintDecorRow(row, ed)
 end
 
 -- Clear all: every tick, the search box and the Destroy list, in one atomic
--- UI_FILTER_RESET. The filter strip's button and the chip strip's last chip.
+-- UI_FILTER_RESET.
 local function _clearAllFilters()
     HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.UI_FILTER_RESET, payload = { tab = "decor" } })
 end
 
--- One chip per tick above the list ("Colour: Red  x"): a click unticks it. The
--- strip's last chip is Clear all, lit so it reads apart from the filters: the same
--- UI_FILTER_RESET as the filter strip's button.
+-- One chip per tick, under the search ("Red x"): a click unticks it.
 HDG.ChipStrip:RegisterCellKind("decorFilterChip", {
     constructor = function(parent, cfg)
         return HDG.ChipStrip:DefaultChipConstructor(parent, cfg)
@@ -300,12 +299,8 @@ HDG.ChipStrip:RegisterCellKind("decorFilterChip", {
         HDG.UI:EnsureChipChrome(chip)
         chip:Show()
         chip:SetText(item.label)
-        HDG.Theme:Register(chip, "Button", { variant = "chip", active = item.clearAll == true })
+        HDG.Theme:Register(chip, "Button", { variant = "chip", active = true })
         chip:RegisterForClicks("LeftButtonUp")
-        if item.clearAll then
-            chip:SetScript("OnClick", _clearAllFilters)
-            return
-        end
         local tick = item.tick
         chip:SetScript("OnClick", function()
             HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.DECOR_TOGGLE_FILTER, payload = { tick = tick } })
@@ -706,7 +701,6 @@ function DecorController:Wire(rootFrame)
     self:_wireListBox(rootFrame)
     HDG.DecorPicks.Wire(rootFrame)
     self:_wireFilterStrip(rootFrame)
-    self:_wireFilterChips(rootFrame)
 
     -- Clear all: every tick, the search box and the Destroy list, in one atomic
     -- UI_FILTER_RESET. The menus' own Clear rows dispatch from the menu.
@@ -728,70 +722,52 @@ function DecorController:Wire(rootFrame)
         end)
     end
 
-    self:_wireCart(rootFrame)
-    self:_wireFavorite(rootFrame)
-    self:_wireLinkAndQueue(rootFrame)
-    self:_wireVendorNav(rootFrame)
-    self:_wireQuestSteps(rootFrame)
-    self:_wireVendorHyperlink(rootFrame)
+    HDG.UI.OnClick(rootFrame, "decorDetailPanel.linkBtn", function()
+        HDG.UI.LinkItemInChat(HDG.Store:GetState().session.ui.decor.selectedItemID)
+    end)
 end
 
 -- ===== Wire sub-wirings (extracted from DecorController:Wire) ===============
 
--- |Hhdgrvendor:<npcID>|h click: route to this vendor in Acquire (vendor view).
--- Closes the #1 cross-tab journey (UX review 2026-06-10): source line -> vendor.
-local function _parseVendorLink(link)
-    local kind, payload = strsplit(":", link or "", 2)
-    if kind ~= "hdgrvendor" or not payload or payload == "" then return nil end
-    return tonumber(payload)
-end
-
--- One code path with the zone scanner + shopping list jumps: filter reset, vendor
--- mode, the full SelectVendor stamp (this used to set only selectedNpcID, so the
--- previous vendor's item selection survived the jump).
-local function _onVendorLinkClick(_, link)
-    local npcID = _parseVendorLink(link)
-    if not npcID then return end
-    CH.Mechanics.JumpToVendor(npcID, nil, nil)
-end
-
--- The click hint the way every HDG tooltip draws one (TooltipEngine.AppendClickHints).
-local VENDOR_LINK_HINTS = { leftText = "View this vendor in Acquire" }
-
-local function _onVendorLinkEnter(self, link)
-    if not _parseVendorLink(link) then return end
-    local lines = {}
-    HDG.TooltipEngine.AppendClickHints(lines, VENDOR_LINK_HINTS)
-    HDG.TooltipEngine:Show(self, { anchor = "ANCHOR_CURSOR", extraLines = lines })
-end
-
-function DecorController:_wireVendorHyperlink(rootFrame)
-    HDG.UI.WireHyperlinkHost(rootFrame, "decorDetailPanel.itemSource", _onVendorLinkClick, _onVendorLinkEnter)
-end
-
 -- List box: arrow keys, and the selection stamped on its rows from the Store.
 function DecorController:_wireListBox(rootFrame)
     local listBox = HDG.UI.W(rootFrame, "decorPanel.list")
-    if listBox and listBox.EnableKeyboard then
-        listBox:EnableKeyboard(true)
-        listBox:SetScript("OnKeyDown", function(self, key)
-                if key ~= "UP" and key ~= "DOWN" then
-                    self:SetPropagateKeyboardInput(true)
-                    return
-                end
-                self:SetPropagateKeyboardInput(false)
-                HDG.DecorPicks.Step(key == "DOWN" and 1 or -1)
-            end)
-    end
+    HDG.UI.WireArrowKeys(listBox, HDG.DecorPicks.Step)
 
     -- By variantKey: a decor's dyed rows share its itemID.
-    if listBox and listBox.WireStoreSelectionSync then
-        listBox:WireStoreSelectionSync("session.ui.decor.selectedVariantKey",
-            function(ed, key) return key ~= nil and ed.variantKey == key end,
-            function()
-                local states = HDG.Selectors:Call("decor.pickStates", HDG.Store:GetState(), {})
-                return function(ed) return states[ed.variantKey] end
-            end)
+    listBox:WireStoreSelectionSync("session.ui.decor.selectedVariantKey",
+        function(ed, key) return key ~= nil and ed.variantKey == key end,
+        function()
+            local states = HDG.Selectors:Call("decor.pickStates", HDG.Store:GetState(), {})
+            return function(ed) return states[ed.variantKey] end
+        end)
+end
+
+-- What, From, Looks: a click opens the set's bar of menus, a second one closes it. The gold
+-- line from the open one ends on the bar.
+function DecorController:_wireSetButtons(rootFrame)
+    for _, set in ipairs(HDG.Constants.DECOR_FILTER_SETS) do
+        local id = "decorPanel.set_" .. set.id
+        HDG.UI.OnClick(rootFrame, id, function()
+            local open = HDG.Store:GetState().session.ui.decor.filterSet
+            CH.Mechanics.SetUITransientView("decor", "filterSet", open ~= set.id and set.id or nil)
+        end)
+        HDG.UI.W(rootFrame, id):SetLinkTarget(rootFrame.panels.decorBarPanel)
+    end
+end
+
+-- What both halves' sides have: Decor | Pets, and the list as names or pictures.
+function DecorController.WireSideButtons(rootFrame, panel)
+    for _, mode in ipairs({ "decor", "pets" }) do
+        HDG.UI.OnClick(rootFrame, panel .. ".mode_" .. mode, function()
+            CH.Mechanics.SetUITransientView("decor", "backgroundOpen", false)
+            CH.Mechanics.SetUITransientView("decor", "mode", mode)
+        end)
+    end
+    for _, view in ipairs({ "names", "pictures" }) do
+        HDG.UI.OnClick(rootFrame, panel .. ".view_" .. view, function()
+            HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.DECOR_SET_LIST_MODE, payload = { mode = view } })
+        end)
     end
 end
 
@@ -799,34 +775,19 @@ end
 -- filter menus wire themselves (dropdown `dispatch`).
 function DecorController:_wireFilterStrip(rootFrame)
     local A = HDG.Constants.ACTIONS
-    -- Decor | Pets, and Every filter | Best first: view settings, written through
-    -- the generic transient.
-    for _, mode in ipairs({ "decor", "pets" }) do
-        HDG.UI.OnClick(rootFrame, "decorPanel.mode_" .. mode, function()
-            CH.Mechanics.SetUITransientView("decor", "mode", mode)
-        end)
-    end
-    for _, match in ipairs({ "all", "best" }) do
-        HDG.UI.OnClick(rootFrame, "decorPanel.match_" .. match, function()
-            CH.Mechanics.SetUITransientView("decor", "match", match)
-        end)
-    end
-    -- The Decor Browser heading's Uncollected button is the Collection menu's tick.
+    DecorController.WireSideButtons(rootFrame, "decorPanel")
+    self:_wireSetButtons(rootFrame)
+    -- The two ticks under the search are the Collection menu's own.
     HDG.UI.OnClick(rootFrame, "decorPanel.onlyUncollectedToggle", function()
         HDG.Store:Dispatch({ type = A.DECOR_TOGGLE_FILTER,
                              payload = { tick = HDG.DecorFilters.Tick("status", "uncollected") } })
     end)
-    -- The What row's New in button is the Collection menu's tick too.
     HDG.UI.OnClick(rootFrame, "decorPanel.newInToggle", function()
         HDG.Store:Dispatch({ type = A.DECOR_TOGGLE_FILTER,
                              payload = { tick = HDG.DecorFilters.Tick("status", "new") } })
     end)
     HDG.UI.OnClick(rootFrame, "decorPanel.onlyStoredToggle", function()
         HDG.Store:Dispatch({ type = A.DECOR_TOGGLE_ONLY_STORED })
-    end)
-    HDG.UI.OnClick(rootFrame, "decorDetailPanel.myTagsBtn", function(btn)
-        local id = HDG.Selectors:Call("decor.selectedItemID", HDG.Store:GetState(), {})
-        HDG.UI.ShowMyTagsMenu(btn, { id })
     end)
     -- Find similar: the selected piece's own words become the filters.
     HDG.UI.OnClick(rootFrame, "decorDetailPanel.findSimilarBtn", function()
@@ -842,26 +803,6 @@ function DecorController:_wireFilterStrip(rootFrame)
     end)
 end
 
--- The chip strip publishes its real wrapped height to session.ui.decor.chipsHeight;
--- decor.gridRows reads it to size the chips' row exactly. Deferred + deduped so the
--- publish -> relayout -> re-measure cycle converges (the Recipes run strip's pattern).
-function DecorController:_wireFilterChips(rootFrame)
-    local chips = HDG.UI.W(rootFrame, "decorChipsPanel.chips")
-    if not (chips and chips._chipStripCfg) then return end   -- exception(boundary): headless mock builds no ChipStrip
-    chips._chipStripCfg.onMeasure = function(h)
-        h = math.ceil(h or 0)   -- exception(boundary): FlowContainer reports nil before its first layout
-        if h == HDG.Store:GetState().session.ui.decor.chipsHeight then return end
-        if not _G.RunNextFrame then return end   -- exception(boundary): pre-12.0 / headless
-        -- RunNextFrame defers past the in-flight FlowContainer layout (no re-entrant
-        -- dispatch), then publishes the measured height and reflows.
-        _G.RunNextFrame(function()
-            if h == HDG.Store:GetState().session.ui.decor.chipsHeight then return end
-            CH.Mechanics.SetUITransientView("decor", "chipsHeight", h)
-            HDG:RefreshMainWindow()
-        end)
-    end
-end
-
 -- (Dye-variant swatch wiring removed with the in-card variant strip. Owned
 -- dyed-variant ROWS still select via selectedVariantKey in the row factory above.)
 
@@ -872,54 +813,6 @@ function DecorController:_wireNoteBox(rootFrame)
         HDG.UI.W(rootFrame, "decorDetailPanel.note"),
         function() return HDG.Store:GetState().session.ui.decor.selectedItemID end,
         "itemID", "NOTE_CLEAR", "NOTE_SET")
-end
-
--- + Shopping list: the selected item onto the shopping list with no vendor (its "(any vendor)" group).
-function DecorController:_wireCart(rootFrame)
-    HDG.UI.OnClick(rootFrame, "decorDetailPanel.cartBtn", function()
-        local item = HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {})
-        if not item then return end  -- exception(nullable): no item selected, or its catalog row not loaded
-        CH.Mechanics.AddToShoppingList(item.itemID, nil, "decor cart")
-    end)
-end
-
--- Link and Queue recipe, for the selected piece.
-function DecorController:_wireLinkAndQueue(rootFrame)
-    local function selected()
-        return HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {})
-    end
-    HDG.UI.OnClick(rootFrame, "decorDetailPanel.linkBtn", function()
-        HDG.UI.LinkItemInChat(selected().itemID)
-    end)
-    HDG.UI.OnClick(rootFrame, "decorDetailPanel.queueBtn", function()
-        local item = selected()
-        HDG.UI.QueueRecipe(item.itemID, item.itemID, item.name)
-    end)
-end
-
-function DecorController:_wireFavorite(rootFrame)
-    HDG.UI.OnClick(rootFrame, "decorDetailPanel.favoriteBtn", function()
-        local item = HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {})
-        _toggleFavorite(item.itemID, item.name)
-    end)
-end
-
--- The decor's map vendor -- the same Waypoint and Show on Map as Shop by Vendor. Both
--- are enabled only with a mapped vendor (decor.selectedItemHasVendorWaypoint).
-local function _mapVendor()
-    return HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {}).vendor
-end
-
-function DecorController:_wireVendorNav(rootFrame)
-    HDG.UI.WireVendorNav(rootFrame, "decorDetailPanel.waypointBtn", "decorDetailPanel.showOnMapBtn", _mapVendor)
-end
-
--- Quest steps: Decor Quests on the selected decor (decorQuests.decorTabShow), its steps on
--- screen. Shown only for a decor a quest gives (decorQuests.decorTabHasSteps).
-function DecorController:_wireQuestSteps(rootFrame)
-    HDG.UI.OnClick(rootFrame, "decorDetailPanel.questStepsBtn", function()
-        CH.Mechanics.JumpToDecorQuests(HDG.Selectors:Call("decorQuests.decorTabShow", HDG.Store:GetState(), {}))
-    end)
 end
 
 function DecorController:Refresh(rootFrame, ctx)

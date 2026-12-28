@@ -10,6 +10,8 @@
 --   the player's tags  a whole word of a tag they put on it (My Tags)
 --   its holiday or     a whole word of "Available to purchase just before Hallow's
 --   building           End" / "Needs garrison building: Enchanter's Study"
+--   its vendors        the start of a word in a vendor's name ("rae" finds Rae'ana)
+--   its profession     a whole word of the profession that crafts it
 --   its facets         a whole word of its FacetDB values on every packed axis:
 --                      "dark-red" answers dark and red, "silk-velvet" answers
 --                      velvet, "wall-mounted" answers wall
@@ -21,7 +23,7 @@
 -- tabletop. A plural also asks for its singular ("lamps" finds lamp).
 --
 -- Pure: Build(query, myTags) -> fn(row) -> boolean, over the catalog observer's
--- rows (name, itemID, dataTagsByID). `myTags` is account.myTags; the rest it reads
+-- rows (name, itemID, dataTagsByID, vendors, recipe). `myTags` is account.myTags; the rest it reads
 -- is static data, so a selector that calls it declares the query and the tags.
 
 HDG = HDG or {}
@@ -93,7 +95,7 @@ end
 
 -- One query word, resolved once per query: the forms each source is asked for.
 local function _plan(word)
-    local plan = { word = word, whole = " " .. word .. " " }
+    local plan = { word = word, whole = " " .. word .. " ", start = " " .. word }
     if #word > 3 and word:sub(-1) == "s" and word:sub(-2) ~= "ss" then
         plan.singular = word:sub(1, -2)
         plan.singularWhole = " " .. plan.singular .. " "
@@ -110,6 +112,15 @@ end
 local function _inTags(tags, plan)
     for tagID, displayName in pairs(tags) do
         if _holds(_tagWordsOf(tagID, displayName), plan) then return true end
+    end
+    return false
+end
+
+-- The start of a word: a vendor's name is typed, as a decor's is, but "bed" is not every
+-- piece sold by someone with "bed" in the middle of a name.
+local function _inVendors(vendors, plan)
+    for _, v in ipairs(vendors) do
+        if _tagWordsOf(v.name, v.name):find(plan.start, 1, true) then return true end
     end
     return false
 end
@@ -139,6 +150,9 @@ local function _rowHasWord(row, lowerName, plan, myTags, facets, visionWords)
     if tags and _inTags(tags, plan) then return true end   -- exception(boundary): Blizzard struct field optional
     local condition = HDG.DecorFormat:Condition(row)
     if condition and _holds(_tagWordsOf(condition, condition), plan) then return true end   -- exception(nullable): holiday stock and garrison vendors only
+    if _inVendors(row.vendors, plan) then return true end
+    local recipe = row.recipe
+    if recipe and _holds(_tagWordsOf(recipe.profession, recipe.profession), plan) then return true end   -- exception(nullable): most decor is not crafted
     local mine = myTags[row.itemID]
     if mine and _inMyTags(mine, plan) then return true end   -- exception(nullable): most decor carries no tag of the player's
     local rec = facets[row.itemID]

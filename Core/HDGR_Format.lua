@@ -313,6 +313,12 @@ function F.Trim(s)
     return (s or ""):gsub("^%s+", ""):gsub("%s+$", "")
 end
 
+-- A player's note on one line. Notes hold newlines, which a single-line FontString
+-- draws as a break that bursts its row, so every run of whitespace is one space.
+function F.OneLine(note)
+    return (F.Trim((note:gsub("%s+", " "))))
+end
+
 -- Resolve an item's LOCALIZED name with a baked-English fallback: resolved
 -- live name wins, else the baked DB name, else the placeholder the resolver
 -- returned (hygiene A16 -- shared by Mogul/Recipes selectors). Callers declare

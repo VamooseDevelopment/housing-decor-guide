@@ -1,25 +1,9 @@
 -- HDG.Selectors -- Acquisition tab
 -- ============================================================================
--- acq.* selectors: vendor list, item list, filter chain, view toggle, detail
--- panel.
+-- acq.* selectors: Shop by Vendor's list, filter chain and detail panel.
 
 HDG = HDG or {}
 local Selectors = HDG.Selectors
-
--- First account-wide completion record across a row.questID (number OR {ids}
--- variant set). Returns { name, class } or nil. Keyed by individual quest id.
--- Says WHO finished it (the detail source line); whether it is done is the game's
--- warband flag (QuestNameResolver:IsCompleteOnAccount).
-local function _recordedCompletion(state, qid)
-    local store = state.account.questCompletions
-    if type(qid) == "table" then
-        for _, id in ipairs(qid) do
-            if store[id] then return store[id] end
-        end
-        return nil
-    end
-    return store[qid]
-end
 
 -- The chip stamps, by source kind: false fades the chip (a lock not met yet), true is met,
 -- nil is no lock or can't tell (HDG.Requirements). Impure calls: the calling selectors read
@@ -171,59 +155,7 @@ Selectors:Register("acq.filterQuery", {
     end,
 })
 
--- View mode ("vendor" | "item"). Determines which list/buttons/count
--- label render. Driven by the two view-toggle buttons at top of the
--- filter column. Defaults to "vendor".
-Selectors:Register("acq.viewMode", {
-    memoized = true,
-    reads = {"session.ui.acquisition.viewMode"},
-    fn = function(state)
-        local acq = state.session.ui.acquisition
-        local v = acq.viewMode
-        return (v == "item") and "item" or "vendor"
-    end,
-})
-
-Selectors:Register("acq.isViewMode_vendor", {
-    calls = {"acq.viewMode"},
-    fn = function(state, ctx)
-        return Selectors:Call("acq.viewMode", state, ctx) == "vendor"
-    end,
-})
-Selectors:Register("acq.isViewMode_item", {
-    calls = {"acq.viewMode"},
-    fn = function(state, ctx)
-        return Selectors:Call("acq.viewMode", state, ctx) == "item"
-    end,
-})
--- Item-view split by the Recipes preset: it swaps the master list from the decor
--- catalog (itemList -> acq.items) to the flat teaching-scroll list (recipeList ->
--- acq.recipeRows). Two scrollboxes share the acq.list cell; these pick which renders.
-Selectors:Register("acq.isViewMode_item_recipes", {
-    calls = {"acq.isViewMode_item", "acq.preset"},
-    fn = function(state, ctx)
-        return Selectors:Call("acq.isViewMode_item", state, ctx)
-           and Selectors:Call("acq.preset", state, ctx) == "recipes"
-    end,
-})
-Selectors:Register("acq.isViewMode_item_decor", {
-    calls = {"acq.isViewMode_item", "acq.preset"},
-    fn = function(state, ctx)
-        return Selectors:Call("acq.isViewMode_item", state, ctx)
-           and Selectors:Call("acq.preset", state, ctx) ~= "recipes"
-    end,
-})
-
-
--- List panel title flips with viewMode, each named as its sidebar row.
-Selectors:Register("acq.listTitle", {
-    calls = {"acq.viewMode"},
-    fn = function(state, ctx)
-        return HDG.Locale:Get(Selectors:Call("acq.viewMode", state, ctx) == "item" and "ACQ_VIEW_ITEMS" or "ACQ_VIEW_VENDORS")
-    end,
-})
-
--- Detail panel title: vendor/item name + faction icon. Item count + collected
+-- Detail panel title: vendor name + faction icon. Item count + collected
 -- count moved to the sibling milestone label (acq.milestoneText) so the
 -- title stays a clean identity slot. Title text is the bare name; the
 -- panel header lays it out beside the milestone + expansion badge.
@@ -238,14 +170,8 @@ local FACTION_ATLAS = {
 Selectors:Register("acq.detailTitle", {
     -- account.config.scheme: bakes Theme color codes; re-run on scheme swap.
     reads = {"account.config.scheme"},
-    calls = {"acq.viewMode", "acq.selectedVendor", "acq.selectedItem"},
+    calls = {"acq.selectedVendor"},
     fn = function(state, ctx)
-        local mode = Selectors:Call("acq.viewMode", state, ctx)
-        if mode == "item" then
-            local item = Selectors:Call("acq.selectedItem", state, ctx)
-            if not item then return HDG.Locale:Get("ACQ_CLICK_ITEM") end
-            return HDG.Theme:CollectionLabel(item.isCollected, item.name)
-        end
         local vendor = Selectors:Call("acq.selectedVendor", state, ctx)
         if not vendor then return HDG.Locale:Get("ACQ_CLICK_VENDOR") end
         local icon = FACTION_ATLAS[vendor.side]
@@ -264,14 +190,8 @@ Selectors:Register("acq.detailTitle", {
 -- a raw unicode glyph -- ASCII-clean per CLAUDE.md.
 Selectors:Register("acq.milestoneText", {
     reads = {"account.config.scheme"},  -- color codes baked in; re-run on scheme swap
-    calls = {"acq.isViewMode_vendor", "acq.hasSelectedNpc",
-             "acq.selected.items", "acq.selected.recipes"},
+    calls = {"acq.hasSelectedNpc", "acq.selected.items", "acq.selected.recipes"},
     fn = function(state, ctx)
-        -- View-mode gate: "N/M items" is a vendor-view-only summary (how many
-        -- of THIS vendor's items the player has collected). In item-view the
-        -- selected-vendor state may still be set from a prior vendor-view
-        -- session; skip the milestone so it doesn't leak into the item title.
-        if not Selectors:Call("acq.isViewMode_vendor", state, ctx) then return "" end
         if not Selectors:Call("acq.hasSelectedNpc", state, ctx) then return "" end
         local items   = Selectors:Call("acq.selected.items", state, ctx)
         local recipes = Selectors:Call("acq.selected.recipes", state, ctx)
@@ -297,25 +217,16 @@ Selectors:Register("acq.milestoneText", {
     end,
 })
 
--- Expansion label for the panel header slot, right-aligned beside the
--- title. Flips per viewMode: item-view -> item.expansion, vendor-view ->
--- vendor.expansion. Lore-colored via HDG.Expansion.Colored (matches
--- decorDetailPanel.headerExpansion).
-local function _detailSubject(state, ctx)
-    if Selectors:Call("acq.viewMode", state, ctx) == "item" then
-        return Selectors:Call("acq.selectedItem", state, ctx)
-    end
-    return Selectors:Call("acq.selectedVendor", state, ctx)
-end
-
+-- Expansion label for the panel header slot, right-aligned beside the title.
+-- Lore-colored via HDG.Expansion.Colored.
 Selectors:Register("acq.detailExpansion", {
-    calls = {"acq.viewMode", "acq.selectedItem", "acq.selectedVendor"},
+    calls = {"acq.selectedVendor"},
     fn = function(state, ctx)
-        local subject = _detailSubject(state, ctx)
-        if not subject then return "" end  -- exception(nullable): nothing selected yet
-        local exp = subject.expansion
-        if not exp or exp == "?" or exp == "" then return "" end  -- exception(nullable): an untagged item, or a vendor VendorAugment lacks
-        return HDG.Expansion.Colored(exp)   -- a decor tagged with two shows both
+        local vendor = Selectors:Call("acq.selectedVendor", state, ctx)
+        if not vendor then return "" end  -- exception(nullable): nothing selected yet
+        local exp = vendor.expansion
+        if not exp or exp == "?" or exp == "" then return "" end  -- exception(nullable): a vendor VendorAugment lacks
+        return HDG.Expansion.Colored(exp)
     end,
 })
 
@@ -345,24 +256,14 @@ end
 
 -- Endeavor currency = Community Coupons (Constants HOUSING_DECOR_CURRENCY_DATA).
 local ENDEAVOR_CURRENCY = HDG.Constants.COUPON_CURRENCY_ID
--- Cost-based flags from the catalog row's baked costEntries -- keyed by itemID
--- so BOTH view modes share one path (item mode: item.itemID; vendor mode: the
--- raw itemID via the shared item predicate). Returns (costsEndeavor, isGoldOnly):
---   costsEndeavor = any cost entry is Community Coupons (3363)
---   isGoldOnly    = has cost AND every entry is gold
--- Reads baked costEntries from the observer.
-local function _itemCostFlags(itemID)
+-- Whether a price is Community Coupons, by itemID.
+local function _costsEndeavor(itemID)
     local row = HDG.HousingCatalogObserver:GetRow(itemID)
-    if not row then return false, false end  -- exception(nullable): itemID outside the catalog
-    local entries = row.costEntries
-    if #entries == 0 then return false, false end
-    local GOLD = HDG.Constants.CURRENCY_GOLD
-    local endeavor, allGold = false, true
-    for _, e in ipairs(entries) do
-        if e.currencyID == ENDEAVOR_CURRENCY then endeavor = true end
-        if e.currencyID ~= GOLD then allGold = false end
+    if not row then return false end  -- exception(nullable): itemID outside the catalog
+    for _, e in ipairs(row.costEntries) do
+        if e.currencyID == ENDEAVOR_CURRENCY then return true end
     end
-    return endeavor, allGold
+    return false
 end
 
 -- Curried filter: returns a function (itemID) -> bool. Caller composes
@@ -397,43 +298,10 @@ local function _matchesNeighborhood(itemID)
     return HDG.HousingCatalogObserver:IsSoldInNeighborhood(catRow)
 end
 
--- NOTHING BETWEEN YOU AND BUYING IT: a vendor sells it, the price is gold, and
--- no reputation, quest or achievement stands in the way (Requirements.IsLock: a
--- neighborhood vendor's stock has none).
---
--- THE EXCLUSIONS ARE THE POINT. A gold price alone already had a filter and it
--- was not what anyone wanted -- promotional and shop decor carries gold prices
--- too. Requiring VENDOR and then refusing every gating kind is what turns "you
--- can pay for this" into "you can go and get this".
---
--- KNOWN LIMIT: this reads gating on the ITEM. A vendor who only appears after
--- a questline is not modelled anywhere in the data, so their gold stock still
--- passes. The `neighborhood` filter has no such hole, which is why both ship --
--- one is exact and narrow, this one is broad and honest about its edge.
--- A SET, and walked ONCE. The first cut called _matchesFlag(kind) per blocker
--- per row -- but that is a FACTORY, built once at selector-build time the way
--- acq.matchesSource uses it. Called per row it allocated six closures and did
--- eight catalog lookups for every item, ~2000 items per evaluation. One row
--- fetch and one pass over sourceTags answers all six questions.
-local UNGATED_BLOCKERS = { PROMO = true, SHOP = true }
-
+-- Gold, no unlocks: the Decor tab's Price menu asks the same (Requirements.IsOpenForGold).
 local function _matchesUngated(itemID)
     local catRow = HDG.HousingCatalogObserver:GetRow(itemID)
-    if not catRow then return false end  -- exception(nullable): itemID outside the catalog
-    -- The vendor's OWN standing requirement, which is not an item source tag:
-    -- an item with no source gate can still sit behind a revered-only merchant.
-    if catRow.factionGate then return false end
-    -- No source signal at all is not "ungated" -- it is "unknown", and the
-    -- UNKN kind exists precisely so those surface rather than defaulting.
-    if not catRow.sourceTags then return false end
-    local _, gold = _itemCostFlags(itemID)
-    if not gold then return false end
-    local vendor = false
-    for _, t in ipairs(catRow.sourceTags) do
-        if UNGATED_BLOCKERS[t.kind] or HDG.Requirements.IsLock(catRow, t) then return false end
-        if t.kind == "VENDOR" then vendor = true end
-    end
-    return vendor
+    return catRow ~= nil and HDG.Requirements.IsOpenForGold(catRow)  -- exception(nullable): itemID outside the catalog
 end
 
 Selectors:Register("acq.matchesPreset", {
@@ -448,7 +316,7 @@ Selectors:Register("acq.matchesPreset", {
         if preset == "endeavor" then
             -- Endeavor = items costing Community Coupons (3363), read from the
             -- catalog row's baked costEntries by itemID (works in both modes).
-            return function(itemID) return (_itemCostFlags(itemID)) == true end
+            return _costsEndeavor
         end
         -- SHARED with the source dropdown, not reimplemented. Both axes ask the
         -- same question of a row; two copies is how the chip and the dropdown
@@ -533,7 +401,7 @@ Selectors:Register("acq.matchesSource", {
             if kind then
                 matchers[#matchers + 1] = _matchesFlag(kind.key)
             elseif v == "endeavor" then
-                matchers[#matchers + 1] = function(itemID) return (_itemCostFlags(itemID)) == true end
+                matchers[#matchers + 1] = _costsEndeavor
             elseif v == "neighborhood" then
                 matchers[#matchers + 1] = _matchesNeighborhood
             elseif v == "ungated" then
@@ -548,9 +416,9 @@ Selectors:Register("acq.matchesSource", {
     end,
 })
 
--- Unified item-intrinsic filter predicate (source + expansion + preset, and the
--- Hide PvP decor setting), reused by BOTH view modes: item mode tests it per
--- item.itemID; vendor mode tests "sells >=1 item passing it" (see _vendorSellsMatchingItem). Returns
+-- The item filters (source + expansion + preset, and the Hide PvP decor setting) as
+-- one test of an item; a vendor passes by selling >=1 item that does
+-- (_vendorSellsMatchingItem). Returns
 -- fn(itemID) -> bool, composing the existing matchesSource + matchesPreset
 -- closures (which read the catalog row by itemID) plus an expansion check via
 -- the catalog's GetExpansionForItem: an item tagged with two expansions passes
@@ -580,225 +448,6 @@ Selectors:Register("acq.matchesItemFilters", {
             if matchMissing and not matchMissing(itemID) then return false end
             return true
         end
-    end,
-})
-
--- Needle match across the searchable fields of a catalog row: name, profession,
--- expansion, first vendor, and the holiday or garrison building it is sold for. The vendor is read off row.vendors, not
--- row.sourceName -- that is display text, built for the row on first read.
-local function _matchesNeedle(row, needle)
-    local recipe, fv = row.recipe, row.vendors[1]
-    local exp = HDG.HousingCatalogObserver:GetExpansionForItem(row.itemID)
-    local condition = HDG.DecorFormat:Condition(row)
-    return row.name:lower():find(needle, 1, true)
-        or (recipe and recipe.profession:lower():find(needle, 1, true))   -- exception(nullable): most decor is not crafted
-        or (exp and exp:lower():find(needle, 1, true))   -- exception(nullable): a row with no expansion tag
-        or (fv and fv.name:lower():find(needle, 1, true))   -- exception(nullable): a vendorless row has no first vendor
-        or (condition and condition:lower():find(needle, 1, true))   -- exception(nullable): holiday stock and garrison vendors only
-end
-
--- One vendor of an item on the zone / faction axes. Its entry already carries
--- VendorAugment's display zone and side (the bake's _resolveVendorNpc); a vendor
--- VendorAugment cannot resolve keeps the catalog zone and has no side, which reads
--- as Neutral, as in acq.allVendors.
-local function _vendorOnAxes(v, f)
-    if f.hasZone and not f.zoneSet[v.zone] then return false end
-    return not f.hasFaction or f.factionSet[FACTION_LABEL[v.side or "N"]] == true  -- exception(nullable): an unresolved vendor has no side
-end
-
--- Vendor-axis filters (rep / zone / faction) in ITEM mode, by walking the
--- item's baked row.vendors (the existing item->vendor index -- no new index).
--- Rep is item-intrinsic (catalog factionGate; the vendor "reps" set is DERIVED
--- from it). Zone/faction pass if ANY vendor matches. Vendor mode filters the
--- vendor list itself, separately.
-local function _passesVendorAxes(item, f)
-    local catRow = HDG.HousingCatalogObserver:GetRow(item.itemID)
-    if f.hasRep then
-        local fg = catRow.factionGate
-        if not (fg and f.repSet[fg.factionName]) then return false end  -- exception(nullable): only a rep-gated item has a factionGate
-    end
-    if not (f.hasZone or f.hasFaction) then return true end
-    for _, v in ipairs(catRow.vendors) do
-        if _vendorOnAxes(v, f) then return true end
-    end
-    return false
-end
-
--- Find Decor list rows are reused across rebuilds, one table per itemID, for the
--- reason decor.items gives: a search keystroke stamped a fresh row for every item
--- that passed, over a 13-field copy of each catalog row (~2.3 MB a first visit,
--- 2026-10-22). Safe for the same reason: nothing keeps an older result, and the
--- list refills from the new array each compute. Weak values: the rows go when
--- the list lets go. A row holds its own stamps and reads the rest through to its
--- catalog row (`_item`), so the list's writes land on the row, never on the
--- catalog row.
-local _rowsByItemID = setmetatable({}, { __mode = "v" })
--- expansion and profession are read on demand: only the visible rows paint them.
--- The expansion is GetExpansionForItem's, every one the item is tagged with.
-local ROW_META = { __index = function(row, key)
-    local item = row._item
-    if key == "expansion" then
-        return HDG.HousingCatalogObserver:GetExpansionForItem(item.itemID) or "?"   -- exception(nullable): a row with no expansion tag; "?" paints blank
-    end
-    if key == "profession" then
-        local recipe = item.recipe
-        return recipe and recipe.profession   -- exception(nullable): most decor is not crafted
-    end
-    return item[key]
-end }
-
--- Nil is written only over a field the row HAS: WoW's Lua 5.1 inserts the key of
--- `row.k = nil` when the row lacks it (memory plan 2026-10-21).
-local function _setOwn(row, key, value)
-    if value ~= nil or rawget(row, key) ~= nil then row[key] = value end
-end
-
--- Chip-dim stamps (questDone / achEarned / repMet). GateChips fades the matching chip
--- when false.
-local function _stampChipDim(listRow, item)
-    local questDone, achEarned, repMet = _gateStamps(item)
-    _setOwn(listRow, "questDone", questDone)
-    _setOwn(listRow, "achEarned", achEarned)
-    _setOwn(listRow, "repMet", repMet)
-end
-
--- The list row for a catalog row, holding no flag a fresh row wouldn't: the
--- Intrusive SelectionBehavior writes `selected` onto rows, and the selection
--- sync sets it again after the refill.
-local function _acqItemRow(item, isCollected)
-    local row = _rowsByItemID[item.itemID]
-    if row then
-        row._item = item
-        if rawget(row, "selected") ~= nil then row.selected = nil end
-    else
-        row = setmetatable({ _item = item }, ROW_META)
-        _rowsByItemID[item.itemID] = row
-    end
-    row.isCollected = isCollected
-    _stampChipDim(row, item)
-    return row
-end
-
--- The Find Decor item filters, read once per list build.
-local function _readItemFilters(state, ctx)
-    local q = Selectors:Call("acq.filterQuery", state, ctx)
-    local f = {
-        needle        = q ~= "" and q:lower() or nil,
-        matchItem     = Selectors:Call("acq.matchesItemFilters", state, ctx),
-        matchCurrency = Selectors:Call("acq.matchesCurrency", state, ctx),
-        repSet        = Selectors:Call("acq.repFilter", state, ctx),
-        zoneSet       = Selectors:Call("acq.zoneFilter", state, ctx),
-        factionSet    = Selectors:Call("acq.factionFilter", state, ctx),
-    }
-    f.hasRep, f.hasZone, f.hasFaction = next(f.repSet) ~= nil, next(f.zoneSet) ~= nil, next(f.factionSet) ~= nil
-    return f
-end
-
--- Search, then the source / expansion / preset filters, then currency, then the
--- vendor axes.
-local function _itemPasses(item, f)
-    if f.needle and not _matchesNeedle(item, f.needle) then return false end
-    if not (f.matchItem(item.itemID) and f.matchCurrency(item)) then return false end
-    if not (f.hasRep or f.hasZone or f.hasFaction) then return true end
-    return _passesVendorAxes(item, f)
-end
-
--- Filtered items: search applies to name + profession + expansion + sourceName;
--- source + expansion + preset compose on top via acq.matchesItemFilters.
-Selectors:Register("acq.items", {
-    memoized = true,  -- perf: filtered+built item list (~3.8ms walk); shared per flush by the list binding + blankItem + hasResults
-    -- acq.selectedItemID retired -- selection owned by SelectionBehaviorMixin
-    -- on acquisitionListPanel.itemList. Row factory reads ed.selected.
-    calls = {"decor.allItems", "acq.filterQuery", "acq.matchesItemFilters", "acq.matchesCurrency",
-             "acq.repFilter", "acq.zoneFilter", "acq.factionFilter", "decor.isCollected"},
-    -- Status, quest log and rep ticks: re-stamp questDone/achEarned/repMet (the row-list
-    -- chip-dim signals) when completion or rep changes (_gateStamps).
-    -- catalog: the rep-axis GetRow(itemID).factionGate lookup below reads the bake.
-    -- staticData: the zone/faction axes read the VendorAugment zone and side the bake stamped.
-    reads = {"session.resolvers.questStatus.tick", "session.resolvers.achievementStatus.tick", "session.resolvers.questLog.tick",
-             "session.resolvers.rep.tick", "session.resolvers.catalog.tick", "session.resolvers.staticData.tick"},
-    fn = function(state, ctx)
-        local f      = _readItemFilters(state, ctx)
-        local isColl = Selectors:Call("decor.isCollected", state, ctx)
-        local out = {}
-        for _, item in ipairs(Selectors:Call("decor.allItems", state, ctx)) do
-            -- Source chips: row factories call UI.GateChips(ed.itemID, questDone,
-            -- achEarned), which reads row.sourceTags baked at BuildRow.
-            if _itemPasses(item, f) then out[#out + 1] = _acqItemRow(item, isColl(item.itemID) == true) end
-        end
-        return out
-    end,
-})
-
--- The first vendor source a recipe lists, or nil when no vendor sells it
--- (trainer, drop, quest ... -- nothing to buy).
-local function _firstVendorSource(sources)
-    for _, src in ipairs(sources) do
-        if src.kind == "vendor" then return src end
-    end
-    return nil
-end
-
--- Flat teaching-scroll list for the Find Decor "Recipes" preset. One row per
--- recipe scroll -- the buyable item that adds a recipe to the profession book,
--- NOT the craftable recipe itself (that lives in the Recipes tab). Mirrors the
--- acq.selected.recipes envelope so acqVendorItemListRow paints it identically
--- (icon | "Recipe: <name>" | cost). Cost/rep come from the recipe's FIRST vendor
--- source (the detail's "Available from" lists every vendor); recipes no vendor
--- sells are skipped. itemNames: an item-token price is written out by name.
-Selectors:Register("acq.allRecipes", {
-    memoized = true,
-    reads = {"session.resolvers.staticData.tick", "session.itemNames.names"},
-    calls = {"recipes.knowledge"},
-    fn = function(state)
-        local out = {}
-        local knowledge = Selectors:Call("recipes.knowledge", state)
-        local Sources = HDG.StaticData.RecipeSources
-        for _, entry in pairs(HDG.StaticData.Recipes:GetAll()) do
-            local v = _firstVendorSource(Sources:Get(entry.itemID).sources)
-            if v then  -- exception(nullable): most recipes are trained, dropped or quested, not sold
-                out[#out + 1] = {
-                    kind            = "recipe",
-                    itemID          = entry.itemID,
-                    name            = "Recipe: " .. entry.name,
-                    teaches         = entry.name,        -- decor the scroll unlocks (detail "Teaches:")
-                    profession      = entry.profession,
-                    professionAtlas = HDG.Format.ProfessionAtlas(entry.profession),
-                    isKnown         = (knowledge.mine[entry.itemID] or knowledge.alts[entry.itemID]) == true,
-                    costText        = HDG.Format.FormatRecipeCost(v),
-                    factionID       = v.factionID,
-                    minRep          = v.minRep,
-                }
-            end
-        end
-        table.sort(out, function(a, b) return a.name < b.name end)
-        return out
-    end,
-})
-
--- acq.allRecipes filtered by the search box + Missing checkbox (Missing -> drop
--- already-known scrolls). The Find Decor recipeList scrollbox binds here.
-Selectors:Register("acq.recipeRows", {
-    memoized = true,
-    calls = {"acq.allRecipes", "acq.filterQuery", "acq.missingOnly"},
-    fn = function(state, ctx)
-        local all     = Selectors:Call("acq.allRecipes", state, ctx)
-        local q       = Selectors:Call("acq.filterQuery", state, ctx)
-        local missing = Selectors:Call("acq.missingOnly", state, ctx)
-        local needle  = q ~= "" and q:lower() or nil
-        if not needle and not missing then return all end
-        local out = {}
-        for _, r in ipairs(all) do
-            local pass = true
-            if missing and r.isKnown then pass = false end
-            if pass and needle then
-                pass = (r.name:lower():find(needle, 1, true))
-                    or (r.profession and r.profession:lower():find(needle, 1, true))
-                pass = pass and true or false
-            end
-            if pass then out[#out + 1] = r end
-        end
-        return out
     end,
 })
 
@@ -877,12 +526,7 @@ local function _collectCostOptions(row, byKey)
     end
 end
 
-local function _anyEntryIn(entries, set)
-    for _, e in ipairs(entries) do
-        if set[HDG.Format.CostKey(e)] then return true end
-    end
-    return false
-end
+local _anyEntryIn = HDG.DecorFilters.AnyEntryIn
 
 -- One vendor's price for a row: its own block's when that block carries one, else
 -- the row's shown price (row.costEntries).
@@ -922,31 +566,6 @@ Selectors:Register("acq.currencyMenuItems", {
     end,
 })
 
--- Find Decor: an item passes when any price it shows uses a picked currency.
--- Shop by Vendor asks each vendor's own price instead (_vendorSellsFor).
-local function _soldForAnyOf(row, set)
-    if not row then return false end  -- exception(boundary): GetRow nil pre-bake
-    if _anyEntryIn(row.costEntries, set) then return true end
-    -- No `row.vendors or {}`: a table a vendorless row, every row on each pass (review P8).
-    if not row.vendors then return false end  -- exception(nullable): a vendorless row has no vendors
-    for _, v in ipairs(row.vendors) do
-        if v.costEntries and _anyEntryIn(v.costEntries, set) then return true end  -- exception(nullable): priceless vendor block
-    end
-    return false
-end
-
--- Find Decor's currency predicate (acq.items). Shop by Vendor reads acq.currencyFilter
--- itself, because there the question is the vendor's own price.
-Selectors:Register("acq.matchesCurrency", {
-    reads = {"session.resolvers.catalog.tick"},
-    calls = {"acq.currencyFilter"},
-    fn = function(state, ctx)
-        local set = Selectors:Call("acq.currencyFilter", state, ctx)
-        if next(set) == nil then return function() return true end end
-        return function(row) return _soldForAnyOf(HDG.HousingCatalogObserver:GetRow(row.itemID), set) end
-    end,
-})
-
 -- ===== PvP decor ==============================================================
 -- What the "Hide PvP decor" setting leaves out: decor any vendor prices in Honor or
 -- Marks of Honor (Constants.PVP_COST_KEYS), read the way the Currency filter reads
@@ -957,7 +576,7 @@ Selectors:Register("decor.pvpItemIDs", {
     fn = function()
         local set = {}
         HDG.HousingCatalogObserver:IterateRows(function(itemID, row)
-            if _soldForAnyOf(row, HDG.Constants.PVP_COST_KEYS) then set[itemID] = true end
+            if HDG.DecorFilters.SoldFor(row, HDG.Constants.PVP_COST_KEYS) then set[itemID] = true end
         end)
         return set
     end,
@@ -1320,8 +939,7 @@ local function _vendorEntry(v)
 end
 
 -- A vendor passes an item-intrinsic filter (source / expansion / preset) if it
--- sells >=1 catalog item matching `itemPred` (acq.matchesItemFilters). The
--- vendor-mode half of the unified filter model -- ONE item predicate, both views.
+-- sells >=1 catalog item matching `itemPred` (acq.matchesItemFilters).
 local function _vendorSellsMatchingItem(v, itemPred)
     local catalogVendor = _vendorEntry(v)
     if not catalogVendor then return false end  -- exception(nullable): a recipe-only vendor has no byVendor entry
@@ -1401,8 +1019,7 @@ end
 -- The axes acq.vendors filters on, read once per evaluation. The vendor's own axes
 -- (search, faction, zone, rep) test the vendor record. The item axes (source /
 -- expansion / preset / Missing) flow through the shared item predicate: a vendor
--- passes if it sells >=1 catalog item matching ALL of them -- the same logic as Find
--- by Item, so the achievement / quest presets narrow to empty when no vendor sells
+-- passes if it sells >=1 catalog item matching ALL of them, so the achievement / quest presets narrow to empty when no vendor sells
 -- such items. The Recipes preset filters VENDORS (recipeCount) instead, so it and
 -- its Missing stay out of hasItemFilter.
 local function _readVendorFilters(state, ctx)
@@ -1511,37 +1128,21 @@ local function vendorAllCollected(v, isColl)
     return true
 end
 
--- acq.hasResults, blankVendor, blankItem: data-state gates.
+-- acq.hasResults, blankVendor: data-state gates.
 -- Gated on catalog ready so cold load doesn't flash a premature "no match".
 Selectors:Register("acq.hasResults", {
     memoized = true,  -- perf: visibility-bound, evaluated every flush
     -- Emptiness counts the filtered acq.vendors (1:1 with vendorRows) -- NOT
     -- acq.vendorRows, which shallow-copies + allCollected-stamps every vendor
-    -- purely for presentation. vendorRows is built only by the visible list.
-    calls = { "acq.isViewMode_vendor", "acq.vendors", "acq.items" },
-    fn = function(state, ctx)
-        if Selectors:Call("acq.isViewMode_vendor", state, ctx) then
-            return #Selectors:Call("acq.vendors", state, ctx) > 0
-        end
-        return #Selectors:Call("acq.items", state, ctx) > 0
-    end,
+    -- purely for presentation.
+    calls = { "acq.vendors" },
+    fn = function(state, ctx) return #Selectors:Call("acq.vendors", state, ctx) > 0 end,
 })
 Selectors:Register("acq.blankVendor", {
     memoized = true,  -- perf: visibility-bound, evaluated every flush
-    calls = { "acq.isViewMode_vendor", "acq.vendors", "catalog.isReady" },  -- count vendors, not the presentation rows
+    calls = { "acq.hasResults", "catalog.isReady" },
     fn = function(state, ctx)
-        return Selectors:Call("acq.isViewMode_vendor", state, ctx)
-            and Selectors:Call("catalog.isReady", state, ctx)
-            and #Selectors:Call("acq.vendors", state, ctx) == 0 or false
-    end,
-})
-Selectors:Register("acq.blankItem", {
-    memoized = true,  -- perf: visibility-bound; counts the memoized acq.items
-    calls = { "acq.isViewMode_item", "acq.items", "catalog.isReady" },
-    fn = function(state, ctx)
-        return Selectors:Call("acq.isViewMode_item", state, ctx)
-            and Selectors:Call("catalog.isReady", state, ctx)
-            and #Selectors:Call("acq.items", state, ctx) == 0 or false
+        return Selectors:Call("catalog.isReady", state, ctx) and not Selectors:Call("acq.hasResults", state, ctx)
     end,
 })
 
@@ -1566,12 +1167,10 @@ Selectors:Register("acq.vendorRows", {
 })
 
 
--- "Map N Vendors" button label -- vendor-mode only; shows count of
--- waypointable vendors in the current filtered set.
+-- "Map N Vendors" button label: the waypointable vendors of the filtered set.
 Selectors:Register("acq.mapAllLabel", {
-    calls = {"acq.vendors", "acq.viewMode"},
+    calls = {"acq.vendors"},
     fn = function(state, ctx)
-        if Selectors:Call("acq.viewMode", state, ctx) ~= "vendor" then return HDG.Locale:Get("ACQ_MAP_VENDORS") end
         -- the count it will PIN: a vendor with no location gets no pin
         local n = 0
         for _, v in ipairs(Selectors:Call("acq.vendors", state, ctx)) do
@@ -1581,21 +1180,13 @@ Selectors:Register("acq.mapAllLabel", {
     end,
 })
 
--- Count label: "X vendors" / "X items"; "X of Y" when filtered.
+-- Count label: "X vendors"; "X of Y" when filtered.
 Selectors:Register("acq.countLabel", {
-    calls = {"acq.viewMode", "decor.allItems", "acq.items", "acq.allVendors", "acq.vendors"},
+    calls = {"acq.allVendors", "acq.vendors"},
     fn = function(state, ctx)
-        local mode = Selectors:Call("acq.viewMode", state, ctx)
-        local unit, total, visible
-        if mode == "item" then
-            unit    = "item"
-            total   = #(Selectors:Call("decor.allItems", state, ctx))
-            visible = #(Selectors:Call("acq.items",    state, ctx))
-        else
-            unit    = "vendor"
-            total   = #(Selectors:Call("acq.allVendors", state, ctx))
-            visible = #(Selectors:Call("acq.vendors",    state, ctx))
-        end
+        local unit    = "vendor"
+        local total   = #Selectors:Call("acq.allVendors", state, ctx)
+        local visible = #Selectors:Call("acq.vendors",    state, ctx)
         if total == 0 then return "no " .. unit .. "s" end
         if visible == total then
             return visible == 1 and ("1 " .. unit) or string.format("%d %ss", total, unit)
@@ -1666,18 +1257,6 @@ Selectors:Register("acq.hasSelectedNpc", {
     end,
 })
 
--- Header wowhead button: the header link is a VENDOR link, so only show it in vendor
--- view. In by-item view the header is the item -- its wowhead lives in the body
--- (itemWowheadBtn); a vendor link there is wrong (esp. drop/quest items).
-Selectors:Register("acq.showVendorWowhead", {
-    calls = {"acq.isViewMode_vendor", "acq.hasSelectedNpc"},
-    fn = function(state, ctx)
-        return Selectors:Call("acq.isViewMode_vendor", state, ctx)
-           and Selectors:Call("acq.hasSelectedNpc", state, ctx)
-    end,
-})
-
-
 -- Header meta line: Zone . Faction . coords. Expansion was removed -- it
 -- already lives in the panel header's expansion-badge slot
 -- (acq.detailExpansion binding), so duplicating it here was clutter.
@@ -1730,9 +1309,6 @@ end
 -- "Available from" vendor list below, with Wpt/Map per vendor.
 local function _recipeDetailLines(recipe, textCC)
     local lines = {}
-    if recipe.teaches then  -- exception(nullable): only the Find Decor recipes list names what the scroll teaches
-        lines[#lines + 1] = textCC .. HDG.Locale:Get("ACQ_TEACHES"):format(recipe.teaches) .. "|r"
-    end
     lines[#lines + 1] = textCC .. HDG.Locale:Get(recipe.isKnown and "ACQ_RECIPE_KNOWN" or "ACQ_RECIPE_NOT_KNOWN") .. "|r"
     if recipe.costText ~= "" then lines[#lines + 1] = textCC .. HDG.Locale:Get("ACQ_COST") .. "|r" .. recipe.costText end
     if recipe.factionID then lines[#lines + 1] = _recipeRepLine(recipe, textCC) end  -- exception(nullable): only a rep-gated source carries factionID
@@ -1826,15 +1402,6 @@ Selectors:Register("acq.isItemsView_list", {
     end,
 })
 
--- ===== Item-view selectors =====================================
--- Vendors that sell the selected item. Sources: catalog observer (vendor
--- names/zones from sourceText) + VendorAugment (coords/npcID). A row's price is
--- costLine, the formatted line the vendor row paints.
--- Recipe-aware: when a recipe scroll is selected (Find Decor recipes view), the
--- "Available from" list shows the vendor(s) that sell the SCROLL -- reusing the
--- decor-item vendor row (name/zone/cost + Wpt/Map) so where + waypoint come for
--- free. Rows carry VendorAugment coords (zone-pct) the Wpt/Map buttons consume.
-
 -- An item's rep gate, the same at every vendor: factionID, minRep and name from
 -- ItemAugment (a rep-gated augment row carries all three), else the catalog's
 -- Faction: line, which names the faction only. 0 / 0 / "" = no gate.
@@ -1845,241 +1412,6 @@ local function _itemRepGate(catRow, aug)
     local gate = catRow.factionGate
     return 0, 0, gate and gate.factionName or ""  -- exception(nullable): only a rep-gated item has a factionGate
 end
-
--- Where a vendor of the selected item stands, from its VendorAugment row: location,
--- side and expansion. Wpt/Map are live only with a location; without one they grey
--- out and the meta line says why (owner 2026-10-15) -- never a silent click.
-local function _stampItemVendorLocation(row, meta)
-    row.mapID, row.x, row.y = meta.mapID, meta.x, meta.y
-    row.side      = meta.faction
-    row.expansion = meta.exp
-    row.mappable  = HDG.VendorRank.HasLocation(meta.mapID, meta.x, meta.y)
-end
-
--- One row per vendor source in the recipe source augment, each priced at THAT vendor.
--- A recipe source carries factionID and minRep together, only when rep-gated.
-local function _recipeVendorRow(v)
-    local row = {
-        costLine = HDG.Format.FormatRecipeCost(v), npcID = v.npcID,
-        name = "NPC " .. v.npcID, zone = "", faction = "", side = "", mappable = false,
-        costText = "", factionID = v.factionID or 0, minRep = v.minRep or 0, repName = "",  -- exception(nullable): an ungated source has no factionID / minRep
-    }
-    local meta = HDG.StaticData.VendorAugment:Get(v.npcID)
-    if meta then  -- exception(nullable): a recipe vendor VendorAugment lacks keeps its npc number (RecipeSources:VendorAugmentGaps warns it)
-        row.name, row.zone, row.faction = meta.name, meta.zone, meta.faction
-        _stampItemVendorLocation(row, meta)
-    end
-    return row
-end
-
-local function _byName(a, b) return a.name < b.name end
-
-local function _recipeVendorRows(itemID)
-    local out = {}
-    for _, v in ipairs(HDG.StaticData.RecipeSources:Get(itemID).sources) do
-        if v.kind == "vendor" then out[#out + 1] = _recipeVendorRow(v) end
-    end
-    table.sort(out, _byName)
-    return out
-end
-
--- One catalog vendor of the selected item. faction is the catalog's (a rep name for
--- a rep-gated item); side is VendorAugment's A/H/N, which the opposite-faction
--- warning reads.
-local function _catalogItemVendorRow(catRow, v, repGate)
-    local npcID = HDG.StaticData.VendorAugment:ResolveName(v.name, v.zone)
-    local row = {
-        costLine = catRow.costLine,  -- baked cost line for the vendor meta row (cost - zone - faction)
-        npcID = npcID, name = v.name, zone = v.zone, faction = v.faction, side = "", mappable = false,
-        costText = v.cost,
-        factionID = repGate[1], minRep = repGate[2], repName = repGate[3],
-        questID = 0, achieveID = 0,
-    }
-    if npcID then  -- exception(nullable): a vendor name VendorAugment cannot resolve has no npcID, so no location
-        _stampItemVendorLocation(row, HDG.StaticData.VendorAugment:Get(npcID))
-    end
-    return row
-end
-
--- One row per npcID. The catalog sometimes lists ONE vendor under two zone strings
--- (Gina Mudclaw under "Valley of the Four Winds" + "Timeless Isle"; only Valley is
--- real) -> two rows keyed "ivr_<npcID>" -> a Bind-stage key collision. Mirrors
--- acq.allVendors: the row whose zone IS the resolved location wins.
-local function _addItemVendorRow(out, seen, row)
-    local prev = row.npcID and seen[row.npcID]  -- exception(nullable): npcID-less rows never collide
-    if not prev then
-        out[#out + 1] = row
-        if row.npcID then seen[row.npcID] = #out end
-        return
-    end
-    local metaZone = HDG.StaticData.VendorAugment:Get(row.npcID).zone
-    if row.zone == metaZone and out[prev].zone ~= metaZone then out[prev] = row end
-end
-
-local function _catalogItemVendorRows(itemID)
-    local catRow = HDG.HousingCatalogObserver:GetRow(itemID)
-    if not catRow then return {} end  -- exception(nullable): catalog not swept yet
-    local repGate = { _itemRepGate(catRow, HDG.StaticData.ItemAugment:Get(itemID)) }
-    local out, seen = {}, {}
-    for _, v in ipairs(catRow.vendors) do
-        _addItemVendorRow(out, seen, _catalogItemVendorRow(catRow, v, repGate))
-    end
-    table.sort(out, _byName)
-    return out
-end
-
-Selectors:Register("acq.selectedItem.vendors", {
-    -- itemNames: a recipe vendor's item-token price is written out by name.
-    reads = {"session.resolvers.staticData.tick", "session.resolvers.catalog.tick", "session.itemNames.names"},
-    calls = {"acq.selectedItemID", "acq.selectedRecipe"},
-    fn = function(state, ctx)
-        -- Recipe scroll selected -> its vendors (reuses the same row shape).
-        local recipe = Selectors:Call("acq.selectedRecipe", state, ctx)
-        if recipe then return _recipeVendorRows(recipe.itemID) end
-        local itemID = Selectors:Call("acq.selectedItemID", state, ctx)
-        if not itemID then return {} end
-        return _catalogItemVendorRows(itemID)
-    end,
-})
-
--- Header above the vendor-list scrollbox. PURE vendor count: "Available
--- from (N)" or "" when no vendors (lets the visibility-binding collapse
--- the entire section). Source / gate info lives in the item detail ribbon
--- (shortRibbonText), NOT here -- this header is semantically the vendor
--- list header, not a fallback "where do I get it" label.
-Selectors:Register("acq.selectedItem.availableFromLabel", {
-    calls = {"acq.selectedItem.vendors"},
-    fn = function(state, ctx)
-        -- Count off the (recipe-aware) vendor list so recipes + items share one path.
-        local vendors = Selectors:Call("acq.selectedItem.vendors", state, ctx)
-        if #vendors == 0 then return "" end
-        return string.format("Available from (%d)", #vendors)
-    end,
-})
-
--- Source-line chip+detail per applicable kind. One line per row.gates entry.
--- Chip color + 4-char label looked up via SOURCE_KIND_BY_KEY[g.kind].
--- Every gate carries .text (baked at BuildRow); [ACH] is the only kind with
--- special render (clickable hdgrach: hyperlink to AchievementFrame via
--- controller hook).
-local function _chipText(key, label)
-    -- Delegate to the canonical chip renderer (DRY). Was a duplicate
-    -- reimplementation that skipped math.floor on the color bytes -- which
-    -- errors under Lua 5.4 (%02x on a float) and drifts by 1 unit otherwise.
-    return HDG.Format.SourceChip(key, false, label)
-end
-
--- Pure projection of row.sourceTags -- single source of truth for the
--- detail panel's source/gate display. Two render modes share one iteration:
---   * tag has .text -> one line: "[CHIP]  text" (gated kinds: REP, ACH,
---                       QUEST, CRAFT-with-recipe-expansion)
---   * tag has no .text -> chip appended to a single inline strip line
---                       (DROP, VENDOR, PROMO, etc.)
--- The strip line (if any chip-only tags exist) lands at the bottom so
--- gated text-bearing entries stay legible at the top of the widget.
--- [ACH] chip wrapped in a custom hdgrach: hyperlink (payload = itemID; click +
--- hover handlers read achievementID / name off the same row). Earned -> append
--- a live checkmark (AchievementObserver, gated by achievementStatus.tick).
-local function _buildAchSourceLine(id, prefix, chip, t, row)
-    -- LINK ONLY WHEN THERE IS AN ID TO OPEN. The catalog's "Achievement:" line
-    -- gives a NAME and never an achievementID (_bakeItemAugmentBackfill says so:
-    -- ItemAugment is the sole ID source), so a row backed only by catalog text
-    -- has nothing to click through to. The click handler already returns early
-    -- on the missing ID -- silently -- so linking anyway offered a highlight and
-    -- a "Click to open Achievement window" tooltip for a click that could never
-    -- work (Preyhunter's Terror Effigy, reported 2026-08-31). Unlinked, it is
-    -- still named; it just stops promising.
-    local body = row.achievementID
-        and string.format("|cffffff00|Hhdgrach:%d|h[%s]|h|r", id, t.text)
-        or  string.format("[%s]", t.text)
-    local line = string.format("%s%s  %s", prefix, chip, body)
-    if HDG.Requirements.State(row, t) == "met" then
-        line = line .. "  |A:common-icon-checkmark:14:14|a"
-    end
-    return line
-end
-
--- Static "<chip>  <requirement>" plus any LIVE suffix:
---   REP   -> "ready/not-ready <standing> (X/Y)" via RepObserver (rep.tick).
---   QUEST -> checkmark once any character has finished it, and who, where HDG saw it
---            happen (account.questCompletions, first char wins).
-local function _buildGateSourceLine(state, prefix, chip, t, row)
-    local line = prefix .. chip .. "  " .. t.text
-    local stands, progress = HDG.Requirements.State(row, t)
-    if t.kind == "REP" then
-        local suffix = HDG.Format.ComposeRepProgressSuffix(progress)
-        if suffix then line = line .. "  " .. suffix end
-    end
-    if t.kind == "QUEST" and stands == "met" then
-        line = line .. "  |A:common-icon-checkmark:14:14|a"
-        local rec = _recordedCompletion(state, row.questID)
-        if rec then line = line .. " " .. HDG.Format.ClassColorName(rec.name, rec.class) end  -- exception(nullable): finished where HDG was not watching
-    end
-    return line
-end
-
-Selectors:Register("acq.selectedItem.sourceLine", {
-    -- session.resolvers.rep.tick: RepObserver bumps it on rep change so the REP gate's
-    -- LIVE progress suffix (composed below) re-reads. Static gate text is baked.
-    reads = {"session.resolvers.staticData.tick", "session.resolvers.catalog.tick", "session.resolvers.rep.tick", "session.resolvers.questStatus.tick", "session.resolvers.achievementStatus.tick",
-             "session.resolvers.questLog.tick", "account.questCompletions"},
-    calls = {"acq.selectedItemID"},
-    fn = function(state, ctx)
-        local id = Selectors:Call("acq.selectedItemID", state, ctx)
-        if not id then return "" end
-        local row = HDG.HousingCatalogObserver:GetRow(id)
-        if not row or not row.sourceTags then return "" end
-        local lines, strip = {}, {}
-        for _, t in ipairs(row.sourceTags) do
-            local chip   = _chipText(t.kind, t.chip)
-            local prefix = t.factionPrefix and (t.factionPrefix .. " ") or ""
-            if t.text and t.kind == "ACH" then
-                lines[#lines+1] = _buildAchSourceLine(id, prefix, chip, t, row)
-            elseif t.text then
-                lines[#lines+1] = _buildGateSourceLine(state, prefix, chip, t, row)
-            elseif t.kind ~= "VENDOR" then
-                -- VENDOR chip suppressed in the detail panel -- item-view-only,
-                -- and the "Available from (N)" vendor list below already names
-                -- every vendor, so [VENDOR] is pure redundancy here. (Row-list
-                -- chips keep it -- they render via UI.GateChips, not this selector.)
-                strip[#strip+1] = prefix .. chip
-            end
-        end
-        if #strip > 0 then lines[#lines+1] = table.concat(strip, " ") end
-        return table.concat(lines, "\n")
-    end,
-})
-
--- Item Detail ribbon. Item-level facts only: Cost / Stored-Placed /
--- Placement. Source/gate info lives in the dedicated sourceLine widget
--- which projects row.gates (chips + text) or row.sourceFlags (chips
--- only) -- single render path for every kind. Cost/Placement decoration
--- (coin atlas, budget icon) is baked at BuildRow.
-Selectors:Register("acq.selectedItem.shortRibbonText", {
-    calls = {"acq.selectedItemID"},
-    reads = {"session.resolvers.catalog.tick"},
-    fn = function(state, ctx)
-        local id = Selectors:Call("acq.selectedItemID", state, ctx)
-        if not id then return "" end
-        local row = HDG.HousingCatalogObserver:GetRow(id)
-        if not row then return "" end
-        return table.concat({
-            "Cost: " .. _itemCostText(row, "-"),
-            string.format("Stored: %d  -  Placed: %d", row.quantity, row.numPlaced),
-            row.placementLabel,
-        }, "\n")
-    end,
-})
-
--- Item Wowhead URL (mirrors vendor pattern; utm_source=hdg).
-Selectors:Register("acq.selectedItem.wowheadUrl", {
-    calls = {"acq.selectedItemID"},
-    fn = function(state, ctx)
-        local id = Selectors:Call("acq.selectedItemID", state, ctx)
-        if not id then return "" end
-        return "https://www.wowhead.com/item=" .. tostring(id) .. "?utm_source=hdg"
-    end,
-})
 
 -- Wowhead URL composition. Matches HDG's WH_BASE + utm_source
 -- pattern so referrers track back to the addon family.
@@ -2284,21 +1616,12 @@ Selectors:Register("acq.selectedRecipeItemID", {
 -- The selected recipe's envelope, found in the active vendor's recipe list (so
 -- cost/rep are this vendor's). nil unless a recipe row is the active selection.
 Selectors:Register("acq.selectedRecipe", {
-    calls = {"acq.selectedRecipeItemID", "acq.selected.recipes", "acq.allRecipes",
-             "acq.isViewMode_item_recipes"},
+    calls = {"acq.selectedRecipeItemID", "acq.selected.recipes"},
     fn = function(state, ctx)
         local id = Selectors:Call("acq.selectedRecipeItemID", state, ctx)
         if not id then return nil end
         for _, r in ipairs(Selectors:Call("acq.selected.recipes", state, ctx)) do
             if r.itemID == id then return r end
-        end
-        -- Find Decor recipes view (no selected vendor): resolve from the flat
-        -- scroll list. Gated to that view so a stale selectedRecipeItemID can't
-        -- leak recipe facts onto a decor item picked in the normal item list.
-        if Selectors:Call("acq.isViewMode_item_recipes", state, ctx) then
-            for _, r in ipairs(Selectors:Call("acq.allRecipes", state, ctx)) do
-                if r.itemID == id then return r end
-            end
         end
         return nil
     end,
@@ -2331,10 +1654,7 @@ Selectors:Register("acq.selected.mapPoint", {
     end,
 })
 
--- Visibility gate for the 3D model preview slot. True
--- whenever an item is picked (either via Find by Item, by expanding a
--- vendor row, or by clicking a tile in the Also sells grid). Lets the
--- preview slot show in vendor view too once an item has context.
+-- True while an item of the vendor is picked: shows the SELECTED block.
 Selectors:Register("acq.hasSelectedItem", {
     calls = {"acq.selectedItemID"},
     fn = function(state, ctx)
@@ -2359,11 +1679,7 @@ Selectors:Register("acq.selected.note", {
     end,
 })
 
--- ===== Item-side detail =====================================================
--- Mirror of the vendor-side selectors but reading from selectedItemID +
--- HDGR_DecorDB. Used by the by-item detail section. Returns placeholders
--- when no item selected (mirrors vendor-side "Click a vendor" pattern).
-
+-- ===== The picked item =======================================================
 Selectors:Register("acq.selectedItemID", {
     memoized = true,
     reads = {"session.ui.acquisition.selectedItemID"},
@@ -2383,55 +1699,7 @@ Selectors:Register("acq.selectedItem", {
         local row = HDG.HousingCatalogObserver:GetRow(id)
         if not row then return nil end
 
-        -- vendors[] enrichment + rep-gate baked at BuildRow (_bakeVendors
-        -- adds npcID/mapID/x/y/canWaypoint; faction normalized to A/H/N).
-        -- Rep-gate stamped per-vendor from row.sourceTags (when applicable)
-        -- so the envelope mirrors what acq.selected.items would produce.
-        local repGate
-        if row.sourceTags then
-            for _, t in ipairs(row.sourceTags) do
-                if t.kind == "REP" then
-                    repGate = { factionID   = t.factionID,
-                                factionName = t.factionName,
-                                standing    = t.standing,
-                                minRep      = t.minRep }
-                    break
-                end
-            end
-        end
-        local vendors = {}
-        for _, v in ipairs(row.vendors) do
-            vendors[#vendors+1] = {
-                name        = v.name,
-                zone        = v.zone,
-                cost        = v.cost,
-                npcID       = v.npcID,
-                mapID       = v.mapID,
-                x           = v.x, y = v.y,
-                faction     = v.faction or "N",
-                gate        = repGate,           -- item-level rep gate (shared across vendors)
-                canWaypoint = v.canWaypoint,
-            }
-        end
-
-        return {
-            itemID        = id,
-            name          = row.name,
-            iconTexture   = row.iconTexture,
-            expansion     = row.expansion,
-            quality       = row.quality,
-            placementCost = row.placementCost,
-            indoor        = row.isAllowedIndoors,
-            outdoor       = row.isAllowedOutdoors,
-            -- isOwned via canonical helper; project as both names for
-            -- backward-compat with consumers (acq.detailTitle, compactDetail
-            -- still read isCollected; row factories still read collected).
-            collected     = HDG.HousingCatalogObserver:IsOwned(row),
-            isCollected   = HDG.HousingCatalogObserver:IsOwned(row),
-            sourceType    = row.sourceType,  -- baked at BuildRow (_bakeSourceTypes)
-            sourceName    = row.sourceName,  -- baked at BuildRow (_bakeSourceTypes)
-            vendors       = vendors,
-        }
+        return { itemID = id, name = row.name, isCollected = HDG.HousingCatalogObserver:IsOwned(row) }
     end,
 })
 
@@ -2458,11 +1726,3 @@ Selectors:Register("acq.selectedItem.name", {
         return "|Hhdgrdecor:" .. v.itemID .. "|h" .. label .. "|h"
     end,
 })
-
--- (acq.previewInfo removed -- selectors stay pure. The modelPreview
---  widget binds directly to acq.selectedItemID and its dispatcher
---  calls HDG.HousingCatalogObserver:Resolve at refresh time. Side effects
---  live at the UI seam, not in selectors.)
-
-
--- ============================================================================

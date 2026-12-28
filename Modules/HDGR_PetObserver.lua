@@ -14,7 +14,6 @@
 --   :GetFamilies()            -> localized family names, indexed by petType
 --   :GetBySpecies(speciesID)  -> one entry, or nil
 --   :DisplayID(speciesID)     -> the exemplar's creature display, or nil
---   :Resolve(speciesID)       -> modelPreview info table, or nil
 --
 -- ============================================================================
 -- DO NOT CALL ANY C_PetJournal SETTER, FROM HERE OR ANYWHERE ELSE.
@@ -49,7 +48,7 @@ P._dirty      = true    -- the index is rebuilt on the first read after a journa
 P._summonedGUID = nil
 
 -- ===== Rebuild profiling ====================================================
--- The first Menagerie visit allocated 6.4 MB inside menagerie.axisValues
+-- The first visit to the pets allocated 6.4 MB counting them for the filters
 -- (profile 2026-10-20), and this rebuild was it: one 20-field pet info table
 -- per owned species, read for canAttachToDecor and dropped. One op per rebuild,
 -- one quiet row per pass; the passes partition it, and "~unlapped" is what they
@@ -109,7 +108,7 @@ local function _entryFor(speciesID, petID)
     local sp, customName, _, _, _, _, _, name, icon, petType = _G.C_PetJournal.GetPetInfoByPetID(petID)
     _lap("petInfo")
     if not sp then return nil end   -- exception(boundary): journal miss on a GUID that just went stale
-    -- Menagerie taxonomy baked at row build (_bakeSourceTypes for pets --
+    -- Kind and group baked at row build (_bakeSourceTypes for pets --
     -- plan section 2): selectors strict-read these, no per-paint joins.
     -- nil,nil = a species newer than the last data build; the card shows "?".
     local kind, clade = HDG.StaticData.PetFacts:Taxonomy(speciesID)
@@ -173,7 +172,7 @@ end
 -- tops out in the low thousands.
 -- Runs lazily: PET_JOURNAL_LIST_UPDATE fires in bursts at every login, for every
 -- player, and used to rebuild the ~1 MB index each time whether or not the Pets
--- or Menagerie views ever read it (2026-09-13 audit). A journal change now only
+-- list was ever opened (2026-09-13 audit). A journal change now only
 -- marks the index dirty and bumps the tick; the first reader after it rebuilds.
 function P:_Ensure()
     if self._dirty then self:Rebuild() end
@@ -287,27 +286,6 @@ function P:DisplayID(speciesID)
     return displayID   -- exception(boundary): nil for a species with no display, or a GUID that just went stale
 end
 
--- Widget-seam resolve for modelPreview's pet path, mirroring
--- HousingCatalogObserver:Resolve(itemID): the live read happens HERE, behind the
--- module boundary, so the selector supplying speciesID stays pure. nil for a
--- species the player does not own or that cannot ride decor -- the preview then
--- shows its placeholder.
-function P:Resolve(speciesID)
-    if not speciesID then return nil end
-    self:_Ensure()
-    local entry = self._bySpecies[speciesID]
-    if not entry then return nil end   -- exception(nullable): unowned / non-attachable species
-    -- First return is the CARD scene, the one Blizzard's own pet grid uses. It is
-    -- a REGISTERED scene, which is what makes the modelPreview camera work at all.
-    local cardSceneID = _G.C_PetJournal.GetPetModelSceneInfoBySpeciesID(speciesID)
-    return {
-        petDisplayID   = self:DisplayID(speciesID),
-        uiModelSceneID = cardSceneID,
-        name           = entry.displayName,
-        iconTexture    = entry.icon,
-    }
-end
-
 -- Widget-seam resolve for petScene: the animation kit the species' authored
 -- card scene drives its actor with. A raw created actor loops sequence 0 by
 -- restarting it, which re-fires one-shot particle emitters -- a pet whose idle
@@ -360,7 +338,7 @@ HDG.Modules:Declare({
         PET_JOURNAL_LIST_UPDATE = { handler = "OnListUpdate" },
         COMPANION_UPDATE        = { handler = "OnCompanionUpdate" },
     },
-    -- No Rebuild here: the index starts dirty and the first Pets or Menagerie read
+    -- No Rebuild here: the index starts dirty and the first read of the pets
     -- builds it. Building at enable held ~2.1 MB from login for players who never
     -- open a pet view (memory census 2026-10-19).
     onEnable = function()

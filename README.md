@@ -25,14 +25,18 @@ sidebar groups everything into hubs:
 - Every piece from the in-game Housing Catalog in one searchable list --
   favorites, a collected check, a craftable-recipe star, and dye-variant color
   dots at a glance.
-- Filter menus above the list: Collection, My Tags, Type, Room, Sits on, Size, Source
+- Filter menus above the picture: Collection, My Tags, Type, Room, Sits on, Size, Source
   (vendor / quest / achievement / reputation / crafted / ..., and crafted by
   profession), Expansion and Holiday, then Colour, Material, Shape, Motif, Mood,
   Style, Culture and Place. Tick any number of values in any number of menus,
   with a live "collected / shown" readout and one-click Clear all.
-- Best first ranks the decor by how many of your ticked filters it fits; Every
-  filter lists only the decor that fits them all. Find similar starts from the
+- The list shows the decor that fits every filter you ticked; Best fit first, in
+  the Sort menu, ranks it by how many it fits. Find similar starts from the
   selected piece.
+- **How to get it:** every vendor, quest, achievement, reputation and recipe
+  behind the selected piece, each with its own buttons.
+- **Pets**, the other half of the tab: your pets that can be placed, with their
+  size, moves and sounds.
 - **My Tags**: put tags of your own on any decor, then search, filter and build
   Smart Sets with them.
 - **Uncollected** toggle to focus on what you're missing; **Destroy Decor**
@@ -50,10 +54,6 @@ sidebar groups everything into hubs:
   *and* recipe scrolls -- with costs, payment options, and live **[QUEST] / [ACH]
   / [REP]** gate chips that brighten as you meet them. Map thumbnail plus
   **Waypoint** / **Map** buttons; **Map N Vendors** pins a whole filtered list.
-- **Find Decor:** search any piece and see exactly how to get it -- a typed
-  source line with reputation faction *and your live progress*, a clickable
-  achievement link, the alt who completed the quest (account-wide), craft/drop
-  tags, and an "Available from" list of every vendor that sells it.
 
 ### Crafting
 

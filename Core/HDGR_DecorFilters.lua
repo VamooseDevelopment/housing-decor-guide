@@ -8,6 +8,7 @@
 --   "status:favorites"   a collection flag
 --   "mine:Winter Lodge"  a tag of the player's own
 --   "cost:3"  "where:indoor"  "source:QUEST"  "prof:Tailoring"   a catalog row field
+--   "zone:Dornogal"  "seller:A"  "price:currency:2003"   its vendors   "rep:The Mag'har"
 --
 -- What the ticks of a group ask depends on the group (Constants):
 --   each     every ticked value is a filter of its own: a decor carries several
@@ -49,6 +50,7 @@ DF.TYPE_UNIT, DF.OTHER_KIND = TYPE_UNIT, OTHER_KIND
 DF.GroupByID   = {}   -- group id -> its DECOR_FILTER_GROUPS entry
 DF.MenuByID    = {}   -- menu id  -> its DECOR_FILTER_MENUS entry
 DF.MenuOfGroup = {}   -- group id -> the menu that holds it
+DF.MenusOfSet  = {}   -- set id   -> its menus, in order
 local GROUP_OF_CAT = {}   -- HDG.TagData category -> group id
 local FLAG_VALUES         -- the Collection group's values, in menu order
 
@@ -62,6 +64,8 @@ for _, group in ipairs(GROUPS) do
 end
 for _, menu in ipairs(MENUS) do
     DF.MenuByID[menu.id] = menu
+    DF.MenusOfSet[menu.set] = DF.MenusOfSet[menu.set] or {}
+    table.insert(DF.MenusOfSet[menu.set], menu)
     for _, gid in ipairs(menu.groups) do DF.MenuOfGroup[gid] = menu end
 end
 
@@ -147,6 +151,7 @@ end
 --   tags                { [group id] = true } for the game-tag groups
 --   cost / where / source / profession / flag / mine    the row fields, the flags
 --                       and the player's own tags
+--   zone / seller / price / rep    its vendors, their prices, the standing it asks
 --   units               { [filter id] = true }: the filters its groups belong to
 
 local function _newPlan(groupIDs)
@@ -257,6 +262,48 @@ local function _addMyTicks(row, known, out, n)
     return n
 end
 
+-- `tick` written once: two vendors can stand in one zone or charge one currency.
+local function _addOnce(tick, out, first, n)
+    for i = first, n do
+        if out[i] == tick then return n end
+    end
+    out[n + 1] = tick
+    return n + 1
+end
+
+-- { zone = , seller = } off one vendor of a row.
+local function _vendorZone(v) return v.zone ~= "" and v.zone or nil end   -- exception(nullable): a vendor no source places
+local function _vendorSide(v) return v.side or "N" end   -- exception(nullable): a vendor VendorAugment can't resolve has no side, and sells to both
+
+local function _addVendorTicks(row, plan, out, n)
+    local first = n + 1
+    for _, v in ipairs(row.vendors) do
+        local zone = plan.zone and _vendorZone(v)
+        if zone then n = _addOnce(_tick("zone", zone), out, first, n) end
+        if plan.seller then n = _addOnce(_tick("seller", _vendorSide(v)), out, first, n) end
+    end
+    return n
+end
+
+local function _addCostTicks(entries, out, first, n)
+    for _, e in ipairs(entries) do n = _addOnce(_tick("price", HDG.Format.CostKey(e)), out, first, n) end
+    return n
+end
+
+-- Every price a row shows: its own (the price column's) and each vendor's.
+local function _addPriceTicks(row, out, n)
+    local first = n + 1
+    if HDG.Requirements.IsOpenForGold(row) then
+        n = n + 1
+        out[n] = _tick("price", "open")
+    end
+    n = _addCostTicks(row.costEntries, out, first, n)
+    for _, v in ipairs(row.vendors) do
+        if v.costEntries then n = _addCostTicks(v.costEntries, out, first, n) end   -- exception(nullable): priceless vendor block
+    end
+    return n
+end
+
 -- The ticks `row` answers among the plan's groups, written into `out` (the
 -- caller's buffer, reused across rows). Returns how many. `known` (see the file
 -- header) adds the collection flags and the captured recipes; without flags the
@@ -268,6 +315,9 @@ function DF.RowTicks(row, known, plan, out)
     n = _addRowFieldTicks(row, plan, out, n)
     if plan.source or plan.profession then n = _addSourceTicks(row, known, plan, out, n) end
     if plan.mine then n = _addMyTicks(row, known, out, n) end   -- exception(nullable): only the My Tags menu's plan
+    if plan.zone or plan.seller then n = _addVendorTicks(row, plan, out, n) end   -- exception(nullable): only the From menus' plans
+    if plan.price then n = _addPriceTicks(row, out, n) end
+    if plan.rep and row.factionGate then n = n + 1; out[n] = _tick("rep", row.factionGate.factionName) end   -- exception(nullable): only a rep-gated decor has a factionGate
     local flags = plan.flag and known.flags
     if flags then
         local id = row.itemID
@@ -296,6 +346,23 @@ local function _hasFacet(rec, slot, wanted)
     local first, stop = byte(rec, slot, slot + 1)
     for p = first, stop - 1 do
         if wanted[byte(rec, p)] then return true end
+    end
+    return false
+end
+
+local function _anyEntryIn(entries, keys)
+    for _, e in ipairs(entries) do
+        if keys[HDG.Format.CostKey(e)] then return true end
+    end
+    return false
+end
+DF.AnyEntryIn = _anyEntryIn
+
+-- Does any price the row shows use one of `keys` ({ [Format.CostKey] = true })?
+function DF.SoldFor(row, keys)
+    if _anyEntryIn(row.costEntries, keys) then return true end
+    for _, v in ipairs(row.vendors) do
+        if v.costEntries and _anyEntryIn(v.costEntries, keys) then return true end   -- exception(nullable): priceless vendor block
     end
     return false
 end
@@ -379,6 +446,33 @@ function _passBuilders.mine(_group, values, known)
             if tags[value] then return true end
         end
         return false
+    end
+end
+
+-- One filter over a row's vendors: any of them, by what `read` takes from it.
+local function _anyVendor(read)
+    return function(_group, values)
+        return function(row)
+            for _, v in ipairs(row.vendors) do
+                local value = read(v)
+                if value and values[value] then return true end
+            end
+            return false
+        end
+    end
+end
+_passBuilders.zone   = _anyVendor(_vendorZone)
+_passBuilders.seller = _anyVendor(_vendorSide)
+
+function _passBuilders.rep(_group, values)
+    return function(row)
+        return row.factionGate ~= nil and values[row.factionGate.factionName] == true   -- exception(nullable): only a rep-gated decor has a factionGate
+    end
+end
+
+function _passBuilders.price(_group, values)
+    return function(row)
+        return (values.open == true and HDG.Requirements.IsOpenForGold(row)) or DF.SoldFor(row, values)
     end
 end
 
@@ -581,6 +675,7 @@ local VALUE_LABEL_KEYS = {
                  placed = "DECOR_FV_PLACED", dyeable = "DECOR_FV_DYEABLE", dyed = "DECOR_FV_DYED",
                  housexp = "DECOR_FV_HOUSEXP", redeemable = "DECOR_FV_REDEEMABLE", new = "DECOR_FV_NEW" },
     where    = { indoor = "DECOR_FV_INDOOR", outdoor = "DECOR_FV_OUTDOOR" },
+    seller   = { A = "DECOR_FV_ALLIANCE", H = "DECOR_FV_HORDE", N = "DECOR_FV_BOTH_SIDES" },
     seasonal = { ["lunar-festival"] = "DECOR_FV_LUNAR", ["noblegarden"] = "DECOR_FV_NOBLEGARDEN",
                  ["midsummer"] = "DECOR_FV_MIDSUMMER", ["pirates-day"] = "DECOR_FV_PIRATES",
                  ["brewfest"] = "DECOR_FV_BREWFEST", ["harvest-festival"] = "DECOR_FV_HARVEST",
@@ -595,6 +690,16 @@ function _labelBuilders.cost(value) return COST_LABEL:format(tonumber(value)) en
 function _labelBuilders.source(value) return HDG.Constants.SOURCE_KIND_BY_KEY[value].label end
 function _labelBuilders.profession(value) return value end
 function _labelBuilders.mine(value) return value end
+function _labelBuilders.zone(value) return value end
+function _labelBuilders.rep(value) return value end
+-- "currency:2003" / "item:33226" (Format.CostKey), or "open". Item names stream in, so a
+-- selector that reads price labels declares session.itemNames.names.
+function _labelBuilders.price(value)
+    if value == "open" then return HDG.Locale:Get("DECOR_FV_OPEN") end
+    local kind, id = value:match("^(%a+):(-?%d+)$")
+    id = tonumber(id)
+    return HDG.Format.CostName(kind == "item" and { itemID = id } or { currencyID = id }) or value   -- exception(boundary): a currency neither the table nor the client names shows its key
+end
 
 -- What a tick's value reads as in a menu, on a chip and in the list's count line.
 function DF.ValueLabel(gid, value)

@@ -144,17 +144,17 @@ end
 -- Dump dashboard runtime state (selector empty? widget not built? data not pushed?).
 -- Eyeball a decor's seat height live. A bounding box cannot say where a bed's
 -- cushion is, so the two scene decors get their seat measured by eye, ONCE, and
--- written into Constants.MENAGERIE.SCENE_SEAT_Z. This is that measuring stick:
+-- written into Constants.PETS.SCENE_SEAT_Z. This is that measuring stick:
 -- nudge until the pet sits right, then read the number back and bake it.
 --
 -- The override is widget-local and dies with a /reload -- it calibrates, it does
 -- not persist. Baking the value is a deliberate second step.
 function D:PetSeat(rest)
     local w = HDG.UI:PetStage()
-    if not w then _print("no stage widget built -- open the pet card first") return end
+    if not w then _print("no stage widget built -- open Decor > Pets first") return end
     local spec = w._sceneSpec
     if not (spec and spec.decor) then
-        _print("no decor on the stage -- click a scene chip (bed / plinth) first")
+        _print("no decor on the stage -- show it on the bed or the plinth first")
         return
     end
     local arg = rest and rest:match("^%s*(%S+)")
@@ -180,9 +180,6 @@ function D:PetSeat(rest)
 end
 
 function D:PetScene()
-    -- The ACTIVE host's stage. Hardcoding the Menagerie's made this dump answer
-    -- "no stage widget built" from the Decor tab -- the one host a scene bug had
-    -- actually been reported in.
     local w = HDG.UI:PetStage()
     if not w then _print("no stage widget built") return end
     _print("petscene diagnostic dump:")

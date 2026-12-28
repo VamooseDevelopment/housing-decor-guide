@@ -11,8 +11,8 @@ local Selectors = HDG.Selectors
 -- Callers MUST read "session.itemNames.names" so the async resolve re-fires them.
 local _localName = HDG.Format.LocalItemName  -- hygiene A16
 
--- Mogul tab grows to 950px when Goblin sub-view is active AND TSM is the effective
--- price source. source preference + prices tick so Config changes trigger resize.
+-- TSM is the effective price source: the TSM columns show and Goblin widens for them.
+-- source preference + prices tick so Config changes trigger resize.
 local function effectiveSourceIsTSM(state)
     local pref = state.account.config.preferredPriceAddon
     if pref == "TSM" then return true end
@@ -25,34 +25,16 @@ Selectors:Register("goblin.isTSMActive", {
     fn = effectiveSourceIsTSM,
 })
 
+-- Goblin with TSM active is wider than the other screens, for Server/Market/Region/TSM%
+-- (260) + Rate and /Day (100) + gaps. nil = the view's own columns.
 Selectors:Register("mogul.dynamicColumns", {
-    reads = {"session.ui.mogul.subView",
-             "account.config.preferredPriceAddon", "session.resolvers.prices.tick"},
-    fn = function(state)
-        local subView = state.session.ui.mogul.subView
-        if subView == "goblin" then
-            -- #AH (40) always shown + wider Lumber column (need/held) -> base 785.
-            -- TSM active adds Server/Market/Region/TSM% (260) + Rate/+Day (100) + gaps -> ~1175.
-            if effectiveSourceIsTSM(state) then return { 1175 } end
-            return { 785 }
+    reads = {"session.ui.mogul.subView"},
+    calls = {"goblin.isTSMActive"},
+    fn = function(state, ctx)
+        if state.session.ui.mogul.subView == "goblin" and Selectors:Call("goblin.isTSMActive", state, ctx) then
+            return { HDG.Constants.GOBLIN_GRID.TSM_WIDTH }
         end
-        return { 700 }   -- mogul craft-optimizer subview
-    end,
-})
-
--- Row-click detail expansion: view grows by 150px for the material-breakdown panel.
--- Body row only (chrome + status via window slots per HDG-ADR-025).
-Selectors:Register("mogul.dynamicRows", {
-    reads = {"session.ui.mogul.subView", "session.ui.mogul.goblin.expandedItemID"},
-    fn = function(state)
-        local subView  = state.session.ui.mogul.subView
-        local expanded = state.session.ui.mogul.goblin.expandedItemID
-        -- Body row only -- chrome + status come from the window's slots now
-        -- (HDG-ADR-025). body row is index 1 (was index 2 under chrome).
-        if subView == "goblin" and expanded then
-            return { 650 }   -- +150 for the goblin detail panel
-        end
-        return { 600 }
+        return nil
     end,
 })
 

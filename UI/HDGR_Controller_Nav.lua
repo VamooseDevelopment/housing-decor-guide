@@ -1,7 +1,7 @@
 -- HDG.NavController
 -- ============================================================================
 -- Sidebar nav (per ADR-025). treeList bound to nav.tree; click payload dispatches:
---   view -> setView | action -> setView + Dispatch | transient -> setView + SetUITransientView
+--   view -> setView | action -> setView + Dispatch
 --   launcher -> Dispatch only | toggleGroup -> NAV_TOGGLE_GROUP (fold a group)
 
 HDG = HDG or {}
@@ -25,10 +25,6 @@ local function dispatchClick(click)
     elseif k == "action" then
         setView(click.view)
         HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS[click.action], payload = click.payload })
-    elseif k == "transient" then
-        setView(click.view)
-        local t = click.transient
-        HDG.ControllerHelpers.Mechanics.SetUITransientView(t.view, t.key, t.value)
     elseif k == "launcher" then
         HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS[click.action] })
     elseif k == "toggleGroup" then

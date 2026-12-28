@@ -3,7 +3,7 @@
 -- Per-tab LayoutConfig file. Mutates HDG.LayoutConfig at file-load time after
 -- the main UI/HDGR_LayoutConfig.lua has assembled the base table.
 --
--- Recipe Sources: where every decor recipe is learned, Find Decor's two columns
+-- Recipe Sources: where every decor recipe is learned, Shop by Vendor's two columns
 -- (docs/mockups/recipe_sources_lab.html is the signed-off design).
 --   recipeSourcesListPanel   (list, col 1)   -- By Recipe / By Teacher, presets,
 --                                              search + Map N places, filter menus,
@@ -17,15 +17,16 @@
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- ===== View ==================================================================
 
 LC.window.views.recipeSources = {
     controllers = { "recipeSources" },
-    width    = "auto",       -- 4 + 480 + 4 + 480 + 4 = 972 (Find Decor's columns)
-    height   = "auto",       -- chrome + status come from the window's slots
-    columns  = { 480, 480 },
-    rows     = { 650 },
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { "fill", "fill" },
+    rows     = { "fill" },
     cells    = {
         list   = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
         detail = { col = 2, row = 1, colSpan = 1, rowSpan = 1 },

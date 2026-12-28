@@ -6,6 +6,9 @@
 HDG = HDG or {}
 local Selectors = HDG.Selectors
 local DF = HDG.DecorFilters
+-- The ticks with a box of their own under the search (Constants.DECOR_QUICK_TICKS).
+local NEW_TICK, QUICK = DF.Tick("status", "new"), {}
+for _, tick in ipairs(HDG.Constants.DECOR_QUICK_TICKS) do QUICK[tick] = true end
 
 -- ============================================================================
 -- Decor browser selectors
@@ -316,7 +319,8 @@ local function _bandRow(fit, fitOf, count)
     else
         label = HDG.Locale:Get("DECOR_BAND_ALL"):format(fitOf, count)
     end
-    return { variantKey = "band:" .. fit, isBand = true, name = label, fit = fit, fitOf = fitOf }
+    return { variantKey = "band:" .. fit, isBand = true, name = label, fit = fit, fitOf = fitOf,
+             fullWidth = true, height = HDG.Constants.DECOR_STAGE.HEADING_HEIGHT }   -- as pictures: across the grid
 end
 
 -- Sort: Acquired's headings, by the latest copy against the day's start (mockup
@@ -345,7 +349,8 @@ local function _emitAcquiredRows(out, sorted, f)
         local band = _acquiredBand(item, f.today)
         if bands > 1 and band ~= last then
             out[#out + 1] = { variantKey = "band:acq:" .. band, isBand = true,
-                              name = HDG.Locale:Get("DECOR_BAND_ACQ_" .. band) }
+                              name = HDG.Locale:Get("DECOR_BAND_ACQ_" .. band),
+                              fullWidth = true, height = HDG.Constants.DECOR_STAGE.HEADING_HEIGHT }
             last = band
         end
         _emitDecorRows(out, item, _stampDecorRow(item, f), f.dyedOnly)
@@ -543,14 +548,10 @@ Selectors:Register("decor.picks", {
     fn = function(state, ctx) return state.session.ui.decor.picks end,
 })
 
--- Several picked: the list and the shared buttons take the detail cards' place.
+-- Several picked: the wall of pictures takes the one picture's place.
 Selectors:Register("decor.hasManyPicks", {
     calls = {"decor.picks"},
     fn = function(state, ctx) return #Selectors:Call("decor.picks", state, ctx) > 1 end,
-})
-Selectors:Register("decor.showPieceCards", {
-    calls = {"decor.hasManyPicks"},
-    fn = function(state, ctx) return not Selectors:Call("decor.hasManyPicks", state, ctx) end,
 })
 
 -- { [variantKey] = state } for the list's rows: "only" = the one selected row,
@@ -630,10 +631,11 @@ Selectors:Register("decor.picksAllFavorite", {
     calls = {"decor.pickedItemIDs", "decor.isFavorite"},
     fn = function(state, ctx)
         local isFavorite = Selectors:Call("decor.isFavorite", state, ctx)
-        for _, itemID in ipairs(Selectors:Call("decor.pickedItemIDs", state, ctx)) do
+        local itemIDs = Selectors:Call("decor.pickedItemIDs", state, ctx)
+        for _, itemID in ipairs(itemIDs) do
             if not isFavorite(itemID) then return false end
         end
-        return true
+        return #itemIDs > 0
     end,
 })
 
@@ -646,20 +648,7 @@ Selectors:Register("decor.picksTitle", {
         return HDG.Locale:Get("DECOR_PICKS_TITLE"):format(#Selectors:Call("decor.picks", state, ctx))
     end,
 })
-Selectors:Register("decor.picksCartText", {
-    calls = {"decor.pickedItemIDs"},
-    reads = {"account.config.locale"},
-    fn = function(state, ctx)
-        return _withCount(HDG.Locale:Get("COMMON_ADD_SHOPPING"), Selectors:Call("decor.pickedItemIDs", state, ctx))
-    end,
-})
-Selectors:Register("decor.picksFavoriteText", {
-    calls = {"decor.pickedItemIDs", "decor.favoriteButtonText"},
-    fn = function(state, ctx)
-        return _withCount(Selectors:Call("decor.favoriteButtonText", state, ctx),
-            Selectors:Call("decor.pickedItemIDs", state, ctx))
-    end,
-})
+
 Selectors:Register("decor.picksQueueText", {
     calls = {"decor.pickedCraftIDs"},
     reads = {"account.config.locale"},
@@ -775,15 +764,6 @@ Selectors:Register("decor.hasSelectedItem", {
     end,
 })
 
--- True when the selected decor is sold by a vendor -> Map / Waypoint are shown.
-Selectors:Register("decor.selectedItemHasVendor", {
-    calls = {"decor.selectedItem"},
-    fn = function(state, ctx)
-        local sel = Selectors:Call("decor.selectedItem", state, ctx)
-        return sel ~= nil and sel.hasVendor
-    end,
-})
-
 -- True when a recipe makes the selected decor -> Queue recipe is shown.
 Selectors:Register("decor.selectedItemIsCraftable", {
     calls = {"decor.selectedItemID", "decor.craftableState"},
@@ -793,51 +773,6 @@ Selectors:Register("decor.selectedItemIsCraftable", {
     end,
 })
 
--- The Link button: "Link" beside Map and Waypoint, "Link in chat" where it has room.
-Selectors:Register("decor.linkButtonText", {
-    calls = {"decor.selectedItemHasVendor"},
-    reads = {"account.config.locale"},
-    fn = function(state, ctx)
-        return HDG.Locale:Get(Selectors:Call("decor.selectedItemHasVendor", state, ctx) and "COMMON_LINK" or "COMMON_LINK_LONG")
-    end,
-})
-
--- True when one of those vendors has a location -> + Map / + Way are enabled.
-Selectors:Register("decor.selectedItemHasVendorWaypoint", {
-    calls = {"decor.selectedItem"},
-    fn = function(state, ctx)
-        local sel = Selectors:Call("decor.selectedItem", state, ctx)
-        return sel ~= nil and sel.vendor ~= nil
-    end,
-})
-
-Selectors:Register("decor.selectedItem.name", {
-    calls = {"decor.selectedItem"},
-    fn = function(state, ctx)
-        local v = Selectors:Call("decor.selectedItem", state, ctx)
-        return v and v.name or "Click an item"
-    end,
-})
--- Profession line. Empty string for non-crafted items so the widget collapses.
--- Prefers sourceName (expansion-prefixed, e.g. "Draenor Engineering (80)") over
--- raw recipe profession when present.
-Selectors:Register("decor.selectedItem.profession", {
-    -- account.config.scheme: this selector bakes Theme color codes into
-    -- the returned string, so it must re-run when the scheme switches.
-    reads = {"account.config.scheme"},
-    calls = {"decor.selectedItem"},
-    fn = function(state, ctx)
-        local v = Selectors:Call("decor.selectedItem", state, ctx)
-        if not v then return "" end
-        if v.sourceType ~= 6 then return "" end           -- 6 = CRAFTED
-        local profName = (v.sourceName ~= "" and v.sourceName ~= "Crafted") and v.sourceName
-                         or (v.profession ~= "?" and v.profession)
-        if not profName then return "" end
-        local accent = HDG.Theme:ColorCode("semantic.accent")
-        local known  = HDG.Theme:GetTextStateColorToken("known_self")
-        return string.format("%sProfession:|r %s%s|r", accent, known, profName)
-    end,
-})
 -- Where the RECIPE comes from, for a crafted piece: "Recipe: Profession
 -- Trainer -- Classic Alchemy (25)". Distinct from the Profession line above,
 -- which says what skill makes it; this says how you get the pattern.
@@ -845,8 +780,7 @@ Selectors:Register("decor.selectedItem.profession", {
 -- Reference data, shown whether or not the recipe is known (owner ruling
 -- 2026-08-31). Collapses to "" when the piece is not crafted, when the recipe
 -- has no acquisition text (about 1 in 20), or before the resolver's first fill
--- -- the same convention decor.selectedItem.profession uses, so an absent
--- answer reads as absent rather than as an empty row.
+-- -- so an absent answer reads as absent rather than as an empty row.
 --
 -- "Crafted" is recipes.db's answer: the seed, then the player's own capture for
 -- a recipe the seed doesn't ship (owner ruling 2026-10-31). The row's CRAFTED
@@ -879,47 +813,6 @@ Selectors:Register("decor.selectedItem.recipeSource", {
     end,
 })
 
-
--- Source label: chip-style [VENDOR] / [QUEST] / [CRAFTED] + name + "(detail)".
--- Consistent with sourceLine rendering across every detail-panel source surface.
-Selectors:Register("decor.selectedItem.sourceLabel", {
-    reads = {"account.config.scheme"},
-    calls = {"decor.selectedItem"},
-    fn = function(state, ctx)
-        local v = Selectors:Call("decor.selectedItem", state, ctx)
-        if not v then return "" end
-        -- All source chips from baked sourceTags (same as GateChips in row factories).
-        -- Falls back to primary-donor chip for items with no baked tags.
-        local chip = HDG.DecorFormat:GateChips(v)
-        if chip == "" then
-            local kind = HDG.Constants.SOURCE_KIND_BY_DONOR[v.sourceType]
-            chip = (kind and HDG.Format.SourceChip(kind.key)) or ""
-        end
-        local pieces = (chip ~= "") and { chip } or {}
-        if v.sourceName and v.sourceName ~= "" then
-            if v.sourceNpcID then
-                -- Vendor name as a custom hyperlink: click routes to this vendor in
-                -- Acquire (wired in DecorController:_wireVendorHyperlink). Same
-                -- pattern as the acq detail panel's hdgrach: achievement link.
-                pieces[#pieces + 1] = HDG.Theme:ColorCode("semantic.accent")
-                    .. "|Hhdgrvendor:" .. v.sourceNpcID .. "|h" .. v.sourceName .. "|h|r"
-            else
-                pieces[#pieces + 1] = v.sourceName
-            end
-        end
-        if v.sourceDetail and v.sourceDetail ~= "" and v.sourceDetail ~= v.sourceName then
-            pieces[#pieces + 1] = "(" .. v.sourceDetail .. ")"
-        end
-        -- why + Map / + Way are greyed: sold by a vendor, none of them mapped yet
-        if v.hasVendor and not v.vendor then
-            pieces[#pieces + 1] = HDG.Theme:ColorCode("text.dim") .. "- "
-                .. HDG.Locale:Get("VENDOR_LOC_UNKNOWN") .. "|r"
-        end
-        -- chip alone is fine when no name/detail
-        return table.concat(pieces, "  ")
-    end,
-})
-
 -- Under the Collected line: when or with what the vendor sells it (DecorFormat:Condition),
 -- else the named vendor's curated note ("Dragonflight Timewalking only"); "" without either.
 Selectors:Register("decor.selectedItem.vendorNote", {
@@ -931,71 +824,6 @@ Selectors:Register("decor.selectedItem.vendorNote", {
         if condition then return condition end   -- exception(nullable): holiday stock and garrison vendors only
         if not v.sourceNpcID then return "" end
         return HDG.StaticData.VendorAugment:Get(v.sourceNpcID).note or ""  -- exception(nullable): a curated note, on some vendors only
-    end,
-})
-Selectors:Register("decor.selectedItem.hasVendorNote", {
-    calls = {"decor.selectedItem.vendorNote"},
-    fn = function(state, ctx)
-        return Selectors:Call("decor.selectedItem.vendorNote", state, ctx) ~= ""
-    end,
-})
-
--- Combined Collected / placement status line.
--- Collection segment: DecorFormat:Collection (ownership + stored + placed).
--- Placement segment: row.placementLabel (baked at BuildRow). +XP chip when applicable.
-Selectors:Register("decor.selectedItem.statusLabel", {
-    reads = {"account.config.scheme", "session.resolvers.catalog.tick"},
-    calls = {"decor.selectedItemID"},
-    fn = function(state, ctx)
-        local id = Selectors:Call("decor.selectedItemID", state, ctx)
-        if not id then return "" end
-        local row = HDG.HousingCatalogObserver:GetRow(id)
-        if not row then return "" end
-        local F      = HDG.DecorFormat
-        local dimCC  = HDG.Theme:ColorCode("text.dim")
-        local successCC = HDG.Theme:ColorCode("semantic.success")
-        local textCC = HDG.Theme:ColorCode("text.primary")
-
-        local statusSegment = F:Collection(row)
-        -- Append +XP chip for not-yet-collected items with a first-acquisition bonus.
-        if (not row.isOwned) and row.bonusXpLabel then
-            statusSegment = statusSegment .. "  " .. dimCC .. "(|r" ..
-                successCC .. row.bonusXpLabel .. "|r" .. dimCC .. ")|r"
-        end
-
-        -- Placement segment (baked label includes the budget icon).
-        local placementSegment = ""
-        if row.placementLabel ~= "" then
-            placementSegment = "   " .. textCC .. row.placementLabel .. "|r"
-        end
-
-        return statusSegment .. placementSegment
-    end,
-})
-
--- Category breadcrumb + size tag + optional trophy marker.
--- Reads row.categoryLabel + row.sizeLabel (baked at BuildRow).
-Selectors:Register("decor.selectedItem.categoryLabel", {
-    reads = {"account.config.scheme", "session.resolvers.catalog.tick"},
-    calls = {"decor.selectedItemID"},
-    fn = function(state, ctx)
-        local id = Selectors:Call("decor.selectedItemID", state, ctx)
-        if not id then return "" end
-        local row = HDG.HousingCatalogObserver:GetRow(id)
-        if not row or not row.categoryLabel or row.categoryLabel == "" then return "" end
-        local accentCC  = HDG.Theme:ColorCode("semantic.accent")
-        local textCC    = HDG.Theme:ColorCode("text.primary")
-        local dimCC     = HDG.Theme:ColorCode("text.dim")
-        local warningCC = HDG.Theme:ColorCode("semantic.warning")
-
-        local line = accentCC .. row.categoryLabel .. "|r"
-        if row.sizeLabel and row.sizeLabel ~= "" then
-            line = line .. dimCC .. "  -  |r" .. textCC .. row.sizeLabel .. "|r"
-        end
-        if row.isUniqueTrophy then
-            line = line .. "  " .. warningCC .. "Trophy|r"
-        end
-        return line
     end,
 })
 
@@ -1037,12 +865,6 @@ Selectors:Register("decor.selectedItem.acquiredLabel", {
             .. HDG.Theme:ColorCode("text.primary") .. when .. "|r"
     end,
 })
-Selectors:Register("decor.selectedItem.hasAcquired", {
-    calls = {"decor.selectedItem.acquiredLabel"},
-    fn = function(state, ctx)
-        return Selectors:Call("decor.selectedItem.acquiredLabel", state, ctx) ~= ""
-    end,
-})
 
 -- Expansion label: baked at BuildRow as row.expansionLabel (Palette is scheme-invariant).
 Selectors:Register("decor.selectedItem.headerExpansion", {
@@ -1077,29 +899,6 @@ Selectors:Register("decor.showDestroyButton", {
     end,
 })
 
--- Visibility predicates: collapse profession + tags widgets when their selector returns "".
-Selectors:Register("decor.selectedItem.isCrafted", {
-    calls = {"decor.selectedItem"},
-    fn = function(state, ctx)
-        local v = Selectors:Call("decor.selectedItem", state, ctx)
-        return v and v.sourceType == 6 or false   -- 6 = CRAFTED
-    end,
-})
-Selectors:Register("decor.selectedItem.hasTags", {
-    reads = {"account.myTags"},
-    calls = {"decor.selectedItem"},
-    fn = function(state, ctx)
-        local v = Selectors:Call("decor.selectedItem", state, ctx)
-        if v and state.account.myTags[v.itemID] then return true end
-        if not v or not v.dataTagsByID then return false end
-        for tagID in pairs(v.dataTagsByID) do
-            local cat = HDG.TagData.GetCategory(tagID)
-            if cat == "Styles" or cat == "Factions" then return true end
-        end
-        return false
-    end,
-})
-
 -- (Dye-variant swatch selectors removed with the in-card variant strip:
 -- decor.selectedItem.variants / selectedVariantIdentifier / variantSlot.* /
 -- hasVariants. The owned-dyed-variant ROWS + dye-dots still use row.dyedVariants
@@ -1131,75 +930,39 @@ Selectors:Register("decor.headerDenominator", {
     end,
 })
 
--- What the list holds, for the count line: { shown, collected, dyedRows, full,
--- partial, fitOf }. Read off decor.matchingRows, where a decor's rows sit together
--- (its base row, then its dyed stacks), so a decor is counted where its itemID
--- first appears -- no set of the decor seen. (That set was 74 KB on every update
--- of the count line, perf profile 2026-11-22.) The Destroy list re-sorts the same
--- rows, so the figures are its own too.
---   shown / collected   unique base decor: owned dyed-variant rows would inflate
---                       the ratio every time something is dyed (VDS says 143
---                       dyeable, the row count said 157)
---   dyedRows            the dyed-stack rows, for the "+ N dyed" tail
---   full / partial      Best first: decor fitting every scored filter, and some
+-- What the list holds, for its heading: { shown = decor }. Read off
+-- decor.matchingRows, where a decor's rows sit together (its base row, then its dyed
+-- stacks), so a decor is counted where its itemID first appears -- no set of the decor
+-- seen. (That set was 74 KB on every update of the count line, perf profile
+-- 2026-11-22.) Owned dyed stacks would inflate the count every time something is dyed.
 Selectors:Register("decor.listSummary", {
     memoized = true,
-    calls = {"decor.matchingRows", "decor.isCollected"},
+    calls = {"decor.matchingRows"},
     fn = function(state, ctx)
-        local isColl = Selectors:Call("decor.isCollected", state, ctx)
-        local sum = { shown = 0, collected = 0, dyedRows = 0, full = 0, partial = 0, fitOf = 0 }
-        local last
+        local shown, last = 0, nil
         for _, row in ipairs(Selectors:Call("decor.matchingRows", state, ctx)) do
-            if row.isVariantRow then sum.dyedRows = sum.dyedRows + 1 end
             local id = row.itemID
-            if id and id ~= last then   -- exception(nullable): a Best first heading has no itemID
+            if id and id ~= last then   -- exception(nullable): a Best fit heading has no itemID
                 last = id
-                sum.shown = sum.shown + 1
-                if isColl(id) then sum.collected = sum.collected + 1 end
-                if row.fit then   -- exception(nullable): fit is nil outside Best first
-                    sum.fitOf = row.fitOf
-                    if row.fit == row.fitOf then sum.full = sum.full + 1 else sum.partial = sum.partial + 1 end
-                end
+                shown = shown + 1
             end
         end
-        return sum
+        return { shown = shown }
     end,
 })
 
+-- The heading over the list: "2,484 decor", or what the filters leave of them.
 Selectors:Register("decor.countLabel", {
-    calls = {"decor.headerDenominator", "decor.ownedCount", "decor.filterActive", "decor.listSummary"},
+    calls = {"decor.headerDenominator", "decor.filterActive", "decor.listSummary"},
     fn = function(state, ctx)
-        local denom = Selectors:Call("decor.headerDenominator", state, ctx)
-        if denom == 0 then return "" end
-        -- No filter: whole-collection ratio (e.g. "1605/1673 (95%)").
+        local all = Selectors:Call("decor.headerDenominator", state, ctx)
+        if all == 0 then return "" end   -- the catalog has not loaded
         if not Selectors:Call("decor.filterActive", state, ctx) then
-            local owned = Selectors:Call("decor.ownedCount", state, ctx)
-            return string.format("%d/%d (%d%%)", owned, denom, math.floor(owned / denom * 100))
+            return HDG.Locale:Get("DECOR_COUNT_ALL"):format(HDG.Format.FormatAmount(all))
         end
-        local sum = Selectors:Call("decor.listSummary", state, ctx)
-        -- Best first with decor that fall short: how many fit every scored filter
-        -- and how many only some. (None short: the plain line says it.)
-        if sum.partial > 0 then
-            return HDG.Locale:Get("DECOR_COUNT_BEST"):format(sum.full, sum.fitOf, sum.partial)
-        end
-        -- Filtered: collected / shown WITHIN the current filters (e.g. "204/309
-        -- (66%)"); the chips above the list name them.
-        local pct = sum.shown > 0 and math.floor(sum.collected / sum.shown * 100) or 0
-        local out = string.format("%d/%d (%d%%)", sum.collected, sum.shown, pct)
-        if sum.dyedRows > 0 then
-            out = out .. " + " .. sum.dyedRows .. " dyed"
-        end
-        return out
-    end,
-})
-
--- The line under the list: the count, and how many are selected once it is several.
-Selectors:Register("decor.headerLabel", {
-    calls = {"decor.countLabel", "decor.hasManyPicks", "decor.picksTitle"},
-    fn = function(state, ctx)
-        local count = Selectors:Call("decor.countLabel", state, ctx)
-        if not Selectors:Call("decor.hasManyPicks", state, ctx) then return count end
-        return count .. ", " .. Selectors:Call("decor.picksTitle", state, ctx)
+        local shown = Selectors:Call("decor.listSummary", state, ctx).shown
+        if shown == 0 then return HDG.Locale:Get("DECOR_COUNT_NONE") end
+        return HDG.Locale:Get("DECOR_COUNT_FOUND"):format(HDG.Format.FormatAmount(shown))
     end,
 })
 
@@ -1264,14 +1027,6 @@ Selectors:Register("decor.isFavorite", {
     end,
 })
 
--- The detail pane's Favorite button: the list's heart beside the word, lit when it is one.
-Selectors:Register("decor.selectedItemIsFavorite", {
-    calls = {"decor.selectedItemID", "decor.isFavorite"},
-    fn = function(state, ctx)
-        local id = Selectors:Call("decor.selectedItemID", state, ctx)
-        return id ~= nil and Selectors:Call("decor.isFavorite", state, ctx)(id)
-    end,
-})
 Selectors:Register("decor.favoriteButtonText", {
     reads = {"account.config.locale"},
     fn = function()
@@ -1326,13 +1081,14 @@ for _, mode in ipairs({ "decor", "pets" }) do
         end,
     })
 end
-for _, match in ipairs({ "all", "best" }) do
-    Selectors:Register("decor.isMatch_" .. match, {
-        calls = {"decor.match"},
-        fn = function(state, ctx)
-            return Selectors:Call("decor.match", state, ctx) == match
-        end,
-    })
+
+-- The Sort menu's two parts: the list's order, and how it answers the filters. A row's
+-- value names its part ("sort:name", "match:all"); DECOR_SET_LIST_ORDER writes it.
+local function _addOrderRows(items, part, values, prefix)
+    items[#items + 1] = { kind = "title", text = HDG.Locale:Get(prefix .. "TITLE") }
+    for _, value in ipairs(values) do
+        items[#items + 1] = { value = part .. ":" .. value, text = HDG.Locale:Get(prefix .. value:upper()) }
+    end
 end
 
 -- The list's sort order (Constants.DECOR_SORTS).
@@ -1346,10 +1102,23 @@ Selectors:Register("decor.sort", {
 Selectors:Register("decor.sortMenuItems", {
     fn = function(state, ctx)
         local items = {}
-        for i, sort in ipairs(HDG.Constants.DECOR_SORTS) do
-            items[i] = { value = sort, text = HDG.Locale:Get("DECOR_SORT_" .. sort:upper()) }
-        end
+        _addOrderRows(items, "sort", HDG.Constants.DECOR_SORTS, "DECOR_SORT_")
+        _addOrderRows(items, "match", HDG.Constants.DECOR_MATCHES, "DECOR_SHOW_")
         return items
+    end,
+})
+Selectors:Register("decor.sortMenuTicks", {
+    calls = {"decor.sort", "decor.match"},
+    fn = function(state, ctx)
+        return { ["sort:" .. Selectors:Call("decor.sort", state, ctx)] = true,
+                 ["match:" .. Selectors:Call("decor.match", state, ctx)] = true }
+    end,
+})
+Selectors:Register("decor.sortButtonText", {
+    calls = {"decor.sort"},
+    fn = function(state, ctx)
+        local sort = Selectors:Call("decor.sort", state, ctx)
+        return HDG.Locale:Get("DECOR_SORT_PREFIX") .. HDG.Locale:Get("DECOR_SORT_" .. sort:upper())
     end,
 })
 
@@ -1488,6 +1257,20 @@ Selectors:Register("decor.filterActive", {
 
 -- ===== Menu contents ==========================================================
 
+-- `first`'s values, those that are listed, moved to the head of `values`.
+local function _leadWith(values, first)
+    local at = 1
+    for _, lead in ipairs(first) do
+        for i = at, #values do
+            if values[i] == lead then
+                table.insert(values, at, table.remove(values, i))
+                at = at + 1
+                break
+            end
+        end
+    end
+end
+
 -- A group's values in menu order: the game's Size and Expansion tags and the
 -- budget costs by number (the game's own order), names by name, everything else
 -- most-used first.
@@ -1509,6 +1292,7 @@ local function _orderValues(group, values, totals)
             return a < b
         end)
     end
+    if group.first then _leadWith(values, group.first) end   -- exception(optional): only the Price group leads with some of its values
 end
 
 -- What one menu lists: { [group id] = { value, ... } } for its groups. A `fixed`
@@ -1553,18 +1337,9 @@ local function _newBuildLabel(state)
     return cv.newBuildLabel
 end
 
--- What a value reads as. "New in 12.1.5" carries the live build of the batch.
-local function _valueLabel(gid, value, newBuild)
-    local label = DF.ValueLabel(gid, value)
-    -- "?": the tick outlived its batch (a chip can still name it). Visible, not blank.
-    if gid == "status" and value == "new" then return label:format(newBuild or "?") end   -- exception(nullable): no batch under this build
-    return label
-end
-
--- ===== The What row's New in button ==========================================
--- The Collection menu's "New in" tick on a button of its own, at the head of the
--- What row (owner 2026-12-02: in the menu it went unseen). Shown only while the
--- catalog diff holds a batch, as the menu row is.
+-- ===== The New in tick box ====================================================
+-- Under the search beside Uncollected (owner 2026-12-02: in a menu it went unseen).
+-- Shown only while the catalog diff holds a batch.
 Selectors:Register("decor.onlyNew", {
     calls = {"decor.filterTicks"},
     fn = function(state, ctx)
@@ -1574,7 +1349,7 @@ Selectors:Register("decor.onlyNew", {
 Selectors:Register("decor.newInText", {
     reads = {"account.catalogVintage"},
     fn = function(state, ctx)
-        return _valueLabel("status", "new", _newBuildLabel(state))
+        return DF.ValueLabel("status", "new"):format(_newBuildLabel(state) or "?")   -- exception(nullable): no batch, and then the box is hidden
     end,
 })
 Selectors:Register("decor.showNewIn", {
@@ -1593,43 +1368,73 @@ local function _rowTip(gid, value)
 end
 
 -- One tick row. `children`: the rows of the submenu it opens (the Type menu).
-local function _tickRow(gid, value, newBuild, children)
+local function _tickRow(gid, value, children)
     return {
         kind     = "checkbox",
         value    = DF.Tick(gid, value),
-        text     = _valueLabel(gid, value, newBuild),
+        text     = DF.ValueLabel(gid, value),
         tip      = _rowTip(gid, value),
-        swatch   = gid == "color" and HDG.Constants.DECOR_FILTER_SWATCHES[value] or nil,   -- exception(nullable): only the Colour menu carries squares
+        swatch   = gid == "color" and HDG.Constants.DECOR_FILTER_SWATCHES[value] or nil,   -- exception(nullable): only the Color menu carries squares
         children = children,
     }
 end
 
--- A group's tick rows appended to `items`. No batch -> no "New in" row. A group
--- with nothing to list yet says so (My Tags before the first tag).
-local function _addGroupRows(items, gid, values, newBuild)
+-- Is a value worth a row? Some decor fits it under the other filters, or it is ticked
+-- (it has to come off again), or its group lists everything. "New in" has its own box
+-- under the search and is in no menu.
+local function _isListed(gid, value, live)
+    local tick = DF.Tick(gid, value)
+    if tick == NEW_TICK then return false end
+    return DF.GroupByID[gid].keep or live.ticks[tick] or (live.counts[tick] or 0) > 0   -- exception(nullable): a value no decor fits has no count
+end
+
+-- A group's tick rows appended to `items`, under the group's heading when `titled`. A
+-- group with nothing to list yet says so (My Tags before the first tag).
+local function _addGroupRows(items, gid, values, live, titled)
     local empty = #values == 0 and DF.GroupByID[gid].empty
     if empty then items[#items + 1] = { kind = "title", text = HDG.Locale:Get(empty) } end
     for _, value in ipairs(values) do
-        if not (gid == "status" and value == "new" and not newBuild) then
-            items[#items + 1] = _tickRow(gid, value, newBuild)
+        if _isListed(gid, value, live) then
+            if titled then items[#items + 1], titled = { kind = "title", text = DF.GroupLabel(gid) }, false end
+            items[#items + 1] = _tickRow(gid, value)
         end
     end
 end
 
+-- "Where I am: Dornogal" at the head of the Zone menu: the same tick as the zone's own row.
+local function _addCurrentZones(items, live, state, ctx)
+    local names = {}
+    for zone in pairs(Selectors:Call("acq.currentZones", state, ctx)) do
+        if _isListed("zone", zone, live) then names[#names + 1] = zone end
+    end
+    table.sort(names)
+    for _, zone in ipairs(names) do
+        local row = _tickRow("zone", zone)
+        row.text = HDG.Locale:Get("DECOR_FM_WHERE_I_AM"):format(zone)
+        items[#items + 1] = row
+    end
+    if #names > 0 then items[#items + 1] = { kind = "divider" } end
+end
+
 -- The Type menu: each kind a tick row that opens its objects beside it, then the
 -- objects no kind claims under "Other".
-local function _addTypeRows(items, valuesOf)
+local function _addTypeRows(items, valuesOf, live)
     local tree, under, other = DF.TypeTree(), {}, {}
     for _, kind in ipairs(valuesOf.category) do under[kind] = {} end
     for _, object in ipairs(valuesOf.subject) do
-        -- Other: no kind claims the object, or the kind that does is one no decor
-        -- in this catalog carries (so it has no row to sit under).
-        local list = under[tree.kindOf[object]] or other   -- exception(nullable): an object outside the listed kinds
-        list[#list + 1] = _tickRow("subject", object)
+        if _isListed("subject", object, live) then
+            -- Other: no kind claims the object, or the kind that does is one no decor
+            -- in this catalog carries (so it has no row to sit under).
+            local list = under[tree.kindOf[object]] or other   -- exception(nullable): an object outside the listed kinds
+            list[#list + 1] = _tickRow("subject", object)
+        end
     end
     for _, kind in ipairs(valuesOf.category) do
         local children = under[kind]
-        items[#items + 1] = _tickRow("category", kind, nil, #children > 0 and children or nil)
+        -- A kind stays while an object under it does: it is the way to that object.
+        if #children > 0 or _isListed("category", kind, live) then
+            items[#items + 1] = _tickRow("category", kind, #children > 0 and children or nil)
+        end
     end
     if #other > 0 then
         items[#items + 1] = { kind = "submenu", text = HDG.Locale:Get("DECOR_FM_OTHER_KIND"), children = other }
@@ -1637,8 +1442,9 @@ local function _addTypeRows(items, valuesOf)
 end
 
 -- One menu's rows: Clear, then each group's ticks (under its own heading when the
--- menu holds more than one). The rows do not depend on the ticks: their counts
--- are read live from decor.filterCounts as the menu draws.
+-- menu holds more than one). A value no decor fits under the other filters is left
+-- out, so what is listed follows the filters in force when the menu opens; the counts
+-- beside the rows are read live from decor.filterCounts as it draws.
 -- NOT memoized and bound to no widget: a menu button asks for its rows when it
 -- opens (the dropdown's `rows`), so a menu nobody opened costs nothing -- bound,
 -- all twenty were built when the tab opened and again on every catalog change
@@ -1646,41 +1452,49 @@ end
 -- Its value list is one walk of the catalog for this menu's groups (_menuValues).
 for _, menu in ipairs(HDG.Constants.DECOR_FILTER_MENUS) do
     Selectors:Register("decor.filterMenu_" .. menu.id, {
-        reads = {"account.catalogVintage", "account.myTags", "session.resolvers.catalog.tick"},
-        calls = {"decor.allItems", "recipes.db"},
+        reads = {"account.myTags", "session.resolvers.catalog.tick", "session.itemNames.names"},
+        calls = {"decor.allItems", "recipes.db", "decor.filterTicks", "decor.filterCounts_" .. menu.id, "acq.currentZones"},
         fn = function(state, ctx)
             local valuesOf = _menuValues(menu, state, ctx)
-            local newBuild = _newBuildLabel(state)
+            local live = {
+                ticks  = Selectors:Call("decor.filterTicks", state, ctx),
+                counts = Selectors:Call("decor.filterCounts_" .. menu.id, state, ctx),
+            }
             local items = {
                 { kind = "action", text = HDG.Locale:Get("DECOR_FM_CLEAR"):format(HDG.Locale:Get(menu.label)),
                   action = "DECOR_CLEAR_FILTERS", payload = { menu = menu.id } },
                 { kind = "divider" },
             }
+            local head = #items
+            if menu.id == "zone" then _addCurrentZones(items, live, state, ctx) end
             if menu.tree then
-                _addTypeRows(items, valuesOf)
-                return items
-            end
-            for _, gid in ipairs(menu.groups) do
-                if #menu.groups > 1 then
-                    items[#items + 1] = { kind = "title", text = DF.GroupLabel(gid) }
+                _addTypeRows(items, valuesOf, live)
+            else
+                for _, gid in ipairs(menu.groups) do
+                    _addGroupRows(items, gid, valuesOf[gid], live, #menu.groups > 1)
                 end
-                _addGroupRows(items, gid, valuesOf[gid], newBuild)
             end
+            if #items == head then items[head + 1] = { kind = "title", text = HDG.Locale:Get("DECOR_FM_NONE_FIT") } end
             return items
         end,
     })
 end
 
 -- How many values of each menu are ticked: { [menu id] = n }, for the closed
--- buttons. One walk of the ticks serves all twenty.
+-- buttons, and { [set id] = n } for the three buttons that open them. One walk of the
+-- ticks serves them all. The two ticks with a box of their own are not counted: the
+-- box shows them.
 Selectors:Register("decor.filterMenuCounts", {
     memoized = true,
     calls = {"decor.filterTicks"},
     fn = function(state, ctx)
         local counts = {}
         for tick in pairs(Selectors:Call("decor.filterTicks", state, ctx)) do
-            local id = DF.MenuOfGroup[(DF.Split(tick))].id
-            counts[id] = (counts[id] or 0) + 1
+            if not QUICK[tick] then
+                local menu = DF.MenuOfGroup[(DF.Split(tick))]
+                counts[menu.id]  = (counts[menu.id] or 0) + 1
+                counts[menu.set] = (counts[menu.set] or 0) + 1
+            end
         end
         return counts
     end,
@@ -1690,6 +1504,27 @@ for _, menu in ipairs(HDG.Constants.DECOR_FILTER_MENUS) do
         calls = {"decor.filterMenuCounts"},
         fn = function(state, ctx)
             return Selectors:Call("decor.filterMenuCounts", state, ctx)[menu.id] or 0   -- exception(nullable): a menu with no tick
+        end,
+    })
+end
+
+
+-- ===== The three filter buttons and their bar =================================
+
+-- Which set's menus are open over the picture; nil = none.
+Selectors:Register("decor.filterSet", {
+    reads = {"session.ui.decor.filterSet"},
+    fn = function(state, ctx) return state.session.ui.decor.filterSet end,
+})
+for _, set in ipairs(HDG.Constants.DECOR_FILTER_SETS) do
+    Selectors:Register("decor.isFilterSet_" .. set.id, {
+        calls = {"decor.filterSet"},
+        fn = function(state, ctx) return Selectors:Call("decor.filterSet", state, ctx) == set.id end,
+    })
+    Selectors:Register("decor.filterSetCount_" .. set.id, {
+        calls = {"decor.filterMenuCounts"},
+        fn = function(state, ctx)
+            return Selectors:Call("decor.filterMenuCounts", state, ctx)[set.id] or 0   -- exception(nullable): a set with no tick
         end,
     })
 end
@@ -1740,7 +1575,7 @@ end
 
 -- A group's ticked values in chip order: its fixed order where it has one, else
 -- by what the chip reads.
-local function _chipValues(group, values, newBuild)
+local function _chipValues(group, values)
     if group.fixed then
         local out = {}
         for _, value in ipairs(group.fixed) do
@@ -1751,7 +1586,7 @@ local function _chipValues(group, values, newBuild)
     local out, labels = {}, {}
     for value in pairs(values) do
         out[#out + 1] = value
-        labels[value] = _valueLabel(group.id, value, newBuild)
+        labels[value] = DF.ValueLabel(group.id, value)
     end
     table.sort(out, function(a, b)
         if labels[a] ~= labels[b] then return labels[a] < labels[b] end
@@ -1760,86 +1595,46 @@ local function _chipValues(group, values, newBuild)
     return out
 end
 
--- One chip per tick, in menu order: { tick, label }; a click removes it. Then
--- the Clear all chip: { clearAll = true, label }. Built from the ticks alone -- not from the menus' value lists, which would then be
--- recounted on every catalog change for a row of chips.
+-- { [group id] = { [value] = true } } of the ticks that get a chip.
+local function _chipTicks(ticks)
+    local byGroup = {}
+    for tick in pairs(ticks) do
+        if not QUICK[tick] then
+            local gid, value = DF.Split(tick)
+            byGroup[gid] = byGroup[gid] or {}
+            byGroup[gid][value] = true
+        end
+    end
+    return byGroup
+end
+
+-- One chip per tick, in menu order: { tick, label }; a click removes it. The two ticks
+-- with a box of their own get none. Built from the ticks alone -- not from the menus'
+-- value lists, which would then be recounted on every catalog change for a row of chips.
 Selectors:Register("decor.filterChips", {
     memoized = true,
-    reads = {"account.catalogVintage"},
+    reads = {"session.itemNames.names"},   -- a price's label can be an item's name
     calls = {"decor.filterTicks"},
     fn = function(state, ctx)
-        local byGroup = {}
-        for tick in pairs(Selectors:Call("decor.filterTicks", state, ctx)) do
-            local gid, value = DF.Split(tick)
-            local values = byGroup[gid]
-            if not values then
-                values = {}
-                byGroup[gid] = values
-            end
-            values[value] = true
-        end
-        local newBuild = _newBuildLabel(state)
+        local byGroup = _chipTicks(Selectors:Call("decor.filterTicks", state, ctx))
         local chips = {}
         for _, group in ipairs(HDG.Constants.DECOR_FILTER_GROUPS) do
             local values = byGroup[group.id]
             if values then   -- exception(nullable): a group with no tick
-                for _, value in ipairs(_chipValues(group, values, newBuild)) do
+                for _, value in ipairs(_chipValues(group, values)) do
                     chips[#chips + 1] = {
                         tick  = DF.Tick(group.id, value),
-                        label = HDG.Locale:Get("DECOR_CHIP_FMT"):format(DF.GroupLabel(group.id), _valueLabel(group.id, value, newBuild)),
+                        label = HDG.Locale:Get("DECOR_CHIP_VALUE"):format(DF.ValueLabel(group.id, value)),
                     }
                 end
             end
-        end
-        -- Clear all closes the strip, beside the filters it clears (owner
-        -- 2026-11-22): the strip's own button is a row away from the chips.
-        if #chips > 0 then
-            chips[#chips + 1] = { clearAll = true, label = HDG.Locale:Get("COMMON_CLEAR_ALL") }
         end
         return chips
     end,
 })
 
--- Chips show in decor mode once a menu holds a tick.
-Selectors:Register("decor.hasFilterChips", {
-    calls = {"decor.filterTicks", "decor.mode"},
-    fn = function(state, ctx)
-        return Selectors:Call("decor.mode", state, ctx) == "decor"
-           and next(Selectors:Call("decor.filterTicks", state, ctx)) ~= nil
-    end,
-})
-
--- The view's rows: filter strip, chips, browser. The chip row takes the chips'
--- real wrapped height (published to chipsHeight by the strip, as the Recipes
--- run strip does) out of the browser's, so the window keeps its size and only
--- the list gives way -- the preview column spans both rows. No chips: a
--- zero-height row, which the layout gives no gap. The row grows with the chips
--- (owner's lab: "leave it"), down to a browser of BROWSER_MIN.
-local CHIPS_ONE_LINE = 22
-local CHIPS_PAD      = 6      -- the chips panel's own padding around the strip
-local BROWSER_MIN    = 220    -- what the browser keeps however many chips there are (some 16 lines of them)
-Selectors:Register("decor.gridRows", {
-    reads = {"session.ui.decor.chipsHeight"},
-    calls = {"decor.hasFilterChips"},
-    fn = function(state, ctx)
-        local strip, body = HDG.Constants.DECOR_FILTER_BAR_HEIGHT, HDG.Constants.DECOR_BODY_HEIGHT
-        if not Selectors:Call("decor.hasFilterChips", state, ctx) then return { strip, 0, body } end
-        local gap = HDG.Layout._resolveSpacing(HDG.LayoutConfig.window.gap)
-        local h = state.session.ui.decor.chipsHeight
-        if h <= 0 then h = CHIPS_ONE_LINE end   -- not measured yet: one line, so nothing clips
-        h = math.min(h + CHIPS_PAD, body - gap - BROWSER_MIN)
-        return { strip, h, body - h - gap }
-    end,
-})
 
 -- ===== Best first: how the selected decor fits =================================
-
-Selectors:Register("decor.selectedItem.hasFitNote", {
-    calls = {"decor.selectedItem.fitNote"},
-    fn = function(state, ctx)
-        return Selectors:Call("decor.selectedItem.fitNote", state, ctx) ~= ""
-    end,
-})
 
 -- "Fits 3 of 4: misses Colour" under the preview for a decor Best first lists
 -- though it falls short; "" for one that fits everything, and in Every filter.
@@ -1879,17 +1674,12 @@ Selectors:Register("decor.fortune.entry", {
     end,
 })
 
--- Block visibility: every fortune widget gates on this so the block collapses
--- for non-special items.
--- It gives way to the Destroy button: the card above has no room for that and the
--- vendor's note, and a player destroying a copy is not collecting fortunes to buy one.
--- It belongs to one piece, so it goes with the piece's cards while several are picked.
+-- The fortunes show for their own piece alone, not while several are picked.
 Selectors:Register("decor.fortune.visible", {
-    calls = {"decor.fortune.entry", "decor.showDestroyButton", "decor.showPieceCards"},
+    calls = {"decor.fortune.entry", "decor.hasManyPicks"},
     fn = function(state, ctx)
         return Selectors:Call("decor.fortune.entry", state, ctx) ~= nil
-            and Selectors:Call("decor.showPieceCards", state, ctx)
-            and not Selectors:Call("decor.showDestroyButton", state, ctx)
+            and not Selectors:Call("decor.hasManyPicks", state, ctx)
     end,
 })
 
@@ -1930,17 +1720,4 @@ Selectors:Register("decor.fortune.cells", {
 })
 
 -- ===== Aggregates ===========================================================
--- "Owned: N/T" sidebar counter. Memoized; re-runs only on catalog-side mutation.
-Selectors:Register("decor.ownedCount", {
-    reads    = {"account.collection.ownedDecorIDs"},
-    memoized = true,
-    fn = function(state, ctx)
-        local col   = state.account.collection
-        local owned = col.ownedDecorIDs
-        local n = 0
-        for _ in pairs(owned) do n = n + 1 end
-        return n
-    end,
-})
-
 

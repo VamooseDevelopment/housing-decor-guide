@@ -8,26 +8,27 @@
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- ===== Views =================================================================
 
 LC.window.views.projectsLanding = {
     controllers = { "projects" },
-    width    = "auto",
-    height   = "auto",
-    columns  = { 760 },
-    rows     = { 600 },
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { "fill" },
+    rows     = { "fill" },
     cells    = { body = { col = 1, row = 1, colSpan = 1, rowSpan = 1 } },
 }
 
 -- Architect: picker | canvas | detail (col 3 dropped when no room selected, HouseTab pattern).
 LC.window.views.projectsArchitect = {
     controllers = { "projects" },
-    width          = "auto",
-    height         = "auto",
-    columns        = { 170, 620 },         -- fallback; projects.architectColumns takes over
+    width          = SCREEN.WIDTH,
+    height         = SCREEN.HEIGHT,
+    columns        = { 170, "fill" },   -- fallback; projects.architectColumns takes over
     dynamicColumns = "projects.architectColumns",
-    rows           = { 30, 28, 542 },
+    rows           = { 30, 28, "fill" },
     cells    = {
         bar    = { col = 1, row = 1, colSpan = 3, rowSpan = 1 },
         nav    = { col = 1, row = 2, colSpan = 3, rowSpan = 1 },
@@ -41,10 +42,10 @@ LC.window.views.projectsArchitect = {
 -- Columns {280, 470}; right column rows {34, 490, 110} = header | preview | stats.
 LC.window.views.projectsLayouts = {
     controllers = { "layouts" },
-    width    = "auto",
-    height   = "auto",
-    columns  = { 280, 470 },
-    rows     = { 600 },
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { 280, "fill" },
+    rows     = { "fill" },
     cells    = {
         list   = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
         detail = { col = 2, row = 1, colSpan = 1, rowSpan = 1 },
@@ -54,10 +55,10 @@ LC.window.views.projectsLayouts = {
 -- Decor picker: category rail | catalog list | 3D preview. Opened from "+ Add decor".
 LC.window.views.projectsPicker = {
     controllers = { "projects" },
-    width    = "auto",
-    height   = "auto",
-    columns  = { 44, 440, 320 },   -- category rail | decor list | 3D preview
-    rows     = { 600 },
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { 44, "fill", 320 },   -- category rail | decor list | 3D preview
+    rows     = { "fill" },
     cells    = {
         rail    = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
         list    = { col = 2, row = 1, colSpan = 1, rowSpan = 1 },
@@ -69,10 +70,10 @@ LC.window.views.projectsPicker = {
 -- buttons (landing header + architect nav); Back returns via helpReturn.
 LC.window.views.projectsHelp = {
     controllers = { "projects" },
-    width    = "auto",
-    height   = "auto",
-    columns  = { 760 },
-    rows     = { 600 },
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { "fill" },
+    rows     = { "fill" },
     cells    = { body = { col = 1, row = 1, colSpan = 1, rowSpan = 1 } },
 }
 

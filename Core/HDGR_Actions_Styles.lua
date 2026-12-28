@@ -699,7 +699,7 @@ HDG.Actions:Register{ name = "STYLES_OPEN_IMPORT",
     persists = true,  combatUnsafe = false,
     -- Writes the persistent top-tab (account.ui.view) AND the transient sub-view, so the
     -- Tools > Import launcher (which doesn't go through setView) can land the user in one dispatch.
-    invalidates = { "account.ui.view", "session.ui.decor.pinnedSortCounts",
+    invalidates = { "account.ui.view", "session.ui.decor.pinnedSortCounts", "session.ui.decor.fullView",
                     "session.ui.styles.view", "session.ui.styles.import" },
     reduce = function(state, payload)
         SwitchView(state, "styles")
@@ -715,7 +715,7 @@ HDG.Actions:Register{ name = "STYLES_OPEN_IMPORT",
 -- selection/format/search. SELECT/SET_FORMAT/SET_SEARCH are transient (no persist).
 HDG.Actions:Register{ name = "STYLES_OPEN_EXPORT",
     persists = true,  combatUnsafe = false,
-    invalidates = { "account.ui.view", "session.ui.decor.pinnedSortCounts",
+    invalidates = { "account.ui.view", "session.ui.decor.pinnedSortCounts", "session.ui.decor.fullView",
                     "session.ui.styles.view", "session.ui.styles.export" },
     reduce = function(state, payload)
         SwitchView(state, "styles")

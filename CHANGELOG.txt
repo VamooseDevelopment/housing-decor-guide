@@ -1,3 +1,45 @@
+## [3.58.0] - 2026-12-29 (December 2026)
+
+### Added
+- Decor: Full view shows the decor across the whole window, with its neighbors in a strip along the bottom.
+- Decor: the list as names or as pictures. Several selected show as a wall of pictures, with one line per
+  vendor and what they cost together.
+- Decor filters: Zone, Reputation, Price and who a vendor sells to. The Zone menu has a search box, and
+  starts with the zone you are in.
+- The Decor search finds vendors by name.
+- Pets: the pet fills the right side on the background you pick. The box under it shows what the pet does
+  on its own, how often, and its sound. Click a move to play it.
+- Pets: sort by name or size, view the list as names or as pictures, and use Full view.
+- Pet filters: Room, Mood, Creature, Family, Does and size, together. Does finds pets that make sounds,
+  glow or have a move, such as sleeping.
+
+### Changed
+- Decor and Find Decor are one screen, Decor. The decor fills the right side on the background you pick,
+  and "How to get it" lists every vendor, quest, reputation and recipe with its own buttons. Hide folds
+  it to one line.
+- A decor's note shows on one line above the buttons. Click Note to edit it.
+- Decor filters are three buttons, What, From and Looks. Each opens its menus above the picture. A menu
+  lists only what still finds something, and Clear all sits with the filters you picked.
+- The Decor list shows what fits every filter you ticked. Best fit first is in the Sort menu.
+- House > Pets is now part of the Decor tab. Decor and Pets switch at the top of the list,
+  above the filters.
+- Every screen is the same size, so the window no longer changes size as you move between them, when you
+  customize the House dashboard, pick a room in Architect or open a row in Goblin. Goblin is still wider
+  when it shows TSM prices.
+- Most screens show more: longer lists, wider previews and more of the sidebar. The Style Curator shows
+  six pictures a row instead of seven, and more rows.
+
+### Fixed
+- With Hide in combat off, the Decor list could cause a blocked action error in a fight, or hold back
+  every key until it ended.
+- Pet kinds have proper names in the search and the filters, such as "Shadowlands soul". Slimes are a
+  Creature group of their own. Slimes, geodes and earth elementals are no longer said to hover.
+- The Durotar background shows behind the decor. It was blank.
+- Prices paid in items show the item's name the first time you open a menu. Some read "item 168327".
+- Pets sit on the bed and the plinth. Glowing pets such as Shadow floated above them, and so did
+  serpents and some birds. Their heights and the Shelf, Table and Floor sizes are corrected too.
+- Decor drawn as a model fits its tile. Tall pieces were cut off and wide ones were small.
+
 ## [3.57.0] - 2026-12-28 (December 2026)
 
 ### Added

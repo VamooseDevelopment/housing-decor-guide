@@ -3074,7 +3074,7 @@ Selectors:Register("decorQuests.trackerStopShown", {
     end,
 })
 
--- DQ_SHOW's payload and the way in from Decor and Find Decor. Helpers in a table: the file is
+-- DQ_SHOW's payload and the way in from Decor. Helpers in a table: the file is
 -- near Lua's cap of 200 locals.
 local Show = {}
 
@@ -3096,8 +3096,8 @@ Selectors:Register("decorQuests.trackerOpen", {
     end,
 })
 
--- ----- The way in from Decor and Find Decor (R4, pick D, owner 10-30) -----
--- Their Quest steps button shows for a decor a quest gives (its catalog row's questID, the
+-- ----- The way in from Decor (R4, pick D, owner 10-30) -----
+-- Its Quest steps button shows for a decor a quest gives (its catalog row's questID, the
 -- test decorQuests.models keeps) and opens Decor Quests on it with Show.decor's payload; a
 -- decor two quests give opens on the one this character can take (the model's). Showing the
 -- button reads the row alone: the models (about 400 KB) are built on the click, which opens
@@ -3122,20 +3122,8 @@ Selectors:Register("decorQuests.decorTabHasSteps", {
     fn = function(state, ctx) return Show.row(Selectors:Call("decor.selectedItemID", state, ctx)) ~= nil end,
 })
 
-Selectors:Register("decorQuests.findHasSteps", {
-    reads = { "session.resolvers.catalog.tick" },
-    calls = { "acq.selectedItemID" },
-    fn = function(state, ctx) return Show.row(Selectors:Call("acq.selectedItemID", state, ctx)) ~= nil end,
-})
-
 Selectors:Register("decorQuests.decorTabShow", {
     reads = { "session.resolvers.catalog.tick" },
     calls = { "decor.selectedItemID", "decorQuests.models" },
     fn = function(state, ctx) return Show.item(Selectors:Call("decor.selectedItemID", state, ctx), state, ctx) end,
-})
-
-Selectors:Register("decorQuests.findShow", {
-    reads = { "session.resolvers.catalog.tick" },
-    calls = { "acq.selectedItemID", "decorQuests.models" },
-    fn = function(state, ctx) return Show.item(Selectors:Call("acq.selectedItemID", state, ctx), state, ctx) end,
 })

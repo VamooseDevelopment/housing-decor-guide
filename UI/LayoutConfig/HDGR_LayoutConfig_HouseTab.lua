@@ -4,24 +4,21 @@
 -- after the main UI/HDGR_LayoutConfig.lua has assembled the base table.
 --
 -- 2-column view. Picker panel (col 2) visible = "houseTab.pickerOpen";
--- closing it collapses col 2 and the window narrows. Opening widens the window.
+-- opening it takes col 2's width from the dashboard, and the window keeps its size.
 --   houseTabPanel       (col 1) -- dashboard (picker + design btns + scrollbox)
 --   houseTabPickerPanel (col 2) -- conditional picker side panel
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- ===== View ================================================================
--- dynamicColumns = house.viewColumns: removes col 2 entirely when picker closes
--- (visible-bound panel alone doesn't shrink the window -- colSpan=2 chrome keeps it live).
-
 LC.window.views.houseTab = {
     controllers = { "houseTab" },
-    width          = "auto",
-    height         = "auto",
-    columns        = { 900 },              -- fallback; the dynamic selector takes over at layout time
-    dynamicColumns = "house.viewColumns",
-    rows           = { 600 },              -- chrome/status rows removed (HDG-ADR-025 slots)
+    width          = SCREEN.WIDTH,
+    height         = SCREEN.HEIGHT,
+    columns        = { "fill", 320 },   -- body | picker; col 2 collapses while houseTabPickerPanel is hidden
+    rows           = { "fill" },
     cells          = {
         body   = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
         picker = { col = 2, row = 1, colSpan = 1, rowSpan = 1 },

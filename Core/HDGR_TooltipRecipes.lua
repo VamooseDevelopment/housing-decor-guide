@@ -426,24 +426,20 @@ end
 -- the item lands, because it keeps the vendor.
 R.CartAdd       = { title = "locale:TIP_CART_ADD_TITLE", body = "locale:TIP_CART_ADD_BODY",        anchor = "ANCHOR_TOP" }
 R.CartAddVendor = { title = "locale:TIP_CART_ADD_TITLE", body = "locale:TIP_CART_ADD_VENDOR_BODY", anchor = "ANCHOR_TOP" }
-R.DecorQuestSteps = { title = "locale:DQ_QUEST_STEPS_BTN", body = "locale:TIP_DQ_QUEST_STEPS_BODY", anchor = "ANCHOR_TOP" }
 
 -- ===== Decor browser controls ===============================================
 R.DecorDestroy      = { title = "locale:TIP_DECOR_DESTROY_TITLE",       body = "locale:TIP_DECOR_DESTROY_BODY",       anchor = "ANCHOR_TOP" }
 R.DecorStoredFilter = { title = "locale:TIP_DECOR_STORED_FILTER_TITLE", body = "locale:TIP_DECOR_STORED_FILTER_BODY", anchor = "ANCHOR_BOTTOM" }
--- The filter strip (2026-11): what the search box reads, the two match modes, Find similar.
+-- The filter strip (2026-11): what the search box reads, the list's two views, Clear all, Find similar.
 R.DecorSearchHelp   = { title = "locale:TIP_DECOR_SEARCH_TITLE",        body = "locale:TIP_DECOR_SEARCH_BODY",        anchor = "ANCHOR_BOTTOM" }
-R.DecorMatch_all    = { title = "locale:DECOR_MATCH_ALL",               body = "locale:TIP_DECOR_MATCH_ALL_BODY",     anchor = "ANCHOR_BOTTOM" }
-R.DecorMatch_best   = { title = "locale:DECOR_MATCH_BEST",              body = "locale:TIP_DECOR_MATCH_BEST_BODY",    anchor = "ANCHOR_BOTTOM" }
+R.DecorNames        = { title = "locale:DECOR_VIEW_NAMES",              body = "locale:TIP_DECOR_NAMES_BODY",         anchor = "ANCHOR_BOTTOM" }
+R.DecorPictures     = { title = "locale:DECOR_VIEW_PICTURES",           body = "locale:TIP_DECOR_PICTURES_BODY",      anchor = "ANCHOR_BOTTOM" }
+R.DecorClear        = { title = "locale:COMMON_CLEAR_ALL",              body = "locale:TIP_DECOR_CLEAR_BODY",         anchor = "ANCHOR_BOTTOM" }
 R.DecorFindSimilar  = { title = "locale:DECOR_FIND_SIMILAR",            body = "locale:TIP_DECOR_FIND_SIMILAR_BODY",  anchor = "ANCHOR_TOP" }
 R.DecorFavorite     = { title = "locale:DECOR_FAVORITE_BTN",            body = "locale:TIP_DECOR_FAVORITE_BODY",      anchor = "ANCHOR_TOP" }
 R.DecorSelectAll    = { title = "locale:DECOR_SELECT_ALL",              body = "locale:TIP_DECOR_SELECT_ALL_BODY",    anchor = "ANCHOR_BOTTOM" }
 R.DecorLink         = { title = "locale:COMMON_LINK_LONG",              body = "locale:TIP_DECOR_LINK_BODY",          anchor = "ANCHOR_TOP" }
-R.DecorQueue        = { title = "locale:DECOR_QUEUE_RECIPE",            body = "locale:TIP_DECOR_QUEUE_BODY",         anchor = "ANCHOR_TOP" }
 R.DecorDestroyOne   = { title = "locale:DECOR_DESTROY_ONE",             body = "locale:TIP_DECOR_DESTROY_ONE_BODY",   anchor = "ANCHOR_TOP" }
-R.DecorPicksCart    = { title = "locale:COMMON_ADD_SHOPPING",           body = "locale:TIP_DECOR_PICKS_CART_BODY",    anchor = "ANCHOR_TOP" }
-R.DecorPicksFavorite = { title = "locale:DECOR_FAVORITE_BTN",           body = "locale:TIP_DECOR_PICKS_FAVORITE_BODY", anchor = "ANCHOR_TOP" }
-R.DecorPicksTags    = { title = "locale:DECOR_MY_TAGS_BTN",            body = "locale:TIP_CURATOR_TAG_BODY",         anchor = "ANCHOR_TOP" }
 R.DecorPicksQueue   = { title = "locale:DECOR_QUEUE_RECIPES",           body = "locale:TIP_DECOR_PICKS_QUEUE_BODY",   anchor = "ANCHOR_TOP" }
 R.DecorMyTags       = { title = "locale:DECOR_MY_TAGS_BTN",             body = "locale:TIP_DECOR_MY_TAGS_BODY",       anchor = "ANCHOR_TOP" }
 
@@ -633,6 +629,43 @@ local function _appendDecorExpansion(extras, row)
         extras[#extras + 1] = { text = "Expansion: " .. row.expansion, r = 0.6, g = 0.6, b = 0.6 }
     end
 end
+
+-- A plaque row: its words in full, where the row had to cut them short.
+function R.DecorHowRow(self)
+    local ed = self._ed
+    if not ed or not self._nameFs:IsTruncated() then return nil end   -- exception(nullable): a pooled row between lists
+    return { title = ed.plain, anchor = "ANCHOR_TOP" }
+end
+R.DecorHow_vendor      = { title = "locale:ACQ_VIEW_VENDORS",       body = "locale:TIP_DECOR_HOW_VENDOR_BODY", anchor = "ANCHOR_TOP" }
+R.DecorHow_achievement = { title = "locale:TIP_SHOP_NEEDS_ACH_TITLE", body = "locale:TIP_SHOP_NEEDS_ACH_BODY",   anchor = "ANCHOR_TOP" }
+function R.DecorWallPicture(self)
+    return { title = self._ed.name, body = HDG.Locale:Get("TIP_DECOR_WALL_BODY"), anchor = "ANCHOR_TOP" }
+end
+-- A pet in the list: its family and how big it stands next to the player.
+function R.PetRow(self)
+    local pet = self._ed
+    if not pet or pet.isBand then return nil end   -- exception(nullable): a heading has nothing to add
+    local family = HDG.PetObserver:GetFamilies()[pet.petType]
+    local size = pet.height and HDG.Locale:Get("PETS_TIP_HEIGHT"):format(pet.height, HDG.Constants.PET_CHARACTER_HEIGHT)
+        or HDG.Locale:Get("PETS_TIP_UNMEASURED")   -- exception(nullable): a species nobody has measured
+    return { title = pet.displayName, extraLines = { family, size } }
+end
+-- One move of the pet's bar: narrow ones show no words of their own.
+function R.PetMove(self)
+    local move = self._move
+    return { title = move.label, anchor = "ANCHOR_TOP",
+             body = HDG.Locale:Get("PETS_TIP_MOVE"):format(self.shareText, move.seconds) }
+end
+-- sharedWith counts the OTHER species on this voice: your bunny borrowed a crab's throat.
+function R.PetSound()
+    local voice = HDG.Selectors:Call("pets.voice", HDG.Store:GetState(), {})
+    local shared = voice.sharedWith
+    return { title = HDG.Locale:Get("PETS_TIP_SOUND"), anchor = "ANCHOR_TOP",
+             body = shared == 1 and HDG.Locale:Get("PETS_TIP_SOUND_ONE")
+                 or shared > 1 and HDG.Locale:Get("PETS_TIP_SOUND_SHARED"):format(shared) or nil }
+end
+
+function R.DecorStripPicture(self) return { title = self._ed.name, anchor = "ANCHOR_TOP" } end
 
 function R.DecorRow(self)
     if not self._itemID then return nil end

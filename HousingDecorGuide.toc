@@ -2,7 +2,7 @@
 ## Title: Vamoose's Housing Decor Guide
 ## Notes: Track, craft, preview, and acquire housing decorations across all professions
 ## Author: Vamoose
-## Version: 3.57.0
+## Version: 3.58.0
 ## SavedVariables: HDG_DB
 ## SavedVariablesPerCharacter: HDG_DB_CURRENT_PROFILE
 ## IconTexture: Interface\AddOns\HousingDecorGuide\textures\Vamoose_HDG_400_trans
@@ -76,6 +76,8 @@ Locale\HDGR_CatalogText_zhCN.lua
 Locale\HDGR_CatalogText_zhTW.lua
 Core\HDGR_TagData.lua
 Core\HDGR_DecorFilters.lua
+Core\HDGR_PetFilters.lua
+Core\HDGR_ListWalk.lua
 Core\HDGR_Expansion.lua
 Core\HDGR_Profession.lua
 
@@ -140,7 +142,6 @@ UI\HDGR_LayoutConfig.lua
 UI\HDGR_Window.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Decor.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Pets.lua
-UI\LayoutConfig\HDGR_LayoutConfig_Menagerie.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Acquisition.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Recipes.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Warehouse.lua
@@ -164,7 +165,13 @@ UI\LayoutConfig\HDGR_LayoutConfig_Removalist.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Projects.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Blueprints.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Nav.lua
+UI\HDGR_Gilt.lua
+UI\HDGR_ModelFit.lua
+UI\HDGR_MenuGround.lua
+UI\HDGR_PreviewGround.lua
 UI\HDGR_Components.lua
+UI\HDGR_PetScene.lua
+UI\HDGR_PetMoves.lua
 UI\HDGR_Panels.lua
 UI\HDGR_Layout.lua
 UI\HDGR_BindingEngine.lua
@@ -181,6 +188,7 @@ UI\HDGR_Selectors_Status.lua
 UI\HDGR_DecorWidgets.lua
 UI\HDGR_Selectors_Decor.lua
 UI\HDGR_Selectors_Acquisition.lua
+UI\HDGR_Selectors_DecorStage.lua
 UI\HDGR_Selectors_Catalog.lua
 UI\HDGR_Selectors_Recipes.lua
 UI\HDGR_Selectors_Alts.lua
@@ -200,7 +208,6 @@ UI\HDGR_Selectors_Removalist.lua
 UI\HDGR_Selectors_Projects.lua
 UI\HDGR_Selectors_Blueprints.lua
 UI\HDGR_Selectors_Pets.lua
-UI\HDGR_Selectors_Menagerie.lua
 UI\HDGR_Controllers.lua
 UI\HDGR_Controller_Helpers_Mechanics.lua
 UI\HDGR_Controller_Helpers_UI.lua
@@ -313,8 +320,8 @@ UI\HDGR_Controller_Chrome.lua
 UI\HDGR_Controller_Nav.lua
 UI\HDGR_Controller_DecorPicks.lua
 UI\HDGR_Controller_Decor.lua
+UI\HDGR_Controller_DecorStage.lua
 UI\HDGR_Controller_Pets.lua
-UI\HDGR_Controller_Menagerie.lua
 UI\HDGR_Controller_Acquisition.lua
 UI\HDGR_AcqMapWidget.lua
 UI\HDGR_QuantityPicker.lua

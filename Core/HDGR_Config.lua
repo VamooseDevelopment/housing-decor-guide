@@ -113,6 +113,14 @@ function Config:_RunMigrations()
         end
         HDG_DB[flagKey] = true
     end
+    -- The Decor picture's Durotar background was saved under a name the game has no art
+    -- for (it spells it "duratar"), so the picture stayed plain. No flag: once fixed,
+    -- there is nothing left to match.
+    for _, profile in pairs(HDG_DB.profiles) do
+        if profile.decorPreviewBg == "housing-dashboard-bg-durotar" then
+            profile.decorPreviewBg = "housing-dashboard-bg-duratar"
+        end
+    end
 end
 
 -- ===== Public API ===========================================================

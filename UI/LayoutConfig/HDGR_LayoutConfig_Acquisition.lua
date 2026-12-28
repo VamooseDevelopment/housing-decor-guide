@@ -4,8 +4,8 @@
 -- after the main UI/HDGR_LayoutConfig.lua has assembled the base table.
 --
 -- Acquisition tab layout: 2-column master/detail.
---   acquisitionListPanel  (list, col 1) -- vendor/item list with filters
---   acquisitionDetailPanel (detail, col 2) -- vendor or item detail
+--   acquisitionListPanel  (list, col 1) -- the vendors, with filters
+--   acquisitionDetailPanel (detail, col 2) -- the vendor: its goods, map and notes
 --
 -- Dynamic widget blocks (generated at load time):
 --   acquisitionListPanel.tag_<axis>    (from ACTIVE_FILTER_TAGS)
@@ -13,16 +13,17 @@
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- ===== View ==================================================================
--- 2-column master/detail. Detail panel holds unified info + 3D preview + alsoSells grid.
+-- 2-column master/detail.
 
 LC.window.views.acquisition = {
     controllers = { "acquisition" },
-    width    = "auto",       -- 4 + 480 + 4 + 480 + 4 = 972
-    height   = "auto",       -- chrome + status now come from the window's slots
-    columns  = { 480, 480 },
-    rows     = { 650 },       -- chrome/status rows removed (HDG-ADR-025 slots)
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { "fill", "fill" },
+    rows     = { "fill" },
     cells    = {
         list   = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
         detail = { col = 2, row = 1, colSpan = 1, rowSpan = 1 },
@@ -144,7 +145,7 @@ LC.sections["acq.list"] = {
     chrome = "inset",
     visible = "acq.hasResults",   -- hide the well on no-results; blank labels take over
 }
--- No-results messages: per-mode siblings of the list well; shown when empty.
+-- No-results message: a sibling of the list well, shown when empty.
 LC.widgets["acquisitionListPanel.blankVendorIcon"] = {
     tooltip = false,
     kind = "atlas", ["in"] = "acq.listBody",
@@ -161,27 +162,8 @@ LC.widgets["acquisitionListPanel.blankVendor"] = {
     font = "body", justifyH = "CENTER",
     width = "fill", height = 22, order = 30,
 }
-LC.widgets["acquisitionListPanel.blankItemIcon"] = {
-    tooltip = false,
-    kind = "atlas", ["in"] = "acq.listBody",
-    visible = "acq.blankItem",
-    atlas = HDG.Constants.BULLET_DOT_ATLAS, tone = "text.dim",
-    width = 24, height = 24, order = 26,
-}
-LC.widgets["acquisitionListPanel.blankItem"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "acq.listBody",
-    visible = "acq.blankItem",
-    role = "TextDim",
-    text = "locale:ACQ_BLANK_ITEM",
-    font = "body", justifyH = "CENTER",
-    width = "fill", height = 22, order = 31,
-}
-
 -- ===== Sections -- detail panel ==============================================
 
--- Vendor-view + item-view regions stack into acq.detailBody;
--- mutually exclusive via acq.isViewMode_vendor / acq.isViewMode_item.
 LC.sections["acq.detailBody"] = {
     ["in"] = "acquisitionDetailPanel",
     layout = "vertical",
@@ -190,69 +172,12 @@ LC.sections["acq.detailBody"] = {
     order = 10,
 }
 
--- ===== Item-view detail regions ==============================================
--- Vertically stacked: info-box / preview-box / vendor header / vendor list.
-
-LC.sections["acq.itemInfoBox"] = {
-    ["in"]   = "acq.detailBody",
-    layout   = "vertical",
-    padding  = "md",
-    gap      = "xs",
-    height   = 160,                  -- name(18) + ribbon(50) + source(42) + cart(22) + gaps
-    order    = 31,
-    chrome   = "inset",              -- flat recessed (surface.sunken), no accent stripe
-    visible  = "acq.isViewMode_item",
-}
-LC.sections["acq.itemInfoCartRow"] = {
-    ["in"]   = "acq.itemInfoBox",
-    layout   = "horizontal",
-    height   = 22,
-    order    = 30,
-    visible  = "acq.hasSelectedItem",
-}
--- Preview box: model render area.
-LC.sections["acq.itemPreviewBox"] = {
-    ["in"]   = "acq.detailBody",
-    layout   = "vertical",
-    height   = 330,
-    order    = 32,
-    chrome   = "inset",
-    visible  = "acq.isViewMode_item",
-}
-LC.sections["acq.itemPreviewSlot"] = {
-    ["in"]   = "acq.itemPreviewBox",
-    layout   = "vertical",
-    width    = "fill",
-    height   = "fill",
-    order    = 10,
-    visible  = "acq.hasSelectedItem",
-}
-LC.sections["acq.itemVendorHeader"] = {
-    ["in"]   = "acq.detailBody",
-    layout   = "horizontal",
-    height   = 18,                  -- one-line header (count only post-sourceTags unification)
-    order    = 34,
-    visible  = "acq.isViewMode_item",
-}
-LC.sections["acq.itemVendorList"] = {
-    ["in"]   = "acq.detailBody",
-    layout   = "vertical",
-    height   = "fill",              -- absorb remaining detailBody space; scrollbox handles overflow
-    order    = 36,
-    chrome   = "inset",
-    visible  = "acq.isViewMode_item",
-}
-
--- ===== Vendor-view detail regions ============================================
--- Stacked top -> bottom in acq.detailBody, all gated by acq.isViewMode_vendor.
-
 LC.sections["acq.vendorNoteRow"] = {
     ["in"]   = "acq.detailBody",
     layout   = "horizontal",
     gap      = "sm",
     height   = 48,                -- 2 lines of body text + padding
     order    = 13,
-    visible  = "acq.isViewMode_vendor",
 }
 LC.sections["acq.itemList"] = {
     ["in"]   = "acq.detailBody",
@@ -262,7 +187,6 @@ LC.sections["acq.itemList"] = {
                                   -- counted as fixed -> over-specs detailBody
     order    = 16,
     chrome   = "inset",
-    visible  = "acq.isViewMode_vendor",
 }
 -- 228px: actionCol needs name(42)+detail(72)+cart(20)+3 buttons(66)+gaps ~226px;
 -- 200px over-spec'd actionCol (shoved Show on Map into status rail).
@@ -272,7 +196,6 @@ LC.sections["acq.mapRow"] = {
     gap      = "xs",
     height   = 228,
     order    = 24,
-    visible  = "acq.isViewMode_vendor",
 }
 LC.sections["acq.mapBody"] = {
     ["in"]    = "acq.mapRow",
@@ -325,13 +248,11 @@ LC.sections["acq.actionCol.viewToggles"] = {
 
 -- ===== Widgets -- list panel =================================================
 
--- Title flips with viewMode, each named as its sidebar row ("Shop by Vendor" / "Find Decor").
 LC.widgets["acquisitionListPanel.title"] = {
     tooltip = false,
     kind = "label", ["in"] = "acquisitionListPanel", slot = "header",
     text = "locale:ACQ_VIEW_VENDORS", font = "heading",
     height = 18, width = "auto", order = 10,
-    binding = "acq.listTitle",
 }
 LC.widgets["acquisitionListPanel.headerSpacer"] = {
     tooltip = false,
@@ -352,31 +273,17 @@ LC.widgets["acquisitionListPanel.search"] = {
     height = 22, width = "fill", order = 10,
     multiline = false,
     placeholder = "locale:ACQ_SEARCH_PLACEHOLDER",
-    -- Its placeholder names vendors, so Find Decor swaps in itemSearch, as Decor and
-    -- Pets do. Both write session.ui.acquisition.searchQuery.
-    visible = "acq.isViewMode_vendor",
-}
-LC.widgets["acquisitionListPanel.itemSearch"] = {
-    search = true,
-    tooltip = false,
-    kind = "editbox", ["in"] = "acq.filterBar", font = "body",
-    height = 22, width = "fill", order = 11,
-    multiline = false,
-    placeholder = "locale:COMP_SEARCH_PLACEHOLDER",
-    visible = "acq.isViewMode_item",
 }
 LC.widgets["acquisitionListPanel.mapAllBtn"] = {
     tooltip = false,
     kind = "button", ["in"] = "acq.filterBar", font = "small",
     text = "locale:ACQ_MAP_VENDORS", width = "auto", height = 22, order = 20, variant = "tertiary",
     binding = { text = "acq.mapAllLabel" },
-    visible = "acq.isViewMode_vendor",
 }
 LC.widgets["acquisitionListPanel.clearPinsBtn"] = {
     tooltip = { recipe = "WarnClearPins" },
     kind = "button", ["in"] = "acq.filterBar", font = "small",
     text = "locale:COMMON_CLEAR_PINS", width = "auto", height = 22, order = 30, variant = "tertiary",
-    visible = "acq.isViewMode_vendor",
 }
 -- Faction dropdown: filters vendors by Alliance / Horde / Neutral (sibling of Source dropdown).
 LC.widgets["acquisitionListPanel.factionDropdown"] = {
@@ -451,7 +358,6 @@ LC.widgets["acquisitionListPanel.activeFiltersLabel"] = {
     font = "small", text = "locale:ACQ_NO_ACTIVE_FILTERS", height = 14, order = 10,
     binding = "acq.activeFiltersLabel",
 }
--- Two scrollboxes share the same cell (acq.list); Layout's visible resolver picks one.
 LC.widgets["acquisitionListPanel.vendorList"] = {
     tooltip = false,
     kind = "scrollbox", ["in"] = "acq.list",
@@ -460,35 +366,10 @@ LC.widgets["acquisitionListPanel.vendorList"] = {
     spacing   = 1,
     selection = { deselectable = false },
     order = 10,
-    visible = "acq.isViewMode_vendor",
 }
-LC.widgets["acquisitionListPanel.itemList"] = {
-    tooltip = false,
-    kind = "scrollbox", ["in"] = "acq.list",
-    binding = "acq.items",
-    rowKind  = "itemRow",
-    spacing  = 1,
-    selection = { deselectable = false },
-    order = 10,
-    visible = "acq.isViewMode_item_decor",
-}
--- Find Decor + Recipes preset: flat teaching-scroll list. Reuses the recipe-
--- capable acqVendorItemListRow factory (icon | "Recipe: <name>" | cost). Shares
--- the acq.list cell with itemList/vendorList; the visible gates are exclusive.
-LC.widgets["acquisitionListPanel.recipeList"] = {
-    tooltip = false,
-    kind = "scrollbox", ["in"] = "acq.list",
-    binding = "acq.recipeRows",
-    rowKind  = "acqVendorItemListRow",
-    spacing  = 1,
-    selection = { deselectable = false },
-    order = 10,
-    visible = "acq.isViewMode_item_recipes",
-}
-
 -- ===== Widgets -- detail panel ===============================================
 
--- Panel-header: title (fill, flips per viewMode) + expansion badge (right).
+-- Panel-header: title (fill) + expansion badge (right).
 LC.widgets["acquisitionDetailPanel.title"] = {
     tooltip = false,
     kind = "label", ["in"] = "acquisitionDetailPanel", slot = "header",
@@ -498,15 +379,13 @@ LC.widgets["acquisitionDetailPanel.title"] = {
     height = 16, width = "fill", order = 10,
     binding = "acq.detailTitle",
 }
--- Wowhead button: opens the selected VENDOR on Wowhead. Vendor view only -- in by-item
--- view the header is the item, whose wowhead link lives in the body (itemWowheadBtn);
--- a vendor link there is wrong (drop/quest items have no vendor).
+-- Wowhead button: the selected vendor on Wowhead.
 LC.widgets["acquisitionDetailPanel.wowheadBtn"] = {
     tooltip = { recipe = "WowheadLink" },
     kind = "button", ["in"] = "acquisitionDetailPanel", slot = "header", font = "button",
     text = "|TInterface\\AddOns\\HousingDecorGuide\\textures\\wowhead_logo:14:14|t",
     width = 26, height = 22, order = 5, variant = "tertiary",
-    visible = "acq.showVendorWowhead",
+    visible = "acq.hasSelectedNpc",
 }
 -- Milestone: "N/M items" beside the title, green+checkmark when allCollected.
 -- acq.milestoneText composes color/glyph; font="body" pairs with the subheading title.
@@ -566,101 +445,13 @@ LC.widgets["acquisitionDetailPanel.itemsViewListBtn"] = {
     text = "locale:ACQ_ITEMS_VIEW_LIST", width = "fill", height = 22, order = 20, variant = "tertiary",
     binding = { active = "acq.isItemsView_list" },
 }
--- Item-view 3D model preview. Dispatcher resolves itemID via HDG.HousingCatalogObserver.
-LC.widgets["acquisitionDetailPanel.itemPreview"] = {
-    tooltip = false,
-    kind = "modelPreview", ["in"] = "acq.itemPreviewSlot",
-    order = 10,
-    binding = { itemID = "acq.selectedItemID" },
-    showControls = true,
-    showCorbels  = false,
-    showAtlas    = false,
-    bgTile       = true,                             -- ported VDS dark tiling backdrop
-    placeholder  = "locale:ACQ_PREVIEW_PLACEHOLDER",
-    -- sceneInsets: declarative budget; build fn has no fallback by design.
-    sceneInsets    = { top = 8, right = 8, bottom = 8, left = 8 },
-    defaultSceneID = 859,   -- HOUSING_CATALOG_DECOR_MODELSCENEID_DEFAULT (12.0.5)
-}
-
--- Item-view info box: name -> ribbon -> gate line -> shopping row (Wowhead + Shopping list).
-LC.widgets["acquisitionDetailPanel.itemInfoName"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "acq.itemInfoBox", font = "subheading",
-    text = "", height = 18, width = "fill", order = 10,
-    binding = "acq.selectedItem.name",
-}
--- Ribbon and gate line are readable content, so Text, never TextDim (owner 2026-10-31):
--- the hierarchy under the name comes from font size (body, then caption).
-LC.widgets["acquisitionDetailPanel.itemInfoRibbon"] = {
-    tooltip = false,
-    kind = "label", role = "Text", ["in"] = "acq.itemInfoBox", font = "body",
-    text = "", height = 50, width = "fill", order = 20,
-    wrap = true,
-    justifyV = "TOP",
-    binding = "acq.selectedItem.shortRibbonText",
-}
--- Gate line: "Gated by: ..." or "Source: ..." acquisition prerequisite (wraps to 2 lines).
-LC.widgets["acquisitionDetailPanel.itemInfoSource"] = {
-    tooltip = false,
-    kind = "label", role = "Text", ["in"] = "acq.itemInfoBox", font = "caption",
-    text = "", height = 42, width = "fill", order = 25,   -- 3 lines max (REP+QUEST+ACH)
-    wrap = true,
-    justifyV = "TOP",
-    binding = "acq.selectedItem.sourceLine",
-}
-LC.widgets["acquisitionDetailPanel.itemInfoCartSpacer"] = {
-    tooltip = false,
-    kind = "spacer", ["in"] = "acq.itemInfoCartRow",
-    width = "fill", height = 22, order = 5,
-}
-LC.widgets["acquisitionDetailPanel.itemWowheadBtn"] = {
-    tooltip = { recipe = "WowheadLink" },
-    kind = "button", ["in"] = "acq.itemInfoCartRow", font = "button",
-    text = "|TInterface\\AddOns\\HousingDecorGuide\\textures\\wowhead_logo:14:14|t",
-    width = 26, height = 22, order = 8, variant = "tertiary",
-    visible = "acq.hasSelectedItem",
-}
--- Quest steps (R4, owner 10-30): Decor Quests on this decor, beside + Shopping list; only for a decor
--- a quest gives.
-LC.widgets["acquisitionDetailPanel.itemQuestStepsBtn"] = {
-    tooltip = { recipe = "DecorQuestSteps" },
-    kind = "button", ["in"] = "acq.itemInfoCartRow", font = "small",
-    text = "locale:DQ_QUEST_STEPS_BTN", width = "auto", height = 22, order = 9, variant = "tertiary",
-    visible = "decorQuests.findHasSteps",
-}
-LC.widgets["acquisitionDetailPanel.itemInfoCartBtn"] = {
-    tooltip = { recipe = "CartAdd" },
-    kind = "button", ["in"] = "acq.itemInfoCartRow", font = "small",
-    text = "locale:COMMON_ADD_SHOPPING", width = "auto", height = 22, order = 10, variant = "tertiary",
-    visible = "acq.hasSelectedItem",
-}
--- Vendor list header ("Available from (N)"). Height 18 (was 32) -- phantom space
--- below was pushing the vendor list down; shrunk after sourceTags unification.
-LC.widgets["acquisitionDetailPanel.itemVendorHeaderLabel"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "acq.itemVendorHeader", font = "body",
-    text = "", height = 18, width = "fill", order = 10,
-    justifyV = "TOP",
-    binding = "acq.selectedItem.availableFromLabel",
-}
--- Vendor list scrollbox (acqItemVendorRow: name + zone + cost + rep chip + Wpt/Map).
-LC.widgets["acquisitionDetailPanel.itemVendorListBox"] = {
-    tooltip = false,
-    kind = "scrollbox", ["in"] = "acq.itemVendorList",
-    binding = "acq.selectedItem.vendors",
-    rowKind  = "acqItemVendorRow",
-    spacing  = 2,
-    order = 10,
-}
-
--- Vendor-view subtitle: zone, faction, coords. role = "Text" explicit --
+-- Subtitle: zone, faction, coords. role = "Text" explicit --
 -- was {"dim"} which was nearly unreadable against the dark panel background.
 LC.widgets["acquisitionDetailPanel.headerLine"] = {
     tooltip = false,
     kind = "label", role = "Text", ["in"] = "acq.detailBody", font = "body",
     text = "", height = 16, width = "fill", order = 12,
     binding = "acq.selected.headerLine",
-    visible = "acq.isViewMode_vendor",
 }
 -- Items area: cardGrid (grid mode) or scrollbox (list mode).
 LC.widgets["acquisitionDetailPanel.itemTiles"] = {
@@ -682,7 +473,7 @@ LC.widgets["acquisitionDetailPanel.itemList"] = {
     order = 10,
     visible = "acq.isItemsView_list",
 }
--- Vendor-view map widget (left side of acq.mapRow).
+-- Map widget (left side of acq.mapRow).
 LC.widgets["acquisitionDetailPanel.vendorMap"] = {
     tooltip = false,
     kind = "vendorMap", ["in"] = "acq.mapBody",

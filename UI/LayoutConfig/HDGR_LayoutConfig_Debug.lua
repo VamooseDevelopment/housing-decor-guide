@@ -4,19 +4,20 @@
 -- after the main UI/HDGR_LayoutConfig.lua has assembled the base table.
 --
 -- Debug log tab: filter bar + scrollingTextBox + footer (autoscroll + count).
--- 904px wide so formatted log columns align.
+-- Wide enough that formatted log columns align.
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- ===== View ==================================================================
 
 LC.window.views.debug = {
     controllers = { "debug" },
-    width    = "auto",       -- 4 + 904 + 4 = 912
-    height   = "auto",       -- chrome + status now come from the window's slots
-    columns  = { 904 },
-    rows     = { 600 },      -- raised 500->600 so the nav column fills (no nav scroll)
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { "fill" },
+    rows     = { "fill" },
     cells    = {
         body   = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
     },

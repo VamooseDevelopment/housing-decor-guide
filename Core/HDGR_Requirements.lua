@@ -1,7 +1,7 @@
 -- HDG.Requirements -- can the player buy this yet, and what is still in the way?
 -- ============================================================================
 -- The one place that decides it, from a catalog row's REP / QUEST / ACH source tags.
--- Find Decor, Shop by Vendor and the Shopping List ask here, so one decor reads the
+-- Decor, Shop by Vendor and the Shopping List ask here, so one decor reads the
 -- same on each. Reputations and Recipe Sources judge a standing by RepObserver.Meets,
 -- the comparison this uses too.
 --
@@ -79,6 +79,18 @@ function R.FirstNeed(row, vendorMapID)
     return nil
 end
 
+-- Who first finished a quest the row asks for, { name, class }, or nil. `questID` is one
+-- ID or the list of a quest's variants. It says WHO only; whether it is done is the
+-- game's warband flag (QuestNameResolver:IsCompleteOnAccount).
+function R.RecordedCompletion(state, questID)
+    local store = state.account.questCompletions
+    if type(questID) ~= "table" then return store[questID] end
+    for _, id in ipairs(questID) do
+        if store[id] then return store[id] end
+    end
+    return nil
+end
+
 -- What a recipe source's reputation gate asks for: "Iskaara Tuskarr Renown 11". A
 -- friendship's rank goes unnumbered: its ranks have names.
 function R.RecipeRepText(factionID, minRep)
@@ -88,4 +100,31 @@ function R.RecipeRepText(factionID, minRep)
         return HDG.Locale:Get("RS_REP_RENOWN"):format(faction.name, minRep - HDG.Constants.REP_LEVEL_BASE)
     end
     return faction.name
+end
+
+-- NOTHING BETWEEN A PLAYER AND BUYING IT: a vendor sells it, the price is gold and
+-- nothing else, and no standing, quest or achievement stands in the way.
+--
+-- THE EXCLUSIONS ARE THE POINT: promotional and shop decor carries gold prices too.
+-- KNOWN LIMIT: this reads the ITEM. A vendor who only appears after a questline is not
+-- modelled anywhere in the data, so their gold stock still passes.
+local NOT_FOR_SALE = { PROMO = true, SHOP = true }
+
+local function _costsOnlyGold(row)
+    for _, e in ipairs(row.costEntries) do
+        if e.currencyID ~= HDG.Constants.CURRENCY_GOLD then return false end
+    end
+    return #row.costEntries > 0
+end
+
+function R.IsOpenForGold(row)
+    -- The vendor's own standing requirement is no source tag: an item with no source gate
+    -- can still sit behind a revered-only merchant.
+    if row.factionGate or not row.sourceTags or not _costsOnlyGold(row) then return false end   -- exception(nullable): no source signal is unknown, not open
+    local vendor = false
+    for _, tag in ipairs(row.sourceTags) do
+        if NOT_FOR_SALE[tag.kind] or R.IsLock(row, tag) then return false end
+        if tag.kind == "VENDOR" then vendor = true end
+    end
+    return vendor
 end

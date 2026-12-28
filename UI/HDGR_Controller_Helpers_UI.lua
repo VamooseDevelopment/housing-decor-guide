@@ -48,6 +48,26 @@ function UI.OnClick(rootFrame, widgetId, fn)
     UI.W(rootFrame, widgetId):SetScript("OnClick", fn)
 end
 
+-- Up and Down step through a list (step(-1), step(1)) while it shows; every other key goes on
+-- to the game. SetPropagateKeyboardInput is restricted in combat, so there every key goes on,
+-- the arrows included: the player is moving. An arrow lets keys through again on the next
+-- frame, or a fight that began before the next key would swallow every key until it ended.
+function UI.WireArrowKeys(widget, step)
+    local function letKeysThrough()
+        if not InCombatLockdown() then widget:SetPropagateKeyboardInput(true) end   -- exception(boundary): restricted in combat
+    end
+    letKeysThrough()
+    widget:EnableKeyboard(true)
+    widget:SetScript("OnKeyDown", function(self, key)
+        local dir = key == "DOWN" and 1 or key == "UP" and -1
+        if not dir then return letKeysThrough() end
+        if InCombatLockdown() then return end   -- exception(boundary): restricted in combat
+        self:SetPropagateKeyboardInput(false)
+        _G.RunNextFrame(letKeysThrough)
+        step(dir)
+    end)
+end
+
 -- ===== Vendor navigation ===================================================
 -- Waypoint and Show on Map for a vendor { mapID, x, y, name, side }, for the row
 -- buttons and detail panels of every tab that offers them. `side` is the vendor's

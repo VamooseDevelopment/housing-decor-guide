@@ -295,6 +295,14 @@ local function resolveWindowSlots(config, windowName, state)
     }
 end
 
+-- Is this slot on screen? A window can name a selector per slot (`slotVisible`); a slot
+-- it hides hands its room to the fill, so the window keeps its size.
+local function _slotShown(config, windowName, slot, state)
+    local gates = config.windows[windowName].slotVisible   -- exception(optional): slotVisible in FLOAT_WINDOW_FIELDS; absent = every slot shows
+    if not (gates and gates[slot]) then return true end
+    return HDG.Selectors:Call(gates[slot], state, {}) == true
+end
+
 -- A slot-view's natural (w, h) -- 0,0 when the slot is absent.
 local function slotDims(config, view)
     if not view then return 0, 0 end
@@ -347,6 +355,7 @@ function Layout:ComposeWindow(config, windowName, ctx)
     local _, bh  = slotDims(config, slots.bottom)
     local W      = lw + fw + rw
     local bodyY  = th  -- body row sits below the top slot
+    local leftShown = _slotShown(config, windowName, "left", ctx.state)
 
     -- (view, originX, originY, spanW, spanH) per grid slot, in paint order.
     -- Edge slots span: top/bottom take the full window width W; left/right
@@ -358,8 +367,12 @@ function Layout:ComposeWindow(config, windowName, ctx)
         if view then placed[#placed + 1] = { view = view, x = x, y = y, spanW = spanW, spanH = spanH } end
     end
     add(slots.top,    0,           0,            W,   th)
-    add(slots.left,   0,           bodyY,        lw,  fh)
-    add(slots.fill,   lw,          bodyY,        nil, nil)
+    if leftShown then
+        add(slots.left, 0,         bodyY,        lw,  fh)
+        add(slots.fill, lw,        bodyY,        nil, nil)
+    else
+        add(slots.fill, 0,         bodyY,        lw + fw, fh)   -- takes the hidden side's room
+    end
     add(slots.right,  lw + fw,     bodyY,        rw,  fh)
     add(slots.bottom, 0,           bodyY + fh,   W,   bh)
     if slots.corner then
@@ -532,9 +545,9 @@ local function computeWindowCells(config, view, ctx)
     local rowSizes, rowOffsets = _resolveTracks(rows, contentH, gap, liveRows)
 
     -- Runtime track resolution. dynamicColumns/dynamicRows can return
-    -- fewer tracks than the static spec declares (e.g. HouseTab's picker
-    -- cell sits at col=2, but house.viewColumns drops col 2 when picker
-    -- is closed). When the cell's anchor track is out-of-range at the
+    -- fewer tracks than a cell expects (e.g. Architect's detail cell sits
+    -- at col=3, but projects.architectColumns drops col 3 while no room
+    -- is picked). When the cell's anchor track is out-of-range at the
     -- current runtime resolution, skip rect emission entirely --
     -- panel-iteration in Layout:Compute treats `cells[cellName] == nil`
     -- as hidden.
@@ -739,7 +752,24 @@ end
 -- Pre-pass: sum descendants for "content" sized children. Walks the spec tree
 -- (sections + widgets) under the given id, summing fixed sizes and gaps along
 -- the parent's axis. Returns nil if any descendant is "fill"/nil (indeterminate).
-local function measureContent(id, axis, config, index)
+local measureContent
+
+-- An overlay section is as long as the longest child that has a length of its own; one
+-- that only stretches (a backing) does not count. nil when none has.
+local function _measureOverlay(children, spec, axis, config, index)
+    local longest
+    for _, childId in ipairs(children) do
+        local cspec = specFor(config, childId)
+        local s = cspec and getAlong(cspec, axis, childId)
+        if s == "content" then s = measureContent(childId, axis, config, index) end
+        if type(s) == "number" then longest = math.max(longest or 0, s) end
+    end
+    if not longest then return nil end
+    local pad = normalizePadding(spec.padding)
+    return longest + (axis == "vertical" and _padVertical(pad) or _padHorizontal(pad))
+end
+
+measureContent = function(id, axis, config, index)
     local spec = specFor(config, id)
     if not spec then return 0 end
 
@@ -751,9 +781,13 @@ local function measureContent(id, axis, config, index)
     local children = slots.body
     if not children or #children == 0 then return 0 end
 
+    if spec.layout == "fill" then return _measureOverlay(children, spec, axis, config, index) end
     local localAxis = spec.layout == "horizontal" and "horizontal"
         or spec.layout == "vertical" and "vertical"
         or axis  -- inherit from parent for "fill" sections
+    -- Asked for the side its children do not run along (a row's height), it is as long as
+    -- the longest of them.
+    if localAxis ~= axis then return _measureOverlay(children, spec, axis, config, index) end
     local total = 0
     for _, childId in ipairs(children) do
         local cspec = specFor(config, childId)
@@ -768,14 +802,8 @@ local function measureContent(id, axis, config, index)
     local gap = clamp(resolveSpacing(spec.gap))
     total = total + math.max(0, #children - 1) * gap
 
-    -- Pad contributes to the parent-axis only when the section's own
-    -- layout matches that axis (mismatched axes are absorbed by the
-    -- recursive measure of the children, not by this padding sum).
-    if localAxis == axis then
-        local pad = normalizePadding(spec.padding)
-        total = total + (axis == "vertical" and _padVertical(pad) or _padHorizontal(pad))
-    end
-    return total
+    local pad = normalizePadding(spec.padding)
+    return total + (axis == "vertical" and _padVertical(pad) or _padHorizontal(pad))
 end
 
 -- Measure children for axis layout. Walks each child once, resolves its
@@ -1064,6 +1092,9 @@ function Layout:WindowInterest(config, windowName, state)
             interest = HDG.Paths.Union(interest, _viewInterest(config, view))
             if interest == "*" then break end
         end
+    end
+    for _, sel in pairs(config.windows[windowName].slotVisible or {}) do   -- exception(optional): slotVisible in FLOAT_WINDOW_FIELDS
+        interest = HDG.Paths.Union(interest, HDG.Selectors:GetReads(sel))
     end
     byFill[key] = interest
     return interest
@@ -1371,7 +1402,7 @@ end
 -- already resolves "locale:" on bindings, and resolving a path field would corrupt it.
 local LOCALE_TEXT_FIELDS = {
     "text", "label", "placeholder", "title", "value",
-    "leftText", "rightText", "shiftText", "ctrlText", "dragText", "noteText", "selectionPrefix",
+    "leftText", "rightText", "shiftText", "ctrlText", "dragText", "noteText", "selectionPrefix", "find",
 }
 
 -- Return a build-ready spec with any "locale:KEY" display fields resolved to text.
@@ -1432,6 +1463,9 @@ local function _buildPanels(config, rootFrame, buildKind, panelPassesFilter)
             local panel = buildKind(panelSpec.kind or "panel", rootFrame, panelSpec)
             if panel then
                 panel.id = panelId
+                -- Panels are siblings, so one that covers another says so (`level`);
+                -- set before its children are built, which count up from it.
+                if panelSpec.level then panel:SetFrameLevel(rootFrame:GetFrameLevel() + panelSpec.level) end   -- exception(optional): level in PANEL_SPEC_FIELDS
                 rootFrame.panels[panelId] = panel
             end
         end
@@ -1645,6 +1679,7 @@ local PANEL_SPEC_FIELDS = {
     bodyLayout = true, chrome = true,
     padding = true, gap = true,
     skin = true,  -- per-spec skin override (e.g. navPanel -> NavRegion); honored in _makeBuildKind
+    level = true, -- frame levels above the window, for a panel that covers another (_buildPanels)
 }
 local SECTION_SPEC_FIELDS = {
     ["in"] = true, slot = true, order = true,
@@ -1682,7 +1717,9 @@ local PANEL_SLOT_NAMES  = { header = true, body = true, footer = true }
 local PANEL_SLOT_FIELDS = { layout = true, chrome = true, padding = true, gap = true, height = true, align = true }
 -- A floating window (HDG.Window) and the slots its frame composes.
 local FLOAT_WINDOW_FIELDS = { slots = true, shown = true, position = true, lazy = true, parent = true,
-    resize = true }
+    resize = true, slotVisible = true }
+-- The slots a window can hide by selector (ComposeWindow).
+local HIDEABLE_SLOTS = { left = true }
 local FLOAT_RESIZE_FIELDS = { binding = true, setAction = true, min = true }
 local FLOAT_POSITION_FIELDS = { default = true, movable = true, binding = true, setAction = true }
 local WINDOW_SLOT_NAMES = { top = true, bottom = true, left = true, right = true, corner = true, fill = true }
@@ -1951,6 +1988,10 @@ local function _validateFloatingWindow(name, win, views, err)
     end
     if win.position ~= nil then _validateWindowPosition(where .. ".position", win.position, err) end
     if win.resize ~= nil then _validateWindowResize(where .. ".resize", win.resize, err) end
+    for slot, sel in pairs(win.slotVisible or {}) do   -- exception(optional): slotVisible in FLOAT_WINDOW_FIELDS
+        if not HIDEABLE_SLOTS[slot] then err(("%s.slotVisible.%s: only the left slot can hide"):format(where, tostring(slot))) end
+        _checkSelectorName(where .. ".slotVisible." .. tostring(slot), sel, err, true)
+    end
     if type(win.slots) ~= "table" or win.slots.fill == nil then
         err(("%s.slots.fill is required (the view the window shows)"):format(where))
         return
@@ -2243,6 +2284,9 @@ local function _validatePanel(id, spec, config, err)
     _validatePanelSlots(id, spec.slots or {}, err)
     _checkSkin("panel", id, "skin", spec.skin, err)
     _checkSpacingFields(id, spec, err)
+    if spec.level ~= nil and type(spec.level) ~= "number" then
+        err(("panel %q: level must be a number"):format(id))
+    end
     if spec.bodyLayout ~= nil and not LAYOUTS[spec.bodyLayout] then
         err(("panel %q: bodyLayout %q is not vertical, horizontal or fill"):format(id, tostring(spec.bodyLayout)))
     end

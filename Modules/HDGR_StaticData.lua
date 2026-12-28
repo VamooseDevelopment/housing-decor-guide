@@ -888,7 +888,7 @@ end
 -- Rendered pet height, for the Decor tab's Pets browser. The runtime has no
 -- height to offer: GetActiveBoundingBox and CreatureModelData.GeoBox are the
 -- same number and union over ANIMATION TRAVEL, so a jumping model reports the
--- volume it moves through. These come from the M2 vertex array instead.
+-- volume it moves through. These measure the model's solid parts while it stands.
 
 ---@class HDG.StaticData.PetSizes
 S.PetSizes = S.PetSizes or {}
@@ -1036,12 +1036,12 @@ end
 -- ============================================================================
 -- PetFacts  (HDGR_PetTaxonomyDB / PetVoiceDB / PetAnimDB / PetSceneDecorDB / PetSizeDB / PetCantAttachDB)
 -- ============================================================================
--- The Menagerie's data facade (HDGR_MENAGERIE_LATTICE_PLAN_2026-08-24 section 1). The
+-- The Pets screen's data facade (HDGR_MENAGERIE_LATTICE_PLAN_2026-08-24 section 1). The
 -- raw _G.HDGR_Pet*DB tables are read NOWHERE else; reverse indexes (kind counts,
 -- clade counts, voice sharing) build lazily once and rebuild only if the DB
 -- table reference changes (test seam -- same idiom as Recipes above).
 --
--- Records the Menagerie reads one pet at a time (anim profiles, voices, scene
+-- Records the Pets screen reads one pet at a time (anim profiles, voices, scene
 -- rows) ship as strings and are decoded here on each call, into a fresh table the
 -- caller may keep. As nested tables the pet DBs held 4.6 MB (memory census
 -- 2026-10-19). Formats: vpp-tools/export_pet_lua.py and build_sizedb.py.
@@ -1066,7 +1066,7 @@ local function _ensurePetIndexes()
         local kind, clade = row[1], row[2]
         local k = _pfKinds[kind]
         if not k then
-            k = { count = 0, clade = clade }
+            k = { count = 0, clade = clade, name = row[3], words = row[3]:lower() }
             _pfKinds[kind] = k
         end
         k.count = k.count + 1
@@ -1088,8 +1088,8 @@ end
 
 -- Whether a species can ride decor, from DB2 BattlePetSpecies.Flags
 -- (CANT_ATTACH_TO_DECOR). The API carries it only on the 20-field pet info
--- table, and reading that once per owned species cost 6.4 MB a first Menagerie
--- visit; the flag matched the API on all 2,999 live species (/petflag,
+-- table, and reading that once per owned species cost 6.4 MB a first visit to
+-- the pets; the flag matched the API on all 2,999 live species (/petflag,
 -- 2026-10-21). nil = a species newer than the data build: ask the game.
 function S.PetFacts:CanAttachToDecor(speciesID)
     local db = _table("HDGR_PetCantAttachDB")
@@ -1133,6 +1133,49 @@ function S.PetFacts:AnimProfile(speciesID)
              labels = db.labels[fdid] }   -- exception(nullable): most models carry no curated labels
 end
 
+-- ===== What a pet does (the Pets screen's Does menu) =========================
+-- One number per model, a power of two for each of Constants.PETS.DOES the model can do:
+-- the list asks this of every pet, and a decoded profile or a set per model would be a
+-- table each. Read from the packed record once per model.
+local _does, _doesSource
+local DOES_BIT = {}
+for i, what in ipairs(HDG.Constants.PETS.DOES) do DOES_BIT[what] = 2 ^ i end
+
+local function _hasBit(mask, bit) return mask % (bit * 2) >= bit end
+
+-- A light on the model lights the spot it stands in, and shows as a glow too. Without one
+-- it glows on additive textures, or on three particle emitters or more.
+local function _glowBits(glowS)
+    local lights, particles, additive = glowS:match("^(%d+),(%d+),(%d+)$")
+    if not lights then return 0 end   -- exception(nullable): a model whose glow was not read
+    if tonumber(lights) > 0 then return DOES_BIT.light + DOES_BIT.glow end
+    if tonumber(additive) > 0 or tonumber(particles) >= 3 then return DOES_BIT.glow end
+    return 0
+end
+
+local function _doesMask(packed)
+    local alsoS, glowS = packed:match("^[^|]*|([^|]*)|([^|]*)$")
+    local mask = _glowBits(glowS)
+    for id in alsoS:gmatch("%d+") do
+        local bit = DOES_BIT[HDG.Constants.PETS.SHOWABLE_ANIMS[tonumber(id)] or ""]   -- exception(nullable): a fighting or walking animation no menu lists
+        if bit and not _hasBit(mask, bit) then mask = mask + bit end
+    end
+    return mask
+end
+
+-- Does the species do `what` (one of Constants.PETS.DOES)? A pet whose model the build
+-- could not read does nothing we know of.
+function S.PetFacts:Does(speciesID, what)
+    if what == "sound" then return _table("HDGR_PetVoiceDB").species[speciesID] ~= nil end
+    local db = _table("HDGR_PetAnimDB")
+    if _doesSource ~= db then _does, _doesSource = {}, db end
+    local fdid = db.species[speciesID]
+    local packed = fdid and db.models[fdid]   -- exception(nullable): no model join, or an unparsed model
+    if not packed then return false end
+    if not _does[fdid] then _does[fdid] = _doesMask(packed) end
+    return _hasBit(_does[fdid], DOES_BIT[what])
+end
+
 function S.PetFacts:Height(speciesID)
     return _table("HDGR_PetSizeDB")[speciesID]  -- exception(nullable): PetSizeDB miss for a post-build species
 end
@@ -1146,7 +1189,7 @@ local function _sceneRow(speciesID)
 end
 
 function S.PetFacts:SceneScale(speciesID)
-    -- SizeDB height / vertex extent: a ModelScene actor renders the RAW vertex
+    -- SizeDB height / the mesh's own height: a ModelScene actor renders the RAW
     -- mesh (no DB2 scale factor applies), so this is what SetRequestedScale
     -- needs for the actor to render at the pet's true world height.
     local scale = _sceneRow(speciesID)
@@ -1170,6 +1213,13 @@ end
 function S.PetFacts:KindIndex()
     _ensurePetIndexes()
     return _pfKinds
+end
+
+-- A kind's name, and the same in lower case for the search. The kind itself is Blizzard's
+-- model folder ("greaterslime"), never shown. "" for a folder of unrelated models.
+function S.PetFacts:KindName(kind)
+    _ensurePetIndexes()
+    return _pfKinds[kind].name, _pfKinds[kind].words
 end
 
 function S.PetFacts:CladeIndex()

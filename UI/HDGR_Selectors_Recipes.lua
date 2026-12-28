@@ -1038,7 +1038,6 @@ Selectors:Register("recipes.filterResult", {
 -- gridRows: dynamicRows driver. Strip (row 1) sizes to the chip strip's real
 -- wrapped height (published to runHeight by FlowContainer); body (row 2) absorbs
 -- the rest. runHeight 0 pre-measure -> one-line fallback to avoid clipping.
-local GRID_TOTAL_H = 600   -- recipes view fixed total (nav fills); rows sum to this
 local TOOLBAR_H    = 30    -- toolbar row (dropdowns) + stack gap
 local RUN_PAD      = 6     -- runStrip bottom padding + a hair
 Selectors:Register("recipes.gridRows", {
@@ -1046,12 +1045,12 @@ Selectors:Register("recipes.gridRows", {
     calls = {"recipes.runVisible"},
     fn = function(state, ctx)
         if not Selectors:Call("recipes.runVisible", state, ctx) then
-            return { TOOLBAR_H, GRID_TOTAL_H - TOOLBAR_H }
+            return { TOOLBAR_H, "fill" }
         end
         local h = state.session.ui.recipes.runHeight
         if h <= 0 then h = 24 end   -- one-line fallback pre-measure
         local stripH = math.min(TOOLBAR_H + h + RUN_PAD, 240)  -- clamp (don't eat the body)
-        return { stripH, GRID_TOTAL_H - stripH }
+        return { stripH, "fill" }
     end,
 })
 

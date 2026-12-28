@@ -154,15 +154,19 @@ function M:PaintBand(cell, band)
     end
 end
 
+local TILE_FILL = 0.98   -- how much of its tile a model may take
+
 -- The model a tile draws for decor with no icon (Constants.DECOR_TILE_MODEL_SCENE_ID),
--- built on the first cell that needs one: most cells never do. Blizzard's tile
--- camera, and a scene that takes no mouse, so the cell keeps its hover and clicks.
+-- built on the first cell that needs one: most cells never do. Blizzard's tile scene,
+-- fitted to the tile's own shape (HDG.ModelFit); it takes no mouse, so the cell keeps its
+-- hover and clicks.
 local function _ensureModel(cell)
     if cell.model then return cell.model end
     local scene = CreateFrame("ModelScene", nil, cell, "NonInteractableModelSceneMixinTemplate")
     scene:SetAllPoints(cell.icon)
     scene:TransitionToModelSceneID(HDG.Constants.DECOR_TILE_MODEL_SCENE_ID,
         _G.CAMERA_TRANSITION_TYPE_IMMEDIATE, _G.CAMERA_MODIFICATION_TYPE_MAINTAIN, true)
+    HDG.ModelFit.Attach(scene, TILE_FILL, TILE_FILL)
     cell.model      = scene
     cell.modelActor = scene:GetActorByTag(HDG.Constants.DECOR_TILE_ACTOR_TAG)
     if not cell.modelActor then  -- exception(boundary): the scene's actors are Blizzard's data
@@ -182,6 +186,7 @@ local function _paintModel(cell, iconModel)
     actor:SetAlpha(1)
     cell.icon:Hide()
     cell.model:Show()
+    HDG.ModelFit.Watch(cell.model, actor)
     return true
 end
 
@@ -309,7 +314,7 @@ function M:Create(parent, cfg)
         if elementData.fullWidth then
             return 0, elementData.height or 20  -- exception(boundary): caller should stamp height
         end
-        return merged.cellSize, merged.cellSize
+        return merged.cellSize, merged.cellHeight or merged.cellSize   -- exception(optional): cellHeight in the cardGrid's specFields; absent = square
     end)
 
     -- Resetter is load-bearing: hide + ClearAllPoints prevents stale cells from lingering

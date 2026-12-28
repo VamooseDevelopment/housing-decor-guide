@@ -99,7 +99,7 @@ HDG.Actions:Register{ name = "PROFILE_DELETE",
 -- section in one dispatch (the STYLES_OPEN_IMPORT shape); the caller opens the window.
 HDG.Actions:Register{ name = "CONFIG_OPEN_SECTION",
     persists = true,  combatUnsafe = false,
-    invalidates = { "account.ui.view", "session.ui.decor.pinnedSortCounts", "session.ui.config.section" },
+    invalidates = { "account.ui.view", "session.ui.decor.pinnedSortCounts", "session.ui.decor.fullView", "session.ui.config.section" },
     reduce = function(state, payload)
         SwitchView(state, "config")
         state.session.ui.config.section = payload.section

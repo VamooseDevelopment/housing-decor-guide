@@ -16,6 +16,7 @@
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 local CONTROL_X  = 340   -- where the control column starts, from the body's left edge
 local CONTROL_W  = 220
@@ -27,12 +28,10 @@ local ROW_H      = 24
 
 LC.window.views.config = {
     controllers = { "config" },
-    width    = "auto",       -- 4 + 160 + 4 + 600 + 4 = 772
-    height   = "auto",
-    columns  = { 160, 600 },  -- section list + the section on show
-    -- Tallest section: Appearance -- the panel header (34) + padding (16) + the
-    -- Theme heading (20) + the theme list (330) + four rows (4 x 24) + gaps.
-    rows     = { 560 },
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { 160, "fill" },   -- section list | the section on show
+    rows     = { "fill" },
     cells    = {
         nav  = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
         body = { col = 2, row = 1, colSpan = 1, rowSpan = 1 },

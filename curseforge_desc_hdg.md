@@ -25,9 +25,10 @@ Browse the whole Housing Catalog in one list.
 
 - **Search by look:** type "red velvet chair" or "round rug".
 - **Filter menus:** room, size, source, color, material, style, culture and more.
-- **Best first:** ranks decor by how many of your filters it fits.
+- **Best fit first:** ranks decor by how many of your filters it fits.
 - **Find similar:** lists decor that looks like the one you picked.
 - **3D preview:** rotate, zoom and try dyes.
+- **How to get it:** every vendor, quest, achievement, reputation and recipe behind a piece.
 - **Select several:** add them to a list, favorite them, tag them or queue their recipes together.
 - **My Tags:** put your own tags on any decor, then search and filter by them.
 - **New in:** shows what the latest patch added.
@@ -39,7 +40,6 @@ Browse the whole Housing Catalog in one list.
 Find out where every piece comes from.
 
 - **Shop by Vendor:** every decor vendor, what they sell and what it costs, with a map and waypoint.
-- **Find Decor:** pick a piece to see its vendors, quest, achievement or reputation, and your progress.
 - **Decor Quests:** every quest that rewards decor, with the full chain and your next step.
 - **Reputations:** what each reputation unlocks, and how much of it you have.
 - **Quest Tracker:** a small window that follows the decor quest you are on.
@@ -109,7 +109,7 @@ A companion window opens beside Blizzard's House Editor.
 
 1. Install and log in.
 2. Type `/hdg`, or click the minimap button.
-3. Open **Decor** to browse, or **Acquire** to find a piece.
+3. Open **Decor** to browse, or **Acquire** to shop by vendor.
 
 **Needs:** World of Warcraft Retail 12.1.5 or later.
 
@@ -119,4 +119,5 @@ A companion window opens beside Blizzard's House Editor.
 
 - **Author:** Vamoose
 - **Discord:** https://discord.gg/RWZaxJaHFP
+- **Buy Me a Coffee:** https://buymeacoffee.com/vamoose
 - **Source and issues:** https://github.com/VamooseDevelopment/housing-decor-guide

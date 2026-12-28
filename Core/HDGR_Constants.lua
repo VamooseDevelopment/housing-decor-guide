@@ -270,6 +270,7 @@ HDG.Constants = {
         { id =  823, name = "Apexis Crystal",       icon = 1061300, expansion = "Warlords of Draenor" },
         { id =  824, name = "Garrison Resources",   icon = 1005027, expansion = "Warlords of Draenor" },
         { id = 1155, name = "Ancient Mana",         icon = 1377394, expansion = "Legion"              },
+        { id = 1166, name = "Timewarped Badge",     icon =  463446, expansion = "Classic"             },
         { id = 1220, name = "Order Resources",      icon = 1397630, expansion = "Legion"              },
         { id = 1508, name = "Veiled Argunite",      icon = 1064188, expansion = "Legion"              },
         { id = 1560, name = "War Resources",        icon = 2032600, expansion = "Battle for Azeroth"  },
@@ -296,63 +297,68 @@ HDG.Constants = {
         { id = 3448, name = "Corrosive Coin",       icon = 8032876, expansion = "Midnight"            },
     },
 
-    -- ===== Menagerie (House > Pets) =====
-    -- Namespaced "menagerie" (selectors, session.ui bucket, view) because the shipped
-    -- Decor-tab pets mode already owns the pets.* selector names; the two surfaces
-    -- converge at plan phase 5. Player-facing label stays "Pets".
-    MENAGERIE = {
+    -- ===== Pets (the Decor screen's other half) =====
+    PETS = {
         -- Height (PetSizeDB units, player = 2.242) -> furniture-language bucket.
         SIZE_BUCKETS = {
-            { max = 0.45, key = "shelf", label = "Shelf-sized" },
-            { max = 0.95, key = "table", label = "Table-sized" },
-            { max = 99,   key = "floor", label = "Floor-sized" },
+            { max = 0.45, key = "shelf" },
+            { max = 0.95, key = "table" },
+            { max = 99,   key = "floor" },
         },
-        -- Per-clade placement meta: what the card's "It needs" line says, and the
-        -- motif join key the clade contributes (spec section 5 rules, v1 subset).
-        CLADE_META = {
-            beast     = { needs = "open floor",             motif = "nature" },
-            rodent    = { needs = "a shelf or branch",      motif = "nature" },
-            bird      = { needs = "a perch or rafter",      motif = "nature" },
-            -- Bats are NOT birds (owner, 2026-08-25). They read as a different
-            -- THEME rather than a different animal -- you hang them in a cellar,
-            -- not on a garden perch -- so they take the gothic motif and join the
-            -- room query alongside undead rather than alongside songbirds.
-            bat       = { needs = "a rafter somewhere dim", motif = "gothic" },
-            aquatic   = { needs = "water, or a pond edge",  motif = "water" },
-            reptile   = { needs = "a warm flat spot",       motif = "nature" },
-            insect    = { needs = "a corner to explore",    motif = "nature" },
-            -- Arachnids split from insect (owner, 2026-08-26) on the same
-            -- reasoning as bat: a different THEME, not merely a different branch.
-            -- A spider is cobwebs and a dark corner; a butterfly is a garden. They
-            -- shared "a corner to explore" and the nature motif, which sent
-            -- tarantulas to answer a flowerbed.
-            arachnid  = { needs = "a beam, or a quiet corner", motif = "gothic" },
-            construct = { needs = "a workbench or plinth",  motif = "mechanical" },
-            elemental = { needs = "space -- it hovers",     motif = "arcane" },
-            undead    = { needs = "somewhere dim",          motif = "gothic" },
-            demon     = { needs = "somewhere dim",          motif = "fel" },
-            void      = { needs = "somewhere dim",          motif = "void" },
-            humanoid  = { needs = "open floor",             motif = "cultural" },
-            plant     = { needs = "a planter or garden",    motif = "nature" },
-            oddity    = { needs = "wherever it is funniest", motif = "novelty" },
+        -- What a creature group likes: the "Likes" words over the picture.
+        CLADE_LIKES = {
+            beast     = "open floor",
+            rodent    = "a shelf or branch",
+            bird      = "a perch or rafter",
+            -- Bats are NOT birds (owner, 2026-08-25): you hang them in a cellar, not on a
+            -- garden perch.
+            bat       = "a rafter somewhere dim",
+            aquatic   = "water, or a pond edge",
+            reptile   = "a warm flat spot",
+            insect    = "a corner to explore",
+            -- Arachnids split from insect (owner, 2026-08-26) on the same reasoning as bat:
+            -- a spider is cobwebs and a dark corner; a butterfly is a garden.
+            arachnid  = "a beam, or a quiet corner",
+            construct = "a workbench or plinth",
+            elemental = "open space, it hovers",
+            -- Not elementals: an oozeling does not hover.
+            slime     = "a damp corner",
+            undead    = "somewhere dim",
+            demon     = "somewhere dim",
+            void      = "somewhere dim",
+            humanoid  = "open floor",
+            plant     = "a planter or garden",
+            oddity    = "wherever it is funniest",
         },
-        -- Battle family (petType index) -> extra motif, where the family genuinely
-        -- adds one beyond the clade (the Mechanical Squirrel two-facts case).
-        FAMILY_MOTIF = { [9] = "mechanical", [8] = "arcane", [6] = "gothic", [2] = "reptilian" },
-        -- Identity axes for the By Pet two-row filter (ruling 14).
-        -- Kind is NOT an axis. There are 712 kinds -- 239 of them with a single
-        -- pet, 71% with four or fewer -- so as a flat chip row it could only ever
-        -- show a top-N: the shipped twelve reached 14% of species and left
-        -- "squirrel" (12 pets, 40th) unreachable with nothing on screen saying so.
-        -- Kind is the SECOND LEVEL of clade instead: pick Rodent, and row two
-        -- becomes rat / rabbit / squirrel / porcupine. Every kind is reachable,
-        -- and no row ever has to be truncated.
-        AXES = { { value = "clade", label = "Clade" },
-                 { value = "family", label = "Family" }, { value = "size", label = "Size" },
-                 { value = "room", label = "Room" },
-                 { value = "mood", label = "Mood" } },
+        -- Kinds their group's words don't suit: elementals of rock and crystal stand and walk,
+        -- the rest of the group hovers.
+        KIND_LIKES = {
+            azeriteelemental = "solid ground", crystallinemonster = "solid ground",
+            earthelemental = "solid ground", earthenfury = "solid ground",
+            earthspiritsmall = "solid ground", elementalearth = "solid ground",
+            geode = "solid ground", giant = "solid ground", infernal = "solid ground",
+            mountaingiant = "solid ground", mountaingiantcrystal = "solid ground",
+        },
+        -- The menus of the Filters bar, one group of ticks each (HDG.PetFilters). Size has
+        -- three ticks of its own under the search. Kind is no menu: there are 712 of them,
+        -- 509 with four pets or fewer, so the search offers the ones that match what is typed.
+        FILTER_MENUS = {
+            { id = "room",   label = "PETS_FG_ROOM", columns = 2 },
+            { id = "mood",   label = "PETS_FG_MOOD" },
+            { id = "clade",  label = "PETS_FG_CREATURE" },
+            { id = "family", label = "PETS_FG_FAMILY" },
+            { id = "does",   label = "PETS_FG_DOES" },
+        },
+        -- The Does menu: the moves of SHOWABLE_ANIMS a player looks for, then what is not a
+        -- move (PetFacts:Does answers both).
+        DOES = { "sleeps", "sits down", "eats", "talks", "waves", "dances", "laughs",
+                 "cheers", "jumps", "swims", "roars", "sound", "glow", "light" },
+        SORTS = { "name", "smallest", "largest" },   -- session.ui.decor.petSort
+        SUGGEST_MIN_LETTERS = 2, SUGGEST_MAX = 4,    -- the kinds offered under the search
+        SUITS_MAX = 4, SUITS_WEIGHT = 2,             -- the rooms and moods named over the picture, and how well one has to fit
+        ALSO_MAX = 8,                                -- the "Also knows" buttons
 
-        -- ===== the Room axis ================================================
+        -- ===== the Room menu ================================================
         -- Pick a room, get the pets that suit it. This is the second attempt at
         -- "room": the first read the room's PLACED DECOR and was removed on
         -- 2026-08-27 because the game only enumerates decor per AREA, and indoors
@@ -371,7 +377,7 @@ HDG.Constants = {
         -- argue with; a number someone chose can be disagreed with by name.
         --
         -- Order is a walk through a house, not the alphabet. Every kind here is
-        -- checked against the live taxonomy by test_menagerie_selectors -- a typo
+        -- checked against the live taxonomy by test_pets_selectors -- a typo
         -- is a pet that silently never appears.
         ROOMS = {
             { key = "greathall", label = "Great Hall", kinds = {
@@ -478,7 +484,7 @@ HDG.Constants = {
                 warpstalker = 1, hydra = 1 } },
         },
 
-        -- ===== the Mood axis ================================================
+        -- ===== the Mood menu ================================================
         -- The same instrument pointed at style instead of function, and the same
         -- vocabulary the Styles tab browses decor with (HDGR_FacetVocab.mood,
         -- via styles.smartset). Build a gothic room over there, come here and
@@ -547,17 +553,13 @@ HDG.Constants = {
                 hydra = 1, protoram = 1, mammoth2pet = 1, gorilla = 1 } },
         },
 
-        -- Weight -> the words on the row. Three tiers, because a curated 1-3 is
-        -- as fine as a judgement call honestly goes.
-        ROOM_FIT = { "MENAGERIE_FIT_COULD", "MENAGERIE_FIT_FITS", "MENAGERIE_FIT_BELONGS" },
-        -- "Also knows" whitelist: anim id -> player verb. Only ids a PLAYER would
-        -- click for fun belong here -- combat/movement ids are repertoire noise
-        -- (Pandaren Monk carries ~40; unfiltered chips overflowed the window).
-        -- Ids from the Emotes.db2-adjudicated ANIM_NAMES set.
-        -- The scene strip's curated decor (ruled 2026-08-25): one bed, one
-        -- plinth. All 10 attachables stay in SceneDecorDB; these are the chips.
-        SCENE_CHIP_DECOR = { 12246, 25122 },   -- Paw Pal Bed, Loyal Companion's Plinth
-        -- Where a pet actually SITS on each scene decor, in world units.
+        -- Weight -> the heading over the pets that fit that well. Three tiers, because a
+        -- curated 1-3 is as fine as a judgement call honestly goes.
+        FIT = { "PETS_FIT_COULD", "PETS_FIT_FITS", "PETS_FIT_BELONGS" },
+        -- What a pet can be shown on (ruled 2026-08-25): one bed, one plinth. All 10
+        -- attachables stay in SceneDecorDB; these are the buttons.
+        SCENE_DECOR = { 12246, 25122 },   -- Paw Pal Bed, Loyal Companion's Plinth
+        -- Where a pet actually SITS on each of them, in world units.
         --
         -- The stage falls back to the decor's bounding-box top, which is only the
         -- seat when the silhouette is flat. The Paw Pal Bed's box top is the crown
@@ -580,6 +582,10 @@ HDG.Constants = {
         SCENE_SEAT_Z = {
             [12246] = 0.34,   -- Paw Pal Bed: the mattress sheet, below the backrest crown
         },
+        -- "Also knows" whitelist: anim id -> player verb. Only ids a PLAYER would
+        -- click for fun belong here -- combat/movement ids are repertoire noise
+        -- (Pandaren Monk carries ~40).
+        -- Ids from the Emotes.db2-adjudicated ANIM_NAMES set.
         SHOWABLE_ANIMS = {
             [4] = "walks", [5] = "runs", [38] = "jumps", [42] = "swims",
             [60] = "talks", [61] = "eats", [66] = "bows", [67] = "waves",
@@ -606,6 +612,9 @@ HDG.Constants = {
     --   tag         the game's own tags in HDG.TagData categories `cats` (localized)
     --   flag        the player's collection flags (decor.filterFlags)
     --   cost / where / source / profession    one field of the catalog row
+    --   zone / seller / price                 the vendors who sell it: where they stand,
+    --                whose side they are on, what they charge
+    --   rep         the faction it asks a standing with
     --   mine        the player's own tags (account.myTags)
     -- allOf: every ticked value has to hold (Collection narrows, as Uncollected
     -- always did), and it narrows in both match modes.
@@ -620,6 +629,9 @@ HDG.Constants = {
     -- `order`: how the values a decor carries are listed -- "id" by number (the
     -- game's own order for its Size and Expansion tags, and the budget costs),
     -- "label" by name; without one, most-used first.
+    -- `first`: values listed ahead of that order.
+    -- A menu lists the values some decor in reach carries: one no decor fits under the
+    -- other filters is left out unless it is ticked. `keep`: listed whatever the count.
     -- `empty`: the line the menu shows while the group has no value to list.
     DECOR_FILTER_GROUPS = {
         { id = "status",    label = "DECOR_FG_STATUS",    from = "flag", allOf = true,
@@ -633,13 +645,18 @@ HDG.Constants = {
         { id = "cost",      label = "DECOR_FG_COST",      from = "cost", order = "id" },
         { id = "source",    label = "DECOR_FG_SOURCE",    from = "source" },
         { id = "prof",      label = "DECOR_FG_PROF",      from = "profession", order = "label" },
+        { id = "seller",    label = "DECOR_FG_SELLER",    from = "seller", fixed = { "A", "H", "N" } },
+        { id = "zone",      label = "DECOR_FG_ZONE",      from = "zone", order = "label" },
+        { id = "rep",       label = "DECOR_FG_REP",       from = "rep", order = "label" },
         { id = "exp",       label = "DECOR_FG_EXP",       from = "tag", cats = { Expansions = true }, order = "id" },
         -- Every holiday of the calendar, in calendar order, also the ones no decor
         -- carries yet: they are what players look for as each one comes round
         -- (owner 2026-11-22). Values are the FacetDB `seasonal` vocabulary.
-        { id = "seasonal",  label = "DECOR_FG_SEASONAL",  from = "facet", axis = "seasonal",
+        { id = "seasonal",  label = "DECOR_FG_SEASONAL",  from = "facet", axis = "seasonal", keep = true,
           fixed = { "lunar-festival", "noblegarden", "midsummer", "pirates-day", "brewfest",
                     "harvest-festival", "hallows-end", "day-of-dead", "winter-veil" } },
+        -- "open": gold, and nothing to unlock first. Any other value is a Format.CostKey.
+        { id = "price",     label = "DECOR_FG_PRICE",     from = "price", order = "label", first = { "open", "currency:-1" } },
         { id = "color",     label = "DECOR_FG_COLOR",     from = "facet", axis = "color", each = true },
         { id = "material",  label = "DECOR_FG_MATERIAL",  from = "facet", axis = "material", each = true },
         { id = "form",      label = "DECOR_FG_FORM",      from = "facet", axis = "form", each = true },
@@ -660,39 +677,54 @@ HDG.Constants = {
         { id = "where",     label = "DECOR_FG_WHERE",     from = "where", fixed = { "indoor", "outdoor" } },
     },
 
-    -- A MENU is one button on the filter strip, holding one group or a few (each
-    -- under its own heading). `row` 1 = what the piece is and where it goes, 2 = how
-    -- it looks. `gap`: a wider gap before the button, so the row reads in clusters.
+    -- The three buttons above the list. Each opens its menus in one bar above the picture.
+    DECOR_FILTER_SETS = {
+        { id = "what",  label = "DECOR_SET_WHAT"  },   -- what the piece is and where it goes
+        { id = "from",  label = "DECOR_SET_FROM"  },   -- where to get it
+        { id = "looks", label = "DECOR_SET_LOOKS" },   -- how it looks
+    },
+
+    -- A MENU is one button in its set's bar, holding one group or a few (each under its
+    -- own heading).
     -- `tree`: Kind and Object as ONE filter -- each kind opens its objects beside it;
     -- a ticked kind lists all of it, an object ticked under it lists only that.
     -- Its 22 kinds stay unscrolled: a tick row that opens a submenu is Blizzard's
     -- own case (Blizzard_Menu/Menu.lua AttributeRespond), inside a scrolling menu
     -- it is not one we have seen.
+    -- `columns`: rows side by side. `find`: a box at the top that narrows the rows.
     DECOR_FILTER_MENUS = {
-        { id = "status",    row = 1, label = "DECOR_FG_STATUS",    groups = { "status" } },
-        { id = "mine",      row = 1, label = "DECOR_FG_MINE",      groups = { "mine" } },
-        { id = "type",      row = 1, label = "DECOR_FM_TYPE",      groups = { "category", "subject" }, tree = true, gap = true },
-        { id = "room",      row = 1, label = "DECOR_FG_ROOM",      groups = { "room" }, gap = true },
-        { id = "placement", row = 1, label = "DECOR_FG_PLACEMENT", groups = { "placement" } },
-        { id = "size",      row = 1, label = "DECOR_FG_SIZE",      groups = { "size", "cost" }, gap = true },
-        { id = "source",    row = 1, label = "DECOR_FG_SOURCE",    groups = { "source", "prof" }, gap = true },
-        { id = "exp",       row = 1, label = "DECOR_FG_EXP",       groups = { "exp" } },
-        { id = "seasonal",  row = 1, label = "DECOR_FG_SEASONAL",  groups = { "seasonal" } },
-        { id = "color",     row = 2, label = "DECOR_FG_COLOR",     groups = { "color" } },
-        { id = "material",  row = 2, label = "DECOR_FG_MATERIAL",  groups = { "material" } },
-        { id = "form",      row = 2, label = "DECOR_FG_FORM",      groups = { "form" }, gap = true },
-        { id = "motif",     row = 2, label = "DECOR_FG_MOTIF",     groups = { "motif" } },
-        { id = "palette",   row = 2, label = "DECOR_FG_PALETTE",   groups = { "palette" }, gap = true },
-        { id = "formality", row = 2, label = "DECOR_FG_FORMALITY", groups = { "formality" } },
-        { id = "light",     row = 2, label = "DECOR_FG_LIGHT",     groups = { "light" } },
-        { id = "mood",      row = 2, label = "DECOR_FG_MOOD",      groups = { "mood" }, gap = true },
-        { id = "bstyle",    row = 2, label = "DECOR_FG_BSTYLE",    groups = { "bstyle" } },
-        { id = "culture",   row = 2, label = "DECOR_FG_CULTURE",   groups = { "culture", "bculture" } },
-        { id = "origin",    row = 2, label = "DECOR_FG_ORIGIN",    groups = { "origin" } },
-        { id = "more",      row = 2, label = "DECOR_FM_MORE",      groups = { "condition", "faction", "where" }, gap = true },
+        { id = "status",    set = "what",  label = "DECOR_FG_STATUS",    groups = { "status" } },
+        { id = "type",      set = "what",  label = "DECOR_FM_TYPE",      groups = { "category", "subject" }, tree = true },
+        { id = "room",      set = "what",  label = "DECOR_FG_ROOM",      groups = { "room" } },
+        { id = "placement", set = "what",  label = "DECOR_FG_PLACEMENT", groups = { "placement" } },
+        { id = "size",      set = "what",  label = "DECOR_FG_SIZE",      groups = { "size", "cost" } },
+        { id = "mine",      set = "what",  label = "DECOR_FG_MINE",      groups = { "mine" } },
+        { id = "source",    set = "from",  label = "DECOR_FG_SOURCE",    groups = { "source", "prof", "seller" } },
+        { id = "zone",      set = "from",  label = "DECOR_FG_ZONE",      groups = { "zone" }, find = "DECOR_FM_FIND_ZONE" },
+        { id = "rep",       set = "from",  label = "DECOR_FG_REP",       groups = { "rep" } },
+        { id = "exp",       set = "from",  label = "DECOR_FG_EXP",       groups = { "exp" } },
+        { id = "seasonal",  set = "from",  label = "DECOR_FG_SEASONAL",  groups = { "seasonal" } },
+        { id = "price",     set = "from",  label = "DECOR_FG_PRICE",     groups = { "price" } },
+        { id = "color",     set = "looks", label = "DECOR_FG_COLOR",     groups = { "color" }, columns = 2 },
+        { id = "material",  set = "looks", label = "DECOR_FG_MATERIAL",  groups = { "material" } },
+        { id = "palette",   set = "looks", label = "DECOR_FG_PALETTE",   groups = { "palette" } },
+        { id = "form",      set = "looks", label = "DECOR_FG_FORM",      groups = { "form" } },
+        { id = "motif",     set = "looks", label = "DECOR_FG_MOTIF",     groups = { "motif" } },
+        { id = "mood",      set = "looks", label = "DECOR_FG_MOOD",      groups = { "mood" } },
+        { id = "formality", set = "looks", label = "DECOR_FG_FORMALITY", groups = { "formality" } },
+        { id = "light",     set = "looks", label = "DECOR_FG_LIGHT",     groups = { "light" } },
+        { id = "culture",   set = "looks", label = "DECOR_FG_CULTURE",   groups = { "culture", "bculture" } },
+        { id = "origin",    set = "looks", label = "DECOR_FG_ORIGIN",    groups = { "origin" } },
+        { id = "bstyle",    set = "looks", label = "DECOR_FG_BSTYLE",    groups = { "bstyle" } },
+        { id = "more",      set = "looks", label = "DECOR_FM_MORE",      groups = { "condition", "faction", "where" } },
     },
+    DECOR_FILTER_BAR_COLUMNS = 6,   -- menu buttons to a row of the bar
 
-    -- The Colour menu's squares: one RGB per FacetDB `color` value.
+    -- The two ticks with a box of their own under the search: no menu lists "new", and
+    -- neither shows a chip, because the box says it.
+    DECOR_QUICK_TICKS = { "status:uncollected", "status:new" },
+
+    -- The Color menu's squares: one RGB per FacetDB `color` value.
     DECOR_FILTER_SWATCHES = {
         ["red"] = { 0.75, 0.22, 0.17 }, ["dark-red"] = { 0.48, 0.12, 0.12 }, ["orange"] = { 0.90, 0.49, 0.13 },
         ["amber"] = { 0.94, 0.64, 0.04 }, ["gold"] = { 0.83, 0.69, 0.22 }, ["yellow"] = { 0.95, 0.77, 0.06 },
@@ -705,12 +737,35 @@ HDG.Constants = {
         ["silver"] = { 0.75, 0.78, 0.80 }, ["bronze"] = { 0.80, 0.50, 0.20 }, ["copper"] = { 0.72, 0.45, 0.20 },
     },
 
-    -- The Decor view's rows: the filter strip (search row + two rows of menu
-    -- buttons), and what the browser and the detail pane share under it. One home
-    -- for LayoutConfig_Decor and decor.gridRows, which carves the chips' row out
-    -- of the browser's.
-    DECOR_FILTER_BAR_HEIGHT = 89,
-    DECOR_BODY_HEIGHT       = 600,
+    -- The size every screen of the main window shares, so the window never changes
+    -- under the player (sidebar, title and status bar come on top of it). A view
+    -- gives its spare room to a "fill" track. Goblin with TSM's six extra columns is
+    -- the one wider screen: its panel is GOBLIN_GRID.TSM_WIDTH.
+    SCREEN = { WIDTH = 972, HEIGHT = 701, PANEL_WIDTH = 964 },   -- PANEL_WIDTH: one panel across, inside the window's padding
+    -- Goblin rows hang off the % cell, its right edge this far from the row's left,
+    -- so they sit under the headers (whose Item Name column takes the spare width).
+    GOBLIN_GRID = { TSM_WIDTH = 1175, PCT_RIGHT = 900, PCT_RIGHT_TSM = 727 },
+
+    -- The Decor screen's sizes: the list's column, the bar of filter menus over the
+    -- picture, the plaque under it, and what stands in for them in Full view and in Pets
+    -- (HDGR_Selectors_DecorStage.lua adds them up; LayoutConfig_Decor lays them out).
+    DECOR_STAGE = {
+        LIST_WIDTH = 306,
+        MODES_HEIGHT = 28,                   -- Decor | Pets, and room under it for the open filter's gold line
+        BAR_ROW = 28, BAR_PAD = 21,          -- a row of menu buttons; what is round the rows
+        PLAQUE_PAD = 92, PLAQUE_ROW = 25,    -- frame, title, buttons and foot; one row of the list
+        PLAQUE_MAX_ROWS = 5,                 -- past it the list scrolls
+        NOTE_HEIGHT = 54, NOTE_LINE = 24,    -- the note's box open; its text on one line while it is shut
+        FACTS_HEIGHT = 34,                   -- two lines under the name, across the picture
+        HEADING_HEIGHT = 24,                 -- a heading across the list's pictures
+        STRIP_HEIGHT = 104, STRIP_COUNT = 13,
+        WALL_MAX = 12,
+        SCENE_TOP = 84, SCENE_FOOT = 12,     -- the model stands clear of the name and its lines; over a bare foot
+        CAMERA_ROOM = 34, CAMERA_GAP = 4,    -- the camera buttons' band under the model; its gap to the plaque
+        -- The box under a pet: folded to its title and the Show it on row; open; and one row
+        -- of Also knows buttons (more take a second).
+        PETS_PLAQUE_FOLDED = 90, PETS_PLAQUE = 122, PETS_ALSO_ROW = 28,
+    },
 
     -- Best first lists a decor that misses at most this many of the scored filters,
     -- or at most half of them once there are many (Find similar ticks a dozen).
@@ -719,6 +774,7 @@ HDG.Constants = {
     -- The Decor list's sort orders (session.ui.decor.sort). 12.2 adds "acquired"
     -- (below the table: it reads IS_122).
     DECOR_SORTS = { "name", "newest", "cost", "owned" },
+    DECOR_MATCHES = { "all", "best" },   -- every filter fits | the best fits first
     -- 12.2's Recently Acquired collection: the newest this many decor by the game's
     -- acquired dates. Without a cap, a client that dates every decor lists them all.
     RECENTLY_ACQUIRED_MAX = 50,
@@ -926,7 +982,6 @@ HDG.Constants = {
         { view = "projectsLayouts",   label = "Layouts" },
         { view = "removalist",        label = "Move Planner" },
         { view = "projectsBlueprints", label = "Blueprints" },
-        { view = "menagerie",     label = "Pets" },
         { view = "projectsPicker",    label = "Add Decor" },       -- opened via "+ Add decor"; not in NAV_TREE
         { view = "data",         label = "Your Data" },
         { view = "debug",        label = "Debug" },
@@ -942,15 +997,11 @@ HDG.Constants = {
         -- and the TABS entry above travel together.
         { kind = "home",   view = "houseTab", label = "House", icon = "housing-map-plot-player-house", children = {
             { label = "Blueprints", view = "projectsBlueprints" },
-            -- The Menagerie (spec ruling 4): the established slot for a headline
-            -- housing feature that does not spend a top-level nav entry.
-            { label = "Pets",       view = "menagerie" },
         }},
         { kind = "divider" },
         { kind = "parent", view = "decor",    label = "Decor", icon = "house-decor-budget-icon" },
         { kind = "parent", view = "acquisition", label = "Acquire", icon = "housing-decor-vendor_32", children = {
-            { label = "Shop by Vendor", transient = { view = "acquisition", key = "viewMode", value = "vendor" }, activePath = "session.ui.acquisition.viewMode", activeValue = "vendor" },
-            { label = "Find Decor",     transient = { view = "acquisition", key = "viewMode", value = "item"   }, activePath = "session.ui.acquisition.viewMode", activeValue = "item"   },
+            { label = "Shop by Vendor", view = "acquisition" },
             { label = "Decor Quests",   view = "decorQuests" },
             { label = "Reputations",    view = "reputations" },
         }},
@@ -1092,6 +1143,15 @@ HDG.Constants = {
         DECOR_FIND_SIMILAR            = "HDGR_DECOR_FIND_SIMILAR",      -- payload: { ticks = { [tick] = true } }
         DECOR_TOGGLE_ONLY_STORED      = "HDGR_DECOR_TOGGLE_ONLY_STORED",
         DECOR_SET_SEARCH              = "HDGR_DECOR_SET_SEARCH",        -- payload: { query = string }
+        DECOR_SET_LIST_ORDER          = "HDGR_DECOR_SET_LIST_ORDER",    -- payload: { order = "sort:<DECOR_SORTS>" | "match:<DECOR_MATCHES>" }
+        DECOR_SET_LIST_MODE           = "HDGR_DECOR_SET_LIST_MODE",     -- payload: { mode = "names" | "pictures" }
+        DECOR_TOGGLE_HOW              = "HDGR_DECOR_TOGGLE_HOW",
+        PETS_TOGGLE_FILTER            = "HDGR_PETS_TOGGLE_FILTER",      -- payload: { tick = "group:value" } (HDG.PetFilters)
+        PETS_ADD_KIND                 = "HDGR_PETS_ADD_KIND",           -- payload: { kind }; ticks it and empties the search
+        PETS_CLEAR_FILTERS            = "HDGR_PETS_CLEAR_FILTERS",      -- payload: { menu? }; no menu = every filter and the search
+        PETS_SET_SORT                 = "HDGR_PETS_SET_SORT",           -- payload: { sort = <PETS.SORTS> }
+        PETS_SHOW_ON                  = "HDGR_PETS_SHOW_ON",            -- payload: { decorID? }; none = the floor
+        PETS_TOGGLE_BESIDE_YOU        = "HDGR_PETS_TOGGLE_BESIDE_YOU",
         DECOR_SELECT                  = "HDGR_DECOR_SELECT",            -- payload: { itemID?, variantKey? }; empty clears the selection
         DECOR_PICK                    = "HDGR_DECOR_PICK",              -- payload: { op = "set"|"add"|"remove", rows = { { itemID, variantKey } }, focus?, anchor? }
         FAVORITE_TOGGLE               = "HDGR_FAVORITE_TOGGLE",         -- payload: { itemID }

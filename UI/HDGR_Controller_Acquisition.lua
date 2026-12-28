@@ -1,6 +1,6 @@
 -- HDG.AcquisitionController
 -- ============================================================================
--- Acquisition tab: search + filter wire-up, vendor/item row kinds, map pins.
+-- Acquisition tab (Shop by Vendor): search + filter wire-up, row kinds, map pins.
 -- Refresh auto-selects first vendor when selection falls outside filtered set;
 -- _autoSelectPending guards re-entrancy across flush cycles.
 -- Click and tooltip handlers are module-level and read what the paint stamped on
@@ -17,22 +17,6 @@ local CH = HDG.ControllerHelpers
 local _autoSelectPending = false
 
 
--- itemRow: item name + profession/expansion meta. Click selects the primary vendor.
---
--- Ranked rather than vendors[1]: catalog parse order puts Blizzard's synthetic
--- "World Vendors" grouping ahead of a named merchant often enough that clicking
--- a boulder selected a vendor with no location instead of the one standing in
--- Founder's Point. No neighborhood preference here -- that is the shopping
--- list's travel aid, and this is "show me who sells it". The player's side, so a
--- merchant with a spot per side opens on theirs.
-local function FindFirstVendorForItem(itemID)
-    local row = HDG.HousingCatalogObserver:GetRow(itemID)
-    local side = HDG.Store:GetState().session.identity.factionGroup
-    local v = HDG.VendorRank.Pick(row, nil, side)
-    if not v then return nil end  -- exception(nullable): drops/quests/achievements have no vendor
-    return HDG.StaticData.VendorAugment:ResolveName(v.name, v.zone)
-end
-
 -- ===== Shared row helpers: chip palette, shift-link, envelope ===============
 local _gateChips = HDG.UI.GateChips
 
@@ -47,25 +31,6 @@ end
 -- A pooled row keeps no envelope once released.
 local function _clearRowEd(row) row._ed = nil end
 
--- itemRow factory: canonical layout/paint/wire split.
-local function _layoutItemRow(row)
-    -- Single chips FontString carries all visible chips (one per applicable
-    -- source type). Cheaper than per-chip FontStrings and lets the helper
-    -- handle the chip palette without chain-anchoring shenanigans.
-    local chips = row:CreateFontString(nil, "OVERLAY")
-    HDG.UI.applyFontRole(chips, "caption")
-    chips:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    chips:SetJustifyH("RIGHT")
-    row._chipsFs = chips
-
-    local name = HDG.UI.RowText(row, "body", "Text", "LEFT")
-    name:SetPoint("LEFT", row, "LEFT", 4, 0)
-    row._nameFs = name
-
-    local meta = HDG.UI.RowText(row, "caption", "TextDim", "RIGHT")
-    row._metaFs = meta
-end
-
 -- The right-hand caption (meta / cost) sits left of the chips strip, or at the
 -- row's edge when no chip shows.
 local function _anchorLeftOfChips(row, fs)
@@ -76,55 +41,6 @@ local function _anchorLeftOfChips(row, fs)
         fs:SetPoint("RIGHT", row, "RIGHT", -4, 0)
     end
 end
-
-local function _paintItemRow(row, ed)
-    row._nameFs:SetText(HDG.Theme:CollectionLabel(ed.isCollected, ed.name))
-    -- Meta: expansion + profession when present ("Midnight Inscription").
-    -- Profession populates for items in HDGR_DecorDB (StaticData.Recipes).
-    local meta = (ed.expansion and ed.expansion ~= "?") and ed.expansion or ""
-    if ed.profession and ed.profession ~= "" then
-        meta = (meta ~= "") and (meta .. " " .. ed.profession) or ed.profession
-    end
-    row._metaFs:SetText(meta)
-    row._chipsFs:SetText(_gateChips(ed.itemID, ed.questDone, ed.achEarned, ed.repMet))
-
-    -- Re-anchor: chips right-edge fixed; meta sits left of chips, name fills the rest.
-    _anchorLeftOfChips(row, row._metaFs)
-    row._nameFs:ClearAllPoints()
-    row._nameFs:SetPoint("LEFT",  row,         "LEFT",  4, 0)
-    row._nameFs:SetPoint("RIGHT", row._metaFs, "LEFT",  -8, 0)
-end
-
--- A plain click selects the item and its primary vendor.
-local function _onItemRowClick(self)
-    local itemID = self._ed.itemID
-    if _linkedOnShift(itemID) then return end
-    CH.Mechanics.SetUITransientView("acquisition", "selectedItemID", itemID)
-    local npcID = FindFirstVendorForItem(itemID)
-    if npcID then
-        CH.Mechanics.SetUITransientView("acquisition", "selectedNpcID", npcID)
-    end
-end
-
-local function _wireItemRow(row, ed)
-    row._ed = ed
-    row:SetScript("OnClick", _onItemRowClick)
-end
-
-HDG.Rows:Register("itemRow", {
-    font    = "body",
-    height  = 22,
-    factory = HDG.UI.MakeRowFactory({
-        layout     = _layoutItemRow,
-        paint      = _paintItemRow,
-        laidOutTag = "_itemRowLaidOut",
-        selectable = true,
-        wire       = _wireItemRow,
-        resetText  = { "_nameFs", "_metaFs" },
-        reset      = _clearRowEd,
-    }),
-    key     = function(ed) return tostring(ed.itemID) end,   -- acq.items keeps one row per item
-})
 
 -- ===== Vendor row factory: name + zone/faction/expansion meta =================
 -- acqVendorRow factory: canonical layout/paint/wire split.
@@ -302,98 +218,6 @@ HDG.Rows:Register("acqVendorItemListRow", {
     end,
 })
 
--- ===== Item-view vendor row: name | zone/faction/cost | [Map] [Wpt] =========
--- acqItemVendorRow factory: canonical layout/paint/wire split.
-
--- First-paint laydown: chrome + Wpt/Map buttons + name/meta.
-local function _layoutItemVendorRow(row)
-    local wptBtn = HDG.UI.RowButton(row, "Wpt")
-    wptBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    row._wptBtn = wptBtn
-
-    local mapBtn = HDG.UI.RowButton(row, "Map")
-    mapBtn:SetPoint("RIGHT", wptBtn, "LEFT", -4, 0)
-    row._mapBtn = mapBtn
-
-    local name = HDG.UI.RowText(row, "body", "Text", "LEFT")
-    name:SetPoint("LEFT", row, "LEFT", 4, 0)
-    row._nameFs = name
-
-    local meta = HDG.UI.RowText(row, "caption", "TextDim", "RIGHT")
-    meta:SetPoint("RIGHT", mapBtn, "LEFT", -8, 0)
-    row._metaFs = meta
-
-    name:SetPoint("RIGHT", meta, "LEFT", -8, 0)
-end
-
--- Per-paint text: cost - zone - faction (each segment omitted when empty), and
--- "location not known yet" where a vendor without one greys its Wpt/Map.
-local function _paintItemVendorRow(row, ed)
-    row._nameFs:SetText(ed.name)
-    local parts = {}
-    local costText = ed.costLine
-    if costText ~= "" then parts[#parts+1] = costText end
-    if ed.zone    and ed.zone    ~= "?" then parts[#parts+1] = ed.zone end
-    if ed.faction and ed.faction ~= "?" then parts[#parts+1] = ed.faction end
-    if not ed.mappable then parts[#parts+1] = HDG.Locale:Get("VENDOR_LOC_UNKNOWN") end
-    row._metaFs:SetText(table.concat(parts, "  -  "))
-end
-
--- Wpt / Map read the vendor row stamped on them each paint, the row click its _ed:
--- one handler and tip each, not four closures per row per paint. Wpt/Map are greyed
--- (not hidden) without a location, and their tooltip says why: a live-looking button
--- that did nothing was the 2026-10-15 report.
-local function _onVendorWaypoint(self) HDG.UI.WaypointToVendor(self._vendor) end
-local function _onVendorMap(self) HDG.UI.ShowVendorOnMap(self._vendor) end
-local function _vendorWayTip(self) return HDG.TooltipRecipes.VendorNavTip(self._vendor, "VENDOR_WAY_TIP") end
-local function _vendorMapTip(self) return HDG.TooltipRecipes.VendorNavTip(self._vendor, "VENDOR_MAP_TIP") end
-
--- A vendor whose name resolved to no npcID has nothing to select.
-local function _onItemVendorRowClick(self)
-    local npcID = self._ed.npcID
-    if npcID then
-        CH.Mechanics.SetUITransientView("acquisition", "selectedNpcID", npcID)
-    end
-end
-
-local function _wireItemVendorRowClicks(row, ed)
-    row._ed, row._wptBtn._vendor, row._mapBtn._vendor = ed, ed, ed
-    HDG.UI.SetEnabledLook(row._wptBtn, ed.mappable)
-    HDG.UI.SetEnabledLook(row._mapBtn, ed.mappable)
-    HDG.TooltipEngine:Attach(row._wptBtn, _vendorWayTip)
-    HDG.TooltipEngine:Attach(row._mapBtn, _vendorMapTip)
-    row._wptBtn:SetScript("OnClick", _onVendorWaypoint)
-    row._mapBtn:SetScript("OnClick", _onVendorMap)
-    row:SetScript("OnClick", _onItemVendorRowClick)
-end
-
-local function _resetItemVendorRow(row)
-    row._wptBtn:SetScript("OnClick", nil)
-    row._mapBtn:SetScript("OnClick", nil)
-    row._ed, row._wptBtn._vendor, row._mapBtn._vendor = nil, nil, nil
-end
-
-HDG.Rows:Register("acqItemVendorRow", {
-    font    = "body",
-    height  = 22,
-    factory = HDG.UI.MakeRowFactory({
-        layout     = _layoutItemVendorRow,
-        paint      = _paintItemVendorRow,
-        laidOutTag = "_ivLaidOut",
-        selectable = true,
-        wire       = _wireItemVendorRowClicks,
-        resetText  = { "_nameFs", "_metaFs" },
-        reset      = _resetItemVendorRow,
-    }),
-    -- Key by npcID; name@zone when the vendor's name resolved to none (two unresolved
-    -- vendors would otherwise share one key).
-    key     = function(ed)
-        if ed.npcID then return "ivr_" .. ed.npcID end
-        -- exception(nullable): a catalog vendor name VendorAugment cannot resolve has no npcID
-        return "ivr_" .. ed.name .. "@" .. ed.zone
-    end,
-})
-
 -- ===== CardGrid cell: acqVendorItemTile =====================================
 -- Vendor-detail item tile. Standard anatomy + storage badge + hover tooltip.
 -- Click dispatches selectedItemID.
@@ -482,13 +306,10 @@ local function _filterToCurrentZone()
     CH.Mechanics.DispatchNamed("ACQ_SET_ZONE_FILTER", { zones = zones })
 end
 
--- One search box per view mode, both on searchQuery: only their placeholders differ.
-local SEARCH_BOXES = { "acquisitionListPanel.search", "acquisitionListPanel.itemSearch" }
+local SEARCH_BOX = "acquisitionListPanel.search"
 
--- Explicit, because a focused box is left alone by _reconcileSearchBoxes.
-local function _clearSearchBoxes(rootFrame)
-    for _, id in ipairs(SEARCH_BOXES) do HDG.UI.W(rootFrame, id):SetText("") end
-end
+-- Explicit, because a focused box is left alone by _reconcileSearchBox.
+local function _clearSearchBox(rootFrame) HDG.UI.W(rootFrame, SEARCH_BOX):SetText("") end
 
 -- The list's header: active-filter chips overflow horizontally (the layout engine
 -- has no flow/wrap), so clip the list panel -- chips cut off at its edge instead of
@@ -497,7 +318,7 @@ end
 -- on Decor. Preset chips: SSoT ACQ_PRESETS; the reducer toggles a re-click off.
 function AcquisitionController:_wireListChrome(rootFrame)
     rootFrame.panels.acquisitionListPanel:SetClipsChildren(true)
-    for _, id in ipairs(SEARCH_BOXES) do HDG.UI.WireSearchBox(rootFrame, id, "acquisition", "searchQuery") end
+    HDG.UI.WireSearchBox(rootFrame, SEARCH_BOX, "acquisition", "searchQuery")
     for _, p in ipairs(HDG.Constants.ACQ_PRESETS) do
         HDG.UI.OnClick(rootFrame, "acquisitionListPanel.preset_" .. p.value, function()
             CH.Mechanics.DispatchNamed("ACQ_SET_PRESET", { value = p.value })
@@ -516,7 +337,7 @@ function AcquisitionController:_wireFilters(rootFrame)
     end)
     HDG.UI.OnClick(rootFrame, "acquisitionListPanel.resetFilters", function()
         CH.Mechanics.DispatchNamed("UI_FILTER_RESET", { tab = "acquisition" })
-        _clearSearchBoxes(rootFrame)
+        _clearSearchBox(rootFrame)
     end)
 end
 
@@ -526,7 +347,7 @@ function AcquisitionController:_wireFilterTags(rootFrame)
     local TAG_RESETS = {
         search    = function()
             CH.Mechanics.SetUITransientView("acquisition", "searchQuery", "")
-            _clearSearchBoxes(rootFrame)
+            _clearSearchBox(rootFrame)
         end,
         faction   = _clearAxis("ACQ_TOGGLE_FACTION",   "faction"),
         expansion = _clearAxis("ACQ_TOGGLE_EXPANSION", "expansion"),
@@ -543,10 +364,6 @@ function AcquisitionController:_wireFilterTags(rootFrame)
     end
 end
 
--- The item and recipe lists highlight selectedItemID; recipe rows also stamp
--- selectedRecipeItemID (the acqVendorItemListRow factory).
-local function _isSelectedItem(ed, id) return id ~= nil and ed.itemID == id end
-
 -- Same identity rule as acq.selectedVendor and the auto-select guard in Refresh:
 -- npcID when set; for npcID-less vendors (catalog-only NPCs, the synthetic World
 -- Vendors groupings) the (name, zone) SelectVendor stamps. A bare `ed.npcID == id`
@@ -559,12 +376,8 @@ local function _isSelectedVendor(ed, id)
         and ed.catalogZone == ui.selectedVendorZone
 end
 
--- Selection highlight follows state on the three scroll lists.
+-- Selection highlight follows state on the vendor list.
 function AcquisitionController:_wireLists(rootFrame)
-    HDG.UI.W(rootFrame, "acquisitionListPanel.itemList"):WireStoreSelectionSync(
-        "session.ui.acquisition.selectedItemID", _isSelectedItem)
-    HDG.UI.W(rootFrame, "acquisitionListPanel.recipeList"):WireStoreSelectionSync(
-        "session.ui.acquisition.selectedItemID", _isSelectedItem)
     HDG.UI.W(rootFrame, "acquisitionListPanel.vendorList"):WireStoreSelectionSync(
         "session.ui.acquisition.selectedNpcID", _isSelectedVendor)
 end
@@ -590,17 +403,11 @@ function AcquisitionController:_wireVendorNav(rootFrame)
         "acquisitionDetailPanel.showOnMapBtn", _selectedVendor)
 end
 
--- Wowhead URL: pops the shared slimline copy field under the clicked logo.
-local function _copyUrlFrom(selectorName)
-    return function(btn)
-        local url = HDG.Selectors:Call(selectorName, HDG.Store:GetState(), {})
-        HDG.UI:UrlCopyPopup():ShowAt(btn, url)
-    end
-end
-
-function AcquisitionController:_wireWowheadButtons(rootFrame)
-    HDG.UI.OnClick(rootFrame, "acquisitionDetailPanel.wowheadBtn", _copyUrlFrom("acq.selected.wowheadUrl"))
-    HDG.UI.OnClick(rootFrame, "acquisitionDetailPanel.itemWowheadBtn", _copyUrlFrom("acq.selectedItem.wowheadUrl"))
+-- Wowhead: pops the shared slimline copy field under the clicked logo.
+function AcquisitionController:_wireWowheadButton(rootFrame)
+    HDG.UI.OnClick(rootFrame, "acquisitionDetailPanel.wowheadBtn", function(btn)
+        HDG.UI:UrlCopyPopup():ShowAt(btn, HDG.Selectors:Call("acq.selected.wowheadUrl", HDG.Store:GetState(), {}))
+    end)
 end
 
 -- Vendor note: per-keystroke dispatch. Race guard: _lastBoundNpcID tracks which vendor's
@@ -623,78 +430,28 @@ function AcquisitionController:_wireItemsView(rootFrame)
     end)
 end
 
--- Add to Cart: the selected item onto the active shopping list. The item view's
--- carries no npcID (the Shopping selector groups those into "(any vendor)"); the
--- vendor view's is vendor-scoped.
-local function _addSelectedItemToCart(vendorScoped)
+-- + Shopping list: the picked item, from this vendor.
+local function _addSelectedItemToCart()
     local state = HDG.Store:GetState()
     local item  = HDG.Selectors:Call("acq.selectedItem", state, {})
     if not item then return end  -- exception(nullable): no item selected, or its catalog row not loaded
-    if vendorScoped then
-        CH.Mechanics.AddToShoppingList(item.itemID, HDG.Selectors:Call("acq.selectedNpcID", state, {}), "vendor cart")
-    else
-        CH.Mechanics.AddToShoppingList(item.itemID, nil, "item cart")
-    end
+    CH.Mechanics.AddToShoppingList(item.itemID, HDG.Selectors:Call("acq.selectedNpcID", state, {}), "vendor cart")
 end
 
 function AcquisitionController:_wireCart(rootFrame)
-    HDG.UI.OnClick(rootFrame, "acquisitionDetailPanel.itemInfoCartBtn", function() _addSelectedItemToCart(false) end)
-    HDG.UI.OnClick(rootFrame, "acquisitionDetailPanel.selectedAddToCartBtn", function() _addSelectedItemToCart(true) end)
+    HDG.UI.OnClick(rootFrame, "acquisitionDetailPanel.selectedAddToCartBtn", _addSelectedItemToCart)
 end
 
--- Item-view Quest steps: Decor Quests on the item (decorQuests.findShow), shown only for a
--- decor a quest gives (decorQuests.findHasSteps).
-function AcquisitionController:_wireQuestSteps(rootFrame)
-    HDG.UI.OnClick(rootFrame, "acquisitionDetailPanel.itemQuestStepsBtn", function()
-        CH.Mechanics.JumpToDecorQuests(HDG.Selectors:Call("decorQuests.findShow", HDG.Store:GetState(), {}))
-    end)
-end
-
--- |H<kind>:<itemID>|h in a label: the itemID, or nil for any other link.
-local function _linkItemID(link, kind)
-    local linkKind, payload = strsplit(":", link or "", 2)
-    if linkKind ~= kind or not payload or payload == "" then return nil end
-    return tonumber(payload)
-end
-
--- |Hhdgrach:<itemID>|h on the source line: the achievement baked on the catalog row
--- (HousingCatalogObserver's _bakeItemAugmentBackfill). No render-time lookup.
-local function _achievementForLink(link)
-    local itemID = _linkItemID(link, "hdgrach")
-    if not itemID then return nil, nil end
-    local row = HDG.HousingCatalogObserver:GetRow(itemID)
-    if not row then return nil, nil end
-    return row.achievementID, row.achievement
-end
-
-local function _onAchievementLinkClick(_, link)
-    local achID = _achievementForLink(link)
-    if not achID then return end
-    HDG.UI.OpenAchievement(achID)
-end
-
--- The achievement's name in Blizzard's gold, then the click hint the way every HDG
--- tooltip draws one (TooltipEngine.AppendClickHints).
-local ACHIEVEMENT_LINK_HINTS = { leftText = "Open the Achievement window" }
-
-local function _onAchievementLinkEnter(self, link)
-    local _, achName = _achievementForLink(link)
-    if not achName then return end
-    local gold  = HDG.TooltipEngine.COLOR.NORMAL
-    local lines = { { text = achName, r = gold.r, g = gold.g, b = gold.b } }
-    HDG.TooltipEngine.AppendClickHints(lines, ACHIEVEMENT_LINK_HINTS)
-    HDG.TooltipEngine:Show(self, { anchor = "ANCHOR_CURSOR", extraLines = lines })
-end
-
-function AcquisitionController:_wireAchievementHyperlinks(rootFrame)
-    HDG.UI.WireHyperlinkHost(rootFrame, "acquisitionDetailPanel.itemInfoSource",
-        _onAchievementLinkClick, _onAchievementLinkEnter)
+-- The itemID of a decor link, or nil for any other link.
+local function _decorLinkItemID(link)
+    local kind, payload = strsplit(":", link, 2)
+    return kind == "hdgrdecor" and tonumber(payload) or nil
 end
 
 -- |Hhdgrdecor:<itemID>|h on the selected item's name (acq.selectedItem.name):
 -- click opens the item's Decor entry, where + Shopping list, notes and the model live.
 local function _onDecorLinkClick(_, link)
-    local itemID = _linkItemID(link, "hdgrdecor")
+    local itemID = _decorLinkItemID(link)
     if not itemID then return end
     CH.Mechanics.JumpToDecor(itemID)
 end
@@ -702,7 +459,7 @@ end
 local DECOR_LINK_HINTS = { leftText = "locale:ACQ_DECOR_LINK_HINT" }
 
 local function _onDecorLinkEnter(self, link)
-    if not _linkItemID(link, "hdgrdecor") then return end
+    if not _decorLinkItemID(link) then return end
     local lines = {}
     HDG.TooltipEngine.AppendClickHints(lines, DECOR_LINK_HINTS)
     HDG.TooltipEngine:Show(self, { anchor = "ANCHOR_CURSOR", extraLines = lines })
@@ -719,24 +476,20 @@ function AcquisitionController:Wire(rootFrame)
     self:_wireFilters(rootFrame)
     self:_wireFilterTags(rootFrame)
     self:_wireMapButtons(rootFrame)
-    -- Detail panel: vendor view, then item view
+    -- Detail panel
     self:_wireVendorNav(rootFrame)
-    self:_wireWowheadButtons(rootFrame)
+    self:_wireWowheadButton(rootFrame)
     self:_wireVendorNoteBox(rootFrame)
     self:_wireItemsView(rootFrame)
     self:_wireCart(rootFrame)
-    self:_wireQuestSteps(rootFrame)
-    self:_wireAchievementHyperlinks(rootFrame)
     self:_wireDecorHyperlink(rootFrame)
 end
 
 -- Search box reconcile: state is the SSoT (JumpToVendor clears searchQuery from
 -- another window); never clobber mid-typing.
-local function _reconcileSearchBoxes(rootFrame, query)
-    for _, id in ipairs(SEARCH_BOXES) do
-        local sb = HDG.UI.W(rootFrame, id)
-        if not sb:HasFocus() and sb:GetText() ~= query then sb:SetText(query) end
-    end
+local function _reconcileSearchBox(rootFrame, query)
+    local sb = HDG.UI.W(rootFrame, SEARCH_BOX)
+    if not sb:HasFocus() and sb:GetText() ~= query then sb:SetText(query) end
 end
 
 -- A selection is "still listed" if it matches a listed vendor by npcID
@@ -758,15 +511,14 @@ local function _selectionListed(vendors, acqUI)
 end
 
 function AcquisitionController:Refresh(rootFrame, ctx)
-    -- Auto-select first vendor when in vendor mode and selection is nil or stale.
+    -- Auto-select first vendor when the selection is nil or stale.
     if _autoSelectPending then
         _autoSelectPending = false
         return
     end
     local state = HDG.Store:GetState()
     local acqUI = state.session.ui.acquisition
-    _reconcileSearchBoxes(rootFrame, acqUI.searchQuery)
-    if acqUI.viewMode ~= "vendor" then return end
+    _reconcileSearchBox(rootFrame, acqUI.searchQuery)
     local vendors = HDG.Selectors:Call("acq.vendors", state, {})
     if #vendors == 0 or _selectionListed(vendors, acqUI) then return end
     local first = vendors[1]

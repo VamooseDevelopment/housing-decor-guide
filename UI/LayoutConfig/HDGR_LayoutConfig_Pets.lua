@@ -1,236 +1,233 @@
 -- HDGR_LayoutConfig_Pets.lua
 -- ============================================================================
--- Pets browser: a top-filter MODE of the decor view, so it borrows that view's
--- `body` and `detail` cells rather than declaring a view of its own.
---
--- Sibling panels gated by `visible`, NOT a re-used scrollbox: `rowKind` is
--- consumed at build time to pick the row factory and the element extent, and each
--- scrollbox owns its own frame pool, so swapping the kind live would mean tearing
--- that pool down mid-paint. The decor body cell already holds four gated siblings
--- (decorPanel / Loading / Error / Blank); these are the fifth and sixth.
+-- Pets, the other half of the Decor screen: its own panels in the Decor view's cells,
+-- built with the same kit (HDG.StageLayout, HDGR_LayoutConfig_Decor.lua).
+--   petPanel         the switch, the filters, the list
+--   petDetailPanel   the picture, over the whole right side
+--   petNamePanel     the frame round it, the name and its two lines, Background and Full view
+--   petBoxPanel      On its own it will, along the foot
+--   petStripPanel    Full view: the list as a strip, along the foot
+--   petBarPanel      the filter menus, over the top of the picture
+-- The choice of backgrounds is Decor's own panel. What shows when, and every size that
+-- moves, is UI/HDGR_Selectors_Pets.lua.
 
 HDG = HDG or {}
-local LC = HDG.LayoutConfig
+local LC    = HDG.LayoutConfig
+local C     = HDG.Constants
+local STAGE = C.DECOR_STAGE
+local Kit   = HDG.StageLayout
+local _section, _button, _label, _spacer = Kit.Section, Kit.Button, Kit.Label, Kit.Spacer
 
--- ===== Panels ================================================================
+Kit.Panel("petDetailPanel", "stage", 1,  "pets.isMode")
+Kit.Panel("petPanel",       "side",  4,  "pets.showSide")
+Kit.Panel("petNamePanel",   "stage", 14, "pets.isMode")
+Kit.Panel("petBoxPanel",    "foot",  24, "pets.showBox")
+Kit.Panel("petStripPanel",  "foot",  24, "pets.showStrip")
+Kit.Panel("petBarPanel",    "bar",   30, "pets.showMenus")
 
-LC.panels.petPanel = {
-    kind = "panel",
-    cell = { decor = "body" },
-    visibleInViews = { "decor" },
-    visible = "decor.showPetBrowser",
-    slots = {
-        header = {
-            height = 34, layout = "horizontal", gap = "md",
-            padding = { top = 0, right = "xl", bottom = 0, left = "xl" },
-            chrome = "PanelHeader",
-        },
-    },
-}
+-- ===== The side: filters =====================================================
 
--- Blank overlay: pets mode with no matches (search or family narrowed to nothing).
--- Same body cell; showPetBrowser goes false at the same moment this goes true.
-LC.panels.petBlankPanel = {
-    kind = "panel",
-    cell = { decor = "body" },
-    visibleInViews = { "decor" },
-    visible = "pets.isBlank",
-}
+Kit.Overlay("pets.side", "petPanel", "panel", {})
+_section("pets.sideBody",   "pets.side",       10, { layout = "vertical", padding = 8, gap = 7 })
+_section("pets.modes",      "pets.sideBody",    5, { layout = "horizontal", height = STAGE.MODES_HEIGHT, gap = 5, padding = { top = 0, right = 0, bottom = 4, left = 0 } })
+_section("pets.sets",       "pets.sideBody",   10, { layout = "horizontal", height = 24, gap = 5 })
+_section("pets.finder",     "pets.sideBody",   20, { layout = "fill", height = "content" })
+_section("pets.finderBody", "pets.finder",     10, { layout = "vertical", height = "content", padding = 5, gap = "sm" })
+_section("pets.quick",      "pets.finderBody", 20, { layout = "horizontal", height = 22, gap = 6 })
+_section("pets.listHead",   "pets.sideBody",   30, { layout = "horizontal", height = 24, gap = 5 })
+_section("pets.list",       "pets.sideBody",   40, { layout = "fill", chrome = "inset" })
 
-LC.panels.petDetailPanel = {
-    kind = "panel",
-    cell = { decor = "detail" },
-    visibleInViews = { "decor" },
-    visible = "pets.isMode",
-    slots = {
-        header = {
-            height = 34, layout = "horizontal", gap = "md",
-            padding = { top = 0, right = "xl", bottom = 0, left = "xl" },
-            chrome = "PanelHeader",
-        },
-    },
-}
-
--- ===== Sections ==============================================================
-
-LC.sections["pets.body"] = {
-    ["in"] = "petPanel", layout = "vertical", padding = "lg", gap = "sm", order = 10,
-}
-LC.sections["pets.list"] = {
-    ["in"] = "pets.body", layout = "fill", order = 10, chrome = "inset",
-}
-LC.sections["pets.statusRail"] = {
-    ["in"] = "pets.body", layout = "horizontal", height = 16, order = 20,
-}
-LC.sections["pets.detailBody"] = {
-    ["in"] = "petDetailPanel", layout = "vertical", padding = "lg", gap = "md", order = 10,
-}
--- 330h: stage 300 -- the SAME stage height as the Menagerie host -- plus the
--- scene strip. The card underneath affords it by running facts and flowchart
--- SIDE BY SIDE: four short fact lines were burning full-width rows in a 540px
--- panel (owner, 2026-08-25 -- "wasted space, don't take it from the preview").
-LC.sections["pets.previewSlot"] = {
-    ["in"] = "pets.detailBody", layout = "vertical", gap = "xs", height = 330, order = 10,
-}
-LC.sections["pets.detailCard"] = {
-    ["in"]  = "pets.detailBody", layout = "vertical", padding = "md",
-    gap = "sm", width = "fill", order = 20, chrome = "inset",
-}
-LC.sections["pets.cardCols"] = {
-    ["in"] = "pets.detailCard", layout = "horizontal", gap = "md", height = 138, order = 18,
-}
-LC.sections["pets.cardFacts"] = {
-    ["in"] = "pets.cardCols", layout = "vertical", gap = "xs", width = 220, order = 10,
-}
-LC.sections["pets.cardFlow"] = {
-    ["in"] = "pets.cardCols", layout = "vertical", gap = "xs", width = "fill", order = 20,
-}
-
--- ===== Widgets ===============================================================
-
-LC.widgets["petPanel.title"] = {
+Kit.ModeSwitch("petPanel", "pets.modes")
+LC.widgets["petPanel.filtersBtn"] = {
     tooltip = false,
-    kind = "label", ["in"] = "petPanel", slot = "header",
-    text = "locale:PETS_BROWSER_TITLE", font = "heading",
-    height = 18, width = "auto", order = 10,
+    kind = "setButton", ["in"] = "pets.sets", font = "button",
+    text = "locale:PETS_FILTERS", width = "fill", height = 24, order = 20,
+    binding = { open = "pets.isMenusOpen", count = "pets.menuTickCount" },
 }
-LC.widgets["petPanel.headerSpacer"] = {
-    tooltip = false, kind = "spacer", ["in"] = "petPanel", slot = "header",
-    width = "fill", height = 14, order = 50,
+
+LC.widgets["petPanel.blockBacking"] = {
+    tooltip = false, kind = "backing", look = "block", ["in"] = "pets.finder", order = 1,
+    binding = { active = "pets.filterActive" },
 }
+-- Decor's own box names decor, so Pets has one of its own. Both write
+-- session.ui.decor.searchQuery, so what was typed survives the switch.
+LC.widgets["petPanel.search"] = {
+    search = true,
+    tooltip = false,
+    kind = "editbox", ["in"] = "pets.finderBody", font = "body",
+    height = 24, width = "fill", order = 10,
+    multiline = false,
+    placeholder = "locale:PETS_SEARCH_PLACEHOLDER",
+    binding = { text = "decor.filterQuery" },
+}
+_label("petPanel.sizeLabel", "pets.quick", 10, {
+    font = "small", role = "TextStatus", text = "locale:PETS_FG_SIZE", width = "auto", height = 20,
+})
+for i, bucket in ipairs(C.PETS.SIZE_BUCKETS) do
+    LC.widgets["petPanel.size_" .. bucket.key] = {
+        tooltip = false,
+        kind = "checkbox", ["in"] = "pets.quick", font = "small", checkSize = 20,
+        text = "locale:PETS_SIZE_" .. bucket.key:upper(), width = "auto", height = 20, order = 10 + i,
+        binding = { checked = "pets.isSize_" .. bucket.key },
+    }
+end
+-- After the ticks come the kinds that match what is typed; a click adds one.
+Kit.FilterChips("petPanel", "pets", { cellKind = "petFilterChip", binding = "pets.chips" })
+
+-- ===== The side: the list ====================================================
+
+_label("petPanel.count", "pets.listHead", 10, {
+    font = "subheading", width = "fill", height = 20, binding = "pets.countLabel",
+})
+LC.widgets["petPanel.sortDropdown"] = {
+    tooltip = false,
+    kind = "dropdown", ["in"] = "pets.listHead", variant = "menu", font = "small",
+    width = 104, height = 24, order = 20, menuWidth = 170,
+    placeholder = "locale:DECOR_SORT_NAME",
+    rows     = "pets.sortMenuItems",
+    ticks    = "pets.sortMenuTicks",
+    binding  = { text = "pets.sortButtonText" },
+    dispatch = { type = "PETS_SET_SORT", payloadKey = "sort" },
+}
+Kit.ListViews("petPanel", "pets.listHead")
+-- No `selection`: names and pictures both take the shown pet from the Store
+-- (HDGR_Controller_Pets).
 LC.widgets["petPanel.list"] = {
     tooltip = false,
     kind = "scrollbox", ["in"] = "pets.list",
-    binding = "pets.items",
-    rowKind = "petRow",
-    spacing = 1,
-    selection = { deselectable = false },
-    order = 10,
+    binding = "pets.items", rowKind = "petRow", spacing = 1, order = 10,
+    visible = "pets.showList_names",
 }
-LC.widgets["petPanel.count"] = {
+LC.widgets["petPanel.grid"] = {
     tooltip = false,
-    kind = "label", role = "TextInfo", ["in"] = "pets.statusRail",
-    text = "", font = "small", justifyH = "LEFT",
-    width = "fill", height = 14, order = 10,
-    binding = "pets.headerLabel",
+    kind = "cardGrid", ["in"] = "pets.list",
+    binding = "pets.items", cellKind = "petPicture",
+    cellSize = 86, cellHeight = 112, cellSpacing = 4, rowSpacing = 4, fixedGutter = true,
+    order = 20,
+    visible = "pets.showList_pictures",
 }
-LC.widgets["petBlankPanel.icon"] = {
-    tooltip = false,
-    kind = "atlas", ["in"] = "petBlankPanel",
-    atlas = HDG.Constants.BULLET_DOT_ATLAS, tone = "text.dim",
-    width = 24, height = 24, order = 5,
-}
-LC.widgets["petBlankPanel.label"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "petBlankPanel", role = "TextDim",
-    text = "locale:PETS_BLANK",
-    font = "body", justifyH = "CENTER",
-    width = "fill", height = 22, order = 10,
-}
+_section("pets.listBlank", "pets.list", 30, {
+    layout = "vertical", gap = "sm", visible = "pets.isBlank",
+    padding = { top = 90, right = 16, bottom = 0, left = 16 },
+})
+_label("petPanel.blankLabel", "pets.listBlank", 10, {
+    font = "body", justifyH = "CENTER", wrap = true, width = "fill", height = 50, binding = "pets.blankText",
+})
 
--- Pets search sibling. The decor search box lives in the shared
--- decor.filterRowTop section and its placeholder names decor, so pets gets its
--- own gated twin: one widget with two identities reads worse than two widgets with
--- one each. Both write the same transient, so the query survives a mode switch.
-LC.widgets["petPanel.search"] = {
-    search = true,   -- magnifier + clear "x", as Recipe Sources (Vamoose, 2026-10-26)
-    tooltip = false,
-    kind = "editbox", ["in"] = "decor.filterRowTop", font = "body",
-    height = 22, width = "fill", order = 10,
-    multiline = false,
-    placeholder = "locale:PETS_SEARCH_PLACEHOLDER",
-    binding = { text = "decor.filterQuery" },   -- same state as decorPanel.search
-    visible = "pets.isMode",
-}
--- Family: one battle-pet family, or all of them (session.ui.decor.petFamily).
--- The pets twin of the decor filter menus, in the same strip.
-LC.widgets["petPanel.familyDropdown"] = {
-    tooltip = false,
-    kind = "dropdown", ["in"] = "decor.filterRowTop", variant = "menu", font = "button",
-    width = 150, height = 22, order = 25,
-    placeholder     = "locale:PETS_ALL_FAMILIES",
-    selectionPrefix = "locale:PETS_FAMILY_PREFIX",
-    binding      = { menu = "pets.familyMenuItems", current = "pets.family" },
-    setTransient = { view = "decor", key = "petFamily" },
-    visible = "pets.isMode",
-}
+-- ===== The Filters bar =======================================================
 
--- ===== Detail pane ===========================================================
--- The SHARED CARD (ruling 9): the same stage / scene strip / facts / flowchart
--- the Menagerie shows, bound to this host's selection through the pets.* card
--- family. The old modelPreview large display is gone -- one component, two
--- hosts, one behaviour surface (ruling 10).
+Kit.Overlay("pets.bar", "petBarPanel", "gilt", {})
+_section("pets.barBody", "pets.bar",     10, { layout = "vertical", padding = 10, gap = "sm" })
+_section("pets.barRow",  "pets.barBody", 10, { layout = "horizontal", height = 24, gap = "sm" })
+for i, menu in ipairs(C.PETS.FILTER_MENUS) do
+    LC.widgets["petBarPanel.filterMenu_" .. menu.id] = {
+        tooltip = false,
+        kind = "dropdown", ["in"] = "pets.barRow", variant = "menu", multi = true, font = "button",
+        width = "fill", height = 24, order = i,
+        placeholder = "locale:" .. menu.label,
+        -- Named, not bound: read when the menu opens.
+        rows      = "pets.filterMenu_" .. menu.id,
+        ticks     = "pets.ticks",
+        counts    = "pets.filterCounts_" .. menu.id,
+        scroll    = not menu.columns,
+        columns   = menu.columns,
+        menuWidth = menu.columns and 370 or 210,
+        binding   = { count = "pets.filterMenuCount_" .. menu.id },
+        dispatch  = { type = "PETS_TOGGLE_FILTER", payloadKey = "tick" },
+    }
+end
 
-LC.widgets["petDetailPanel.title"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "petDetailPanel", slot = "header",
-    text = "locale:MENAGERIE_DETAIL_TITLE", font = "heading",
-    height = 18, width = "auto", order = 10,
-    binding = "pets.card.title",
-}
+-- ===== The large picture =====================================================
+
+_section("pets.stage", "petDetailPanel", 10, { layout = "fill" })
 LC.widgets["petDetailPanel.stage"] = {
     tooltip = false,
-    kind = "petScene", ["in"] = "pets.previewSlot",
-    binding = "pets.scene",
-    width = "fill", height = 300, order = 10,
+    kind = "petScene", ["in"] = "pets.stage", order = 10,
+    binding = { scene = "pets.scene", bg = "decor.previewBg", sceneEdges = "pets.sceneEdges" },
 }
-LC.widgets["petDetailPanel.sceneChips"] = {
-    tooltip = false,
-    kind = "chipStrip", ["in"] = "pets.previewSlot",
-    binding = "pets.sceneChips", cellKind = "menagerieChip",
-    chipHeight = 20, order = 20, height = 24,
-}
-LC.widgets["petDetailPanel.family"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "pets.cardFacts", font = "small",
-    text = "", height = 14, order = 10,
-    binding = "pets.card.family",
-}
-LC.widgets["petDetailPanel.howBig"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "pets.cardFacts", font = "small", justifyH = "LEFT",
-    text = "", width = "fill", height = 14, order = 12,
-    binding = "pets.card.howBig",
-}
-LC.widgets["petDetailPanel.needs"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "pets.cardFacts", font = "small", justifyH = "LEFT",
-    text = "", width = "fill", height = 14, order = 14,
-    binding = "pets.card.needs",
-}
-LC.widgets["petDetailPanel.light"] = {
-    tooltip = false,
-    kind = "label", role = "TextInfo", ["in"] = "pets.cardFacts", font = "small",
-    justifyH = "LEFT", text = "", width = "fill", height = 14, order = 16,
-    binding = "pets.card.light",
-}
-LC.widgets["petDetailPanel.flowHeader"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "pets.cardFlow", font = "heading", justifyH = "LEFT",
-    text = "locale:MENAGERIE_FLOW_HEADER", width = "fill", height = 18, order = 20,
-}
-LC.widgets["petDetailPanel.flow"] = {
-    tooltip = false,
-    kind = "chipStrip", ["in"] = "pets.cardFlow",
-    binding = "pets.flowChips", cellKind = "menagerieFlowNode",
-    chipHeight = 34, order = 22, height = 72,
-}
-LC.widgets["petDetailPanel.also"] = {
-    tooltip = false,
-    kind = "chipStrip", ["in"] = "pets.cardFlow",
-    binding = "pets.alsoChips", cellKind = "menagerieChip",
-    chipHeight = 18, order = 24, height = 36,
-}
--- Summon / Dismiss. ONE button whose label flips, matching VPP: two buttons would
--- mean one is always dead, and the state is binary. `enabled` is bound because the
--- client refuses a summon in a pet battle, on a vehicle or in a restricted area --
--- and the button widget fades a disabled control, so it reads at a glance.
-LC.widgets["petDetailPanel.summonBtn"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "pets.detailCard", font = "small",
-    text = "locale:PETS_SUMMON", width = "auto", height = 22, order = 30, variant = "tertiary",
-    binding = { text = "pets.summonLabel", enabled = "pets.summonEnabled" },
+
+Kit.Overlay("pets.name", "petNamePanel", "picture", {})
+_section("pets.nameBody",  "pets.name",     10, { layout = "vertical", gap = "sm",
+                                                  padding = { top = 17, right = 20, bottom = 0, left = 24 } })
+_section("pets.nameRow",   "pets.nameBody", 10, { layout = "horizontal", height = 26, gap = 6 })
+_section("pets.arrowsRow", "pets.nameBody", 30, { layout = "horizontal", visible = "pets.showStrip" })
+_label("petNamePanel.title", "pets.nameRow", 10, {
+    font = "title", role = "TextHeading", width = "fill", height = 26, wrap = false, shrink = 12,
+    binding = "pets.card.title",
+})
+_button("petNamePanel.backgroundBtn", "pets.nameRow", 30, {
+    tooltip = false, text = "locale:DECOR_BACKGROUND_BTN", binding = { active = "decor.isBackgroundOpen" },
+})
+_button("petNamePanel.fullViewBtn", "pets.nameRow", 40, {
+    tooltip = false, binding = { text = "decor.stage.fullViewText", active = "decor.isFullView" },
     visible = "pets.hasSelection",
+})
+_label("petNamePanel.facts", "pets.nameBody", 20, {
+    font = "body", justifyV = "TOP", wrap = true, width = "fill", height = STAGE.FACTS_HEIGHT,
+    binding = "pets.card.facts",
+})
+_button("petNamePanel.previousBtn", "pets.arrowsRow", 10, { tooltip = false, font = "heading", text = "<", width = 34, height = 60 })
+_spacer("petNamePanel.arrowSpacer", "pets.arrowsRow", 20, "fill")
+_button("petNamePanel.nextBtn",     "pets.arrowsRow", 30, { tooltip = false, font = "heading", text = ">", width = 34, height = 60 })
+
+_section("pets.strip", "petStripPanel", 10, { layout = "fill", padding = { top = 0, right = 24, bottom = 20, left = 24 } })
+LC.widgets["petStripPanel.pictures"] = {
+    tooltip = false,
+    kind = "pictureWall", ["in"] = "pets.strip", cellKind = "petStripPicture",
+    columns = STAGE.STRIP_COUNT, gap = 4, order = 10,
+    binding = "pets.strip.items",
 }
 
+-- ===== The box: what it does on its own ======================================
 
+Kit.Overlay("pets.box", "petBoxPanel", "plaque", { padding = { top = 0, right = 16, bottom = 15, left = 16 } })
+_section("pets.boxBody", "pets.box",     10, { layout = "vertical", gap = "sm",
+                                               padding = { top = 9, right = 10, bottom = 10, left = 10 } })
+_section("pets.boxHead", "pets.boxBody", 10, { layout = "horizontal", height = 26, gap = 8 })
+_section("pets.boxFoot", "pets.boxBody", 40, { layout = "horizontal", height = 24, gap = 5 })
+_label("petBoxPanel.title", "pets.boxHead", 10, {
+    font = "subheading", role = "TextHeading", text = "locale:PETS_MOVES_TITLE", width = "fill", height = 22, wrap = false,
+})
+_button("petBoxPanel.soundBtn", "pets.boxHead", 20, {
+    tooltip = { recipe = "PetSound" }, font = "small", height = 22,
+    binding = { text = "pets.soundText" }, visible = "pets.showSound",
+})
+_button("petBoxPanel.foldBtn", "pets.boxHead", 30, {
+    tooltip = false, font = "small", height = 22, binding = { text = "decor.stage.foldText" },
+})
+LC.widgets["petBoxPanel.moves"] = {
+    tooltip = false,
+    kind = "petMoves", ["in"] = "pets.boxBody", width = "fill", height = 28, order = 20,
+    binding = "pets.moves", visible = "pets.showBoxRows",
+}
+LC.widgets["petBoxPanel.also"] = {
+    tooltip = false,
+    kind = "chipStrip", skin = "Bare", ["in"] = "pets.boxBody", cellKind = "petAlsoChip",
+    width = "fill", height = "auto", order = 30,
+    binding = "pets.also", visible = "pets.showAlso",
+}
+
+-- What it stands on, and whether you stand beside it.
+_label("petBoxPanel.showOnLabel", "pets.boxFoot", 10, {
+    font = "small", role = "TextStatus", text = "locale:PETS_SHOW_ON", width = "auto", height = 22,
+})
+_button("petBoxPanel.showOn_floor", "pets.boxFoot", 11, {
+    tooltip = false, font = "small", text = "locale:PETS_SIZE_FLOOR", binding = { active = "pets.isOnFloor" },
+})
+for i, decorID in ipairs(C.PETS.SCENE_DECOR) do
+    _button("petBoxPanel.showOn_" .. decorID, "pets.boxFoot", 11 + i, {
+        tooltip = false, font = "small",
+        binding = { text = "pets.nameOf_" .. decorID, active = "pets.isOn_" .. decorID },
+    })
+end
+LC.widgets["petBoxPanel.besideYou"] = {
+    tooltip = false,
+    kind = "checkbox", ["in"] = "pets.boxFoot", font = "small", checkSize = 20,
+    text = "locale:PETS_BESIDE_YOU", width = "auto", height = 20, order = 20,
+    binding = { checked = "pets.isBesideYou" },
+}
+_spacer("petBoxPanel.footSpacer", "pets.boxFoot", 30, "fill")
+_button("petDetailPanel.summonBtn", "pets.boxFoot", 40, {
+    tooltip = false, variant = "primary",
+    binding = { text = "pets.summonLabel", enabled = "pets.summonEnabled" },
+})

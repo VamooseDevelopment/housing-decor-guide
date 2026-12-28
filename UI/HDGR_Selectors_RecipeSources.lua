@@ -1,7 +1,7 @@
 -- HDG.Selectors -- Recipe Sources tab
 -- ============================================================================
 -- Every decor recipe (HDGR_DecorDB) and where it is learned (StaticData.RecipeSources),
--- shaped like Find Decor: filters and a list on the left, the detail on the right.
+-- shaped like Shop by Vendor: filters and a list on the left, the detail on the right.
 -- One filtered set feeds two lists (session.ui.recipeSources.viewMode):
 --   By Recipe  -- grouped by profession (recipeSources.recipeRows)
 --   By Teacher -- every place a recipe's sources send you: the NPCs grouped by the

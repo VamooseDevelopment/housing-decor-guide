@@ -281,14 +281,6 @@ local LIB_TICK_SIZE, LIB_TICK_GAP = 18, 4
 local LIB_REMOVE_CLEARANCE = 22   -- the x button (16) plus its inset from the row edge
 local LIB_SRC_ROLE = { pasted = "TextInfo", mine = "TextSuccess", backup = "TextDim" }
 
--- One line of the note for the table cell. A note is free text and may carry
--- newlines, which a single-line FontString renders as a break that bursts the
--- 22px row -- so collapse every run of whitespace. The detail strip below shows
--- the note in full.
-local function _notePreview(note)
-    return HDG.Format.Trim((note:gsub("%s+", " ")))
-end
-
 local function _layoutLibraryRow(row)
     HDG.UI:EnsureRowChrome(row)
     local function col(name, fontRole, textRole)
@@ -352,7 +344,7 @@ local function _paintLibraryRow(row, ed)
     -- paste (the "--" above) is a fact we genuinely do not have.
     -- A code the server no longer has carries that in its note (the reducer
     -- wrote it there); the warning colour makes the row stand out in the table.
-    row._noteFs:SetText(_notePreview(ed.note))
+    row._noteFs:SetText(HDG.Format.OneLine(ed.note))
     HDG.Theme:Register(row._noteFs, ed.gone and "TextWarning" or "TextMuted")
     -- Pasted rows only: forgetting a code is undone by pasting it again, where
     -- an own blueprint's x was a real catalog delete one stray click from the

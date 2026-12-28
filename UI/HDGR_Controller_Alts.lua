@@ -40,8 +40,8 @@ HDG.Controllers:Register("alts", AltsController)
 
 -- ===== Row factory ==========================================================
 
-local NAME_COL_WIDTH = 96   -- fits "Leatherworking" in caption font without ellipsis
-local EXP_COL_WIDTH  = 38   -- 12 * 38 + 96 = 552 inner width (fits 600 panel)
+local NAME_COL_WIDTH = 104  -- fits "Leatherworking" in caption font without ellipsis
+local EXP_COL_WIDTH  = 68   -- 12 * 68 + 104 + 4 = 924: the 948 the screen gives a list, less its scrollbar
 
 local function classColorHex(classFile)
     local rcc = _G.RAID_CLASS_COLORS

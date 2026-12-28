@@ -148,9 +148,31 @@ function R:Drain()
     return batch
 end
 
+-- Some decor is paid for in items, and an open menu does not redraw when a name arrives: the
+-- Price menu's first opening read "item 168327" (owner 2026-12-28). So their names are asked
+-- for as soon as the catalog is in, once per item.
+function R:RequestPriceNames()
+    local asked = {}
+    for _, row in pairs(HDG.HousingCatalogObserver.byDecorID) do
+        for _, v in ipairs(row.vendors) do
+            for _, e in ipairs(v.costEntries or {}) do   -- exception(nullable): a vendor block with no price
+                if e.itemID and not asked[e.itemID] then   -- exception(nullable): a price in a currency has no item
+                    asked[e.itemID] = true
+                    self:ResolveName(e.itemID)
+                end
+            end
+        end
+    end
+end
+
 -- ===== Module registration ===================================================
 -- No blizzardEvents: cache misses register ItemEventListener callbacks directly.
 HDG.Modules:Declare({
     name = "ItemNameResolver",
     dependencies = {},
+    onEnable = function()
+        HDG.Store:Subscribe(function(actionType)
+            if actionType == HDG.Constants.ACTIONS.DECOR_CATALOG_READY then R:RequestPriceNames() end
+        end)
+    end,
 })

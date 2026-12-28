@@ -4,8 +4,8 @@
 -- after the main UI/HDGR_LayoutConfig.lua has assembled the base table.
 --
 -- Styles tab: five visibility-gated sub-views (landing / detail / curator / smartset / import).
--- Width 1014 = centerColumn 578 -> 7 cards (7*80+6*1 spacing=566, 6px slack).
---   curator math: 1014 - padding(12) - leftCol+gap(208) - rightPad(8) - rightCol+gap(208) = 578
+-- Curator math: 964 - padding(12) - leftCol+gap(208) - rightPad(8) - rightCol+gap(208) = 528
+--   -> 6 cards a row (6*80+5*1 spacing=485).
 --
 -- Dynamic widget blocks:
 --   stylesPanel.filter_<value>            (from STYLES_FILTER_CHIPS)
@@ -13,15 +13,16 @@
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- ===== View ==================================================================
 
 LC.window.views.styles = {
     controllers = { "styles" },
-    width    = "auto",       -- 4 + 1014 + 4 = 1022
-    height   = "auto",       -- chrome + status now come from the window's slots
-    columns  = { 1014 },     -- 998 + 16 margins so 7 cards hold (see header math)
-    rows     = { 600 },      -- raised 540->600 so the nav column fills (no nav scroll)
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { "fill" },
+    rows     = { "fill" },
     cells    = {
         body   = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
     },

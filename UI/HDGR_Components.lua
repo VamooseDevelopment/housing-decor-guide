@@ -330,7 +330,7 @@ local DESTROY_SCRIPTS = {
     "OnShow", "OnHide", "OnUpdate", "OnEvent",
 }
 
-local function destroyWidget(widget)
+function HDG.UI.DestroyWidget(widget)
     if not widget then return end
     -- Blizzard widget methods (SetScript / UnregisterAllEvents) are
     -- guaranteed-present on any widget that has them in its prototype;
@@ -342,6 +342,8 @@ local function destroyWidget(widget)
     end
     if widget.UnregisterAllEvents then widget:UnregisterAllEvents() end  -- exception(false-positive): Frame always has UnregisterAllEvents; mock-fidelity guard
 end
+
+local destroyWidget = HDG.UI.DestroyWidget
 
 -- ===== Frame: bare-minimum primitive (used as a fallback container) =====
 
@@ -410,10 +412,17 @@ HDG.WidgetTypes:Register("label", {
         -- overflow check -- the BIND -> LAYOUT pipeline will resize the slot
         -- on the next pass using the freshly-stamped _intrinsicWidth).
         if fs then fs._hdgrSpecWidth = spec.width end
+        if spec.shrink then   -- exception(optional): most labels cut or wrap instead
+            Mixin(fs, AutoScalingFontStringMixin)
+            fs:SetMaxLines(1)
+            fs:SetMinLineHeight(spec.shrink)
+            fs.OnLayoutChanged = fs.ScaleTextToFit   -- the mixin fits new text; this fits a new width
+        end
         return fs
     end,
     dispatch = { fields = { "text" }, push = dispatchText },
-    specFields = { "text", "font", "justifyH", "justifyV", "wrap", "role" },
+    -- shrink: one line, drawn smaller when it does not fit, down to this height
+    specFields = { "text", "font", "justifyH", "justifyV", "wrap", "role", "shrink" },
 })
 
 -- ===== Divider: 1px horizontal hairline rule, theme-coloured ==============
@@ -914,9 +923,9 @@ function HDG.UI:ShowNameLink(row, nameFs, tooltipRecipe, onClick)
         btn:SetScript("OnEnter", function(self) self._ul:Show() end)
         btn:SetScript("OnLeave", function(self) self._ul:Hide() end)
         btn:SetScript("OnClick", function(self) if self._onClick then self._onClick() end end)
-        HDG.TooltipEngine:Attach(btn, tooltipRecipe)
         nameFs._linkBtn = btn
     end
+    HDG.TooltipEngine:Attach(btn, tooltipRecipe)   -- per paint: a pooled row's link can turn from a vendor into an achievement
     btn._onClick = onClick
     -- Width = the painted text, capped to the FontString's region so a long
     -- name's link never spills over the right-side stats.
@@ -1032,6 +1041,7 @@ end
 
 -- What a dropdown has to say about where its menu comes from.
 --   variant "menu", multi   rows + ticks on the spec, binding = { count = <selector> }
+--   variant "menu", rows    a menu of choices: rows + ticks, binding = { text = <selector> }
 --   everything else         binding = { menu = <selector>, current = <selector> }
 local function _checkDropdownSource(spec)
     local binding = spec.binding
@@ -1041,6 +1051,12 @@ local function _checkDropdownSource(spec)
         end
         return _checkSelectorField(spec, "rows", true) or _checkSelectorField(spec, "ticks", true)
             or _checkSelectorField(spec, "counts", false)
+    end
+    if spec.variant == "menu" and spec.rows then
+        if type(binding) ~= "table" or type(binding.text) ~= "string" then
+            return "a menu button with rows requires binding = { text = <selector> }"
+        end
+        return _checkSelectorField(spec, "rows", true) or _checkSelectorField(spec, "ticks", true)
     end
     if type(binding) ~= "table" or type(binding.menu) ~= "string" or type(binding.current) ~= "string" then
         return "dropdown widget requires binding = { menu = <selector>, current = <selector> }"
@@ -1081,7 +1097,7 @@ local function buildDropdownOnSelect(spec)
 end
 
 -- Cap visible rows. Longer lists get a native scrollbar via SetScrollMode.
-local DROPDOWN_VISIBLE_ROWS = 20
+local DROPDOWN_VISIBLE_ROWS = { menu = 30, other = 20 }   -- a menu button's hangs from the top of the window: 30 rows, the whole Source menu, still fit the screen
 local DROPDOWN_ROW_EXTENT   = 20
 
 -- An item's `right` text (a count, or a header's column name) sits in a right-aligned
@@ -1260,9 +1276,81 @@ _addDropdownItem = function(root, opt, menu)
     else  -- radio
         local value, current = opt.value, menu.current
         root:CreateRadio(opt.text or "",
-            function() return current == value end,
+            -- `ticks`: a menu can hold several sets of choices, one dot in each.
+            menu.byTicks and menu.isTicked or function() return current == value end,
             function() menu.onSelect(value) end,
             value)
+    end
+end
+
+-- ===== Find box (spec.find) =================================================
+-- A box at the top of a long menu that narrows its rows as you type. Every keystroke
+-- fills the open menu again, which takes the box away and brings it back, so its text,
+-- focus and cursor are put back as it draws. The text goes when the menu closes.
+local FIND_HEIGHT, FIND_PAD = 24, 5
+
+local function _refillOpenMenu(dd)
+    RunNextFrame(function()   -- not from inside the box's own handler: the refill releases the box
+        if dd:IsMenuOpen() then dd:GenerateMenu() end
+    end)
+end
+
+-- The box's colors are set as it draws, never registered with the Theme: its textures are
+-- Blizzard's, and go to other menus when this one closes.
+local function _attachFill(row, sublevel, token)
+    local tex, c = row:AttachTexture(), HDG.Theme:GetColor(token)
+    tex:SetDrawLayer("BACKGROUND", sublevel)
+    tex:SetColorTexture(c.r, c.g, c.b, c.a)
+    return tex
+end
+
+local function _drawFindBox(row, dd, placeholder)
+    _attachFill(row, 0, "border.default"):SetAllPoints()
+    local fill = _attachFill(row, 1, "surface.sunken")
+    fill:SetPoint("TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    local hint = row:AttachFontString()
+    hint:SetFontObject("GameFontDisable")
+    hint:SetPoint("LEFT", FIND_PAD, 0)
+    hint:SetTextToFit(placeholder)
+    hint:SetShown(dd._hdgrFind == "")
+    local box = row:AttachFrame("EditBox")
+    box:SetPoint("TOPLEFT", FIND_PAD, 0)
+    box:SetPoint("BOTTOMRIGHT", -FIND_PAD, 0)
+    box:SetAutoFocus(false)
+    box:SetText(dd._hdgrFind)
+    box:SetScript("OnEscapePressed", box.ClearFocus)
+    box:SetScript("OnEnterPressed", box.ClearFocus)
+    box:SetScript("OnTextChanged", function(self, userInput)
+        if not userInput or self:GetText() == dd._hdgrFind then return end
+        dd._hdgrFind = self:GetText()
+        _refillOpenMenu(dd)
+    end)
+    if dd._hdgrFind ~= "" then
+        box:SetFocus()
+        box:SetCursorPosition(#dd._hdgrFind)
+    end
+    return dd._hdgrMenuWidth, FIND_HEIGHT
+end
+
+-- The rows a find box leaves: while it holds text, the tick rows whose name has it.
+local function _foundRows(items, find)
+    if find == "" then return items end
+    local needle, out = find:lower(), {}
+    for _, opt in ipairs(items) do
+        if opt.kind == "checkbox" and opt.text:lower():find(needle, 1, true) then out[#out + 1] = opt end
+    end
+    return out
+end
+
+-- A menu's shape: rows side by side (`columns`), or one list that scrolls past a height.
+-- Blizzard's grid and scroll modes do not mix, so a menu takes one of them.
+local function _shapeMenu(root, spec, scroll)
+    if spec.menuWidth then root:SetMinimumWidth(spec.menuWidth) end   -- exception(optional): menuWidth in the dropdown's specFields
+    if spec.columns then
+        root:SetGridMode(MenuConstants.VerticalGridDirection, spec.columns)
+    elseif scroll then
+        root:SetScrollMode(DROPDOWN_VISIBLE_ROWS[spec.variant == "menu" and "menu" or "other"] * DROPDOWN_ROW_EXTENT)
     end
 end
 
@@ -1285,14 +1373,17 @@ local function buildDropdownGenerator(spec, onSelect)
             currentSelector = currentSelector,
             countsSelector  = spec.counts,
             onSelect        = onSelect,
+            byTicks         = spec.ticks ~= nil,
             current         = HDG.Selectors:Call(currentSelector, state, {}),
         }
         _sharedTickCallbacks(menu)
-        -- Cap menu height before adding items. Per Reference/UI_HOW_TO.md s34,
-        -- SetScrollMode + SetGridMode interact unpredictably; no grid here, so
-        -- scroll alone is safe + cheap. Pixel-based cap; short lists render
-        -- below it with no scrollbar.
-        if scroll then root:SetScrollMode(DROPDOWN_VISIBLE_ROWS * DROPDOWN_ROW_EXTENT) end
+        -- Before the items: a pixel cap on the height; a short list renders below it
+        -- with no scrollbar.
+        _shapeMenu(root, spec, scroll)
+        if spec.find then   -- exception(optional): find in the dropdown's specFields
+            root:CreateFrame():AddInitializer(function(row) return _drawFindBox(row, owner, owner._hdgrFindHint) end)
+            items = _foundRows(items, owner._hdgrFind)
+        end
         for _, opt in ipairs(items) do
             _addDropdownItem(root, opt, menu)
         end
@@ -1372,20 +1463,29 @@ end
 local MENU_CARET_ATLAS = "housing-floor-arrow-down-default"
 local MENU_CARET_SIZE  = 8
 local MENU_CARET_INSET = 5
-local MENU_CARET_ROOM  = 10   -- the caret's (or the count's) share of the button's width
+local MENU_CARET_ROOM  = 14   -- the caret's (or the count's) share of the button's width
+local MENU_BADGE       = 16   -- the count's badge: round7.png's own size, wider for two digits
+local MENU_BADGE_PAD   = 8
 local MENU_LABEL_PAD   = 14   -- the label's own padding, both sides together
 
-local function _layoutMenuButton(dd, font)
+local function _layoutMenuButton(dd)
     local caret = dd:CreateTexture(nil, "OVERLAY")
     caret:SetSize(MENU_CARET_SIZE, MENU_CARET_SIZE)
     caret:SetPoint("RIGHT", dd, "RIGHT", -MENU_CARET_INSET, 0)
     HDG.UI.WarnIfBadAtlas(MENU_CARET_ATLAS)
     caret:SetAtlas(MENU_CARET_ATLAS)
     dd._caret = caret
-    local count = dd:CreateFontString(nil, "OVERLAY")
-    applyFontRole(count, font)
-    HDG.Theme:Register(count, "Text")
-    count:SetPoint("RIGHT", dd, "RIGHT", -MENU_CARET_INSET, 1)
+    local badge = dd:CreateTexture(nil, "OVERLAY", nil, 1)
+    HDG.UI.RoundedFill(badge)
+    badge._hdgrToneToken = "semantic.accent"
+    HDG.Theme:Register(badge, "ToneTexture")
+    badge:SetPoint("RIGHT", dd, "RIGHT", -MENU_CARET_INSET + 2, 0)
+    badge:Hide()
+    dd._badge = badge
+    local count = dd:CreateFontString(nil, "OVERLAY", nil, 2)
+    applyFontRole(count, "small")
+    HDG.Theme:Register(count, "TextInverse")
+    count:SetPoint("CENTER", badge, "CENTER", 0, 0)
     count:Hide()
     dd._count = count
     -- The label centres in what the caret leaves. A native (BlizzardUI scheme)
@@ -1395,6 +1495,15 @@ local function _layoutMenuButton(dd, font)
         fs:ClearAllPoints()
         fs:SetPoint("CENTER", dd, "CENTER", -MENU_CARET_ROOM / 2, 1)
     end
+end
+
+-- The caret, or how many ticks the button's menus hold.
+local function _paintMenuCount(dd, n)
+    dd._caret:SetShown(n == 0)
+    dd._badge:SetShown(n > 0)
+    dd._count:SetShown(n > 0)
+    dd._count:SetText(n)
+    if n > 0 then dd._badge:SetSize(math.max(MENU_BADGE, math.ceil(dd._count:GetStringWidth()) + MENU_BADGE_PAD), MENU_BADGE) end
 end
 
 -- A menu button's menu holds no rows until it is opened, and none again once it
@@ -1416,12 +1525,14 @@ local function buildMenuButton(parent, spec)
     local problem = _checkDropdownSource(spec)
     if problem then error("dropdown spec: " .. problem, 3) end
     local dd = HDG.UI:Button(parent, spec.placeholder, spec.font, "DropdownButton")
+    dd._hdgrFind, dd._hdgrFindHint, dd._hdgrMenuWidth = "", spec.find, spec.menuWidth   -- exception(optional): find and menuWidth in the dropdown's specFields
     dd._hdgrVariant         = "tertiary"   -- the Button skinner's variant, not a dropdown template
     dd._hdgrMenuButton      = true
+    dd.menuMixin            = HDG.MenuGround   -- DropdownButtonMixin:CreateDefaultRootMenuDescription reads it
     dd._hdgrMulti           = spec.multi == true
     dd._hdgrSelectionPrefix = spec.selectionPrefix
     dd._hdgrPlaceholder     = spec.placeholder
-    _layoutMenuButton(dd, spec.font)
+    _layoutMenuButton(dd)
     HDG.Theme:Register(dd, "Button", { active = false })
     if dd._hdgrMulti then
         dd.RefreshIntrinsicWidth = function(btn)
@@ -1434,6 +1545,7 @@ local function buildMenuButton(parent, spec)
         dd:RegisterCallback(_G.DropdownButtonMixin.Event.OnMenuOpen,  function(owner) owner:SetButtonState("PUSHED", true) end, dd)
         dd:RegisterCallback(_G.DropdownButtonMixin.Event.OnMenuClose, function(owner)
             owner:SetButtonState("NORMAL")
+            owner._hdgrFind = ""
             _setEmptyMenu(owner, _regenerateMenu)   -- the closed menu's rows go
         end, dd)
     end
@@ -1522,6 +1634,149 @@ local function buildDropdown(parent, spec)
     return dd
 end
 
+-- ===== Set button: opens a bar of menus somewhere else ======================
+-- The Decor screen's What, From and Looks. A menu button to look at, but its click opens a
+-- bar of menus over the picture: open, it wears the gold frame, and once the bar is known
+-- (SetLinkTarget) a gold line runs from it to the bar.
+local SET_BOX_OUTSET = 4
+local SET_LINK_RISE  = 2    -- over the button: the bar is short, and a line under the button would pass below it
+local SET_LINK_LIFT  = 30   -- over the panels between the button and the bar
+local function buildSetButton(parent, spec)
+    local btn = HDG.UI:Button(parent, spec.text, spec.font)
+    btn._hdgrVariant = "tertiary"
+    _layoutMenuButton(btn)
+    HDG.Theme:Register(btn, "Button", { active = false })
+    btn._box = HDG.Gilt.Box(btn, SET_BOX_OUTSET)
+    btn._box:Hide()
+    function btn:SetLinkTarget(target)
+        self._link = HDG.Gilt.Link(self, target, SET_LINK_RISE, SET_LINK_LIFT)
+        self._link:SetShown(self._isOpen)
+    end
+    btn._isOpen = false
+    return btn
+end
+
+local function dispatchSetButton(widget, values)
+    if values.count ~= nil then _paintMenuCount(widget, values.count) end
+    if values.open == nil then return end
+    widget._isOpen = values.open
+    widget:SetActive(values.open)
+    widget._box:SetShown(values.open)
+    if widget._link then widget._link:SetShown(values.open) end   -- exception(nullable): linked when the screen's controller wires, after the first push
+end
+
+HDG.WidgetTypes:Register("setButton", {
+    build = buildSetButton,
+    dispatch = { fields = { "open", "count" }, push = dispatchSetButton },
+    input = { events = { OnClick = true } },
+    destroy = destroyWidget,
+    specFields = { "text", "font" },
+})
+
+-- ===== Glyph button: a small picture of what it switches to ==================
+-- Drawn from plain rectangles, so it takes the scheme's colour like the text beside it.
+--   names     three lines
+--   pictures  four squares
+local GLYPHS = {
+    names    = { { -6, 4, 12, 2 }, { -6, -1, 12, 2 }, { -6, -6, 12, 2 } },
+    pictures = { { -6, 1, 5, 5 }, { 1, 1, 5, 5 }, { -6, -6, 5, 5 }, { 1, -6, 5, 5 } },
+}
+HDG.WidgetTypes:Register("glyphButton", {
+    build = function(parent, spec)
+        local btn = HDG.UI:Button(parent, "", "small")   -- it shows no words, but every HDG button carries a font
+        btn._hdgrVariant = "tertiary"
+        local bits = {}
+        for i, r in ipairs(GLYPHS[spec.glyph]) do
+            local bit = btn:CreateTexture(nil, "OVERLAY")
+            bit:SetSize(r[3], r[4])
+            bit:SetPoint("BOTTOMLEFT", btn, "CENTER", r[1], r[2])
+            HDG.Theme:Register(bit, "Glyph", { active = false })
+            bits[i] = bit
+        end
+        btn._bits = bits
+        return btn
+    end,
+    dispatch = { fields = { "active" }, push = function(widget, values)
+        dispatchButton(widget, values)
+        for _, bit in ipairs(widget._bits) do HDG.Theme:SetState(bit, { active = values.active == true }) end
+    end },
+    skin = "Button",
+    input = { events = { OnClick = true } },
+    destroy = destroyWidget,
+    requiresFont = function() return false end,
+    checkSpec = function(spec)
+        if not GLYPHS[spec.glyph] then return ("glyph %q is not drawn"):format(tostring(spec.glyph)) end
+    end,
+    specFields = { "glyph" },
+})
+
+-- ===== Backing: the ground a section's widgets stand on ======================
+-- Declared in an overlay section (layout = "fill") beside the section it backs. It sits
+-- under its panel, so everything else in the panel draws over it; the panel itself is
+-- `skin = "Bare"` and has a `level` that leaves room below.
+--   panel    a panel's own stone, under the other looks
+--   block    the sunken box round the Decor filters; `active` lights its edge
+--   plaque   the board under the large picture
+--   picture  the carved corners over the large picture, and the shade its name reads on
+--   gilt     the gold frame round the open bar of menus
+local PICTURE_SHADE_H, PICTURE_SHADE_A = 230, 0.8
+
+local function _halfScaleArt(frame, layer)
+    local holder = CreateFrame("Frame", nil, frame)
+    holder:SetScale(0.5)   -- the game draws both wooden frames at twice the width wanted here
+    holder:SetAllPoints(frame)
+    holder:SetFrameLevel(frame:GetFrameLevel())   -- under the panel, as its backing is
+    local tex = holder:CreateTexture(nil, layer)
+    tex:SetAllPoints()
+    return tex
+end
+
+local BACKING_DEPTH = { panel = 2 }   -- levels under the panel; 1 for every other look
+local BACKINGS = {
+    panel  = function(frame) HDG.Theme:Register(frame, "Frame") end,
+    block  = function(frame) HDG.Theme:Register(frame, "FilterBlock", { active = false }) end,
+    plaque = function(frame)
+        -- The edge in full, and the face over it a pixel in: what the face leaves bare is the border.
+        frame._edge = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+        frame._edge:SetAllPoints()
+        HDG.UI.RoundedFill(frame._edge)
+        frame._face = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+        frame._face:SetPoint("TOPLEFT", 1, -1)
+        frame._face:SetPoint("BOTTOMRIGHT", -1, 1)
+        HDG.UI.RoundedFill(frame._face)
+        frame._wood = _halfScaleArt(frame, "BORDER")
+        HDG.Theme:Register(frame, "Plaque")
+    end,
+    picture = function(frame)
+        local shade = frame:CreateTexture(nil, "BACKGROUND")
+        shade:SetPoint("TOPLEFT")
+        shade:SetPoint("TOPRIGHT")
+        shade:SetHeight(PICTURE_SHADE_H)
+        shade:SetTexture("Interface\\Buttons\\WHITE8X8")
+        shade:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, PICTURE_SHADE_A))   -- scheme-invariant: a shade over whatever background is picked
+        HDG.Theme:Register(_halfScaleArt(frame, "BORDER"), "PictureFrame")
+    end,
+    gilt   = function(frame)
+        HDG.UI.ToneTexture(HDG.Gilt.Ground(frame), "surface.sunken")
+        HDG.Gilt.Box(frame, 0)
+    end,
+}
+HDG.WidgetTypes:Register("backing", {
+    build = function(parent, spec)
+        local frame = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+        frame:SetFrameLevel(math.max(0, parent:GetFrameLevel() - (BACKING_DEPTH[spec.look] or 1)))
+        BACKINGS[spec.look](frame)
+        return frame
+    end,
+    dispatch = { fields = { "active" }, push = function(widget, values)
+        HDG.Theme:SetState(widget, { active = values.active == true })
+    end },
+    checkSpec = function(spec)
+        if not BACKINGS[spec.look] then return ("look %q is not a backing"):format(tostring(spec.look)) end
+    end,
+    specFields = { "look" },
+})
+
 -- Find the menu item whose value matches `current` and return its display
 -- text. Used only by the Filter variant -- Style1 and Style2 auto-render via
 -- DropdownSelectionTextMixin and don't need the manual lookup.
@@ -1590,11 +1845,10 @@ local function _dispatchMenuButton(widget, values)
         if n == widget._hdgrCount then return end
         widget._hdgrCount = n
         widget:SetActive(n > 0)
-        widget._caret:SetShown(n == 0)
-        widget._count:SetShown(n > 0)
-        widget._count:SetText(n)
+        _paintMenuCount(widget, n)
         return
     end
+    if values.text then return widget:SetText(values.text) end   -- exception(optional): a menu of several choices names its own button (binding.text)
     local label = resolveFilterLabel(values.menu, values.current) or widget._hdgrPlaceholder   -- exception(nullable): nothing picked shows the placeholder
     widget:SetText((widget._hdgrSelectionPrefix or "") .. label)   -- exception(optional): spec.selectionPrefix optional
 end
@@ -1639,28 +1893,7 @@ end
 -- Widget knows nothing about catalog/dye state; dispatcher resolves itemID at widget seam
 -- (keeps selectors pure per spec section 4).
 
--- Cover-fit a background atlas to `frame` preserving the atlas's native aspect ratio:
--- scale to the larger axis so the pane is fully covered, anchor centered, let the frame
--- clip the overflow. SetAllPoints would stretch + distort the landscape housing atlases.
--- Scale-to-cover: oversize the texture so it fills the frame (aspect preserved);
--- the frame's SetClipsChildren crops the overflow. Centered.
-local function _fitCoverSize(tex, frame, tw, th)
-    local fw, fh = frame:GetWidth(), frame:GetHeight()
-    if fw <= 0 or fh <= 0 then return end  -- exception(boundary): pre-layout; OnSizeChanged re-fits
-    local scale = math.max(fw / tw, fh / th)
-    tex:SetSize(tw * scale, th * scale)
-    tex:ClearAllPoints()
-    tex:SetPoint("CENTER")
-end
-
-local LOGO_BG_SIZE = 400   -- textures/Vamoose_HDG_400.tga is 400x400
-local function _fitCoverAtlas(tex, frame, atlasName)
-    if atlasName == "__logo__" then return _fitCoverSize(tex, frame, LOGO_BG_SIZE, LOGO_BG_SIZE) end
-    local info = C_Texture.GetAtlasInfo(atlasName)  -- exception(boundary): nil on unknown atlas (patch removal)
-    if not info then return end
-    _fitCoverSize(tex, frame, info.width, info.height)
-end
-
+local MODEL_CONTROLS_BOTTOM = 8
 local function buildModelPreview(parent, spec)
     local showControls   = spec.showControls
     local showCorbels    = spec.showCorbels
@@ -1687,17 +1920,7 @@ local function buildModelPreview(parent, spec)
         bgTex:SetAtlas("catalog-list-preview-bg")
     end
 
-    -- Configurable background atlas (decor preview-bg dropdown). Sits above bgTile;
-    -- hidden until a non-"default" atlas is picked, so the dark tile shows by default.
-    if spec.configurableBg then
-        local bgAtlas = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-        bgAtlas:Hide()
-        frame._bgAtlas = bgAtlas
-        frame:SetClipsChildren(true)  -- crop the cover-fit overflow to the pane bounds
-        frame:HookScript("OnSizeChanged", function(self)
-            if self._bgAtlasName then _fitCoverAtlas(self._bgAtlas, self, self._bgAtlasName) end
-        end)
-    end
+    if spec.configurableBg then HDG.PreviewGround.Attach(frame) end   -- exception(optional): only the Decor picture has a choice of backgrounds
 
     -- PanningModelSceneMixinTemplate: left-drag rotate, right-drag pan, scroll zoom.
     local modelScene = CreateFrame("ModelScene", nil, frame, "PanningModelSceneMixinTemplate")
@@ -1705,6 +1928,24 @@ local function buildModelPreview(parent, spec)
     modelScene:SetPoint("BOTTOMRIGHT", -insets.right, insets.bottom)
     modelScene:Hide()
     frame.modelScene = modelScene
+    if spec.fit then   -- exception(optional): fit in modelPreview's specFields; absent = the scene's own camera
+        HDG.ModelFit.Attach(modelScene, spec.fit.width, spec.fit.height)
+        -- The reset button puts the scene's own camera back, so the fit is asked for again.
+        modelScene:SetResetCallback(function(scene) HDG.ModelFit.Watch(scene, scene:GetActorByTag("decor")) end)
+    end
+
+    -- Where the scene stands inside the pane: a pane that boards and names draw over
+    -- moves it as they grow (binding.sceneEdges), and its controls stay under it.
+    local function _placeControls(bottom)
+        if frame.controls then frame.controls:SetPoint("BOTTOM", frame, "BOTTOM", 0, bottom) end   -- exception(optional): spec.showControls
+    end
+    function frame:SetSceneEdges(edges)
+        if self._sceneEdges == edges then return end
+        self._sceneEdges = edges
+        modelScene:SetPoint("TOPLEFT", insets.left, -edges.top)
+        modelScene:SetPoint("BOTTOMRIGHT", -insets.right, edges.bottom)
+        _placeControls(edges.controls)
+    end
 
     -- ModelSceneControlFrameTemplate is a Blizzard SharedXML template: either the
     -- client has it or the whole preview is broken, and that is a load-time fact
@@ -1713,10 +1954,10 @@ local function buildModelPreview(parent, spec)
     -- controls that nobody can explain.
     if showControls then
         local ctrl = CreateFrame("Frame", nil, frame, "ModelSceneControlFrameTemplate")
-        ctrl:SetPoint("BOTTOM", frame, "BOTTOM", 0, 8)
         ctrl:SetModelScene(modelScene)
         ctrl:Hide()
         frame.controls = ctrl
+        _placeControls(MODEL_CONTROLS_BOTTOM)
     end
 
     -- Decorative corbels: matches Blizzard housing chrome. Pure cosmetic.
@@ -1790,24 +2031,12 @@ local function buildModelPreview(parent, spec)
         _installInvertedPitchHook(camera)
     end
 
-    -- Pet path. A pet card scene has no "decor" actor, and a pet has no asset
-    -- fileID -- its model comes from a creature displayID. Same two calls
-    -- Blizzard's own housing pet grid makes.
-    -- Returns false when the scene has no pet actor, so the caller can drop to the
-    -- 2D fallback instead of showing an empty stage. Silently returning left the
-    -- pane blank -- no model, no icon, no "Preview unavailable".
-    local function _pointActorAtPet(displayID)
-        local actor = modelScene.GetActorByTag and modelScene:GetActorByTag("unwrapped")
-        if not actor then return false end   -- exception(boundary): scene shape is Blizzard's
-        actor:SetModelByCreatureDisplayID(displayID, true)
-        return true
-    end
-
     local function _pointActorAtAsset(asset, dyes)
         local actor = modelScene.GetActorByTag and modelScene:GetActorByTag("decor")
         if not actor then return end
-        actor:SetPreferModelCollisionBounds(true)
+        actor:SetPreferModelCollisionBounds(not spec.fit)   -- a fitted model is measured by what is drawn
         actor:SetModelByFileID(asset)
+        if spec.fit then HDG.ModelFit.Watch(modelScene, actor) end   -- exception(optional): fit in modelPreview's specFields
         -- exception(boundary): SetGradientMaskWithDyes absent on non-dyeable actors
         if dyes and actor.SetGradientMaskWithDyes then
             actor:SetGradientMaskWithDyes(dyes[0], dyes[1], dyes[2])
@@ -1819,8 +2048,8 @@ local function buildModelPreview(parent, spec)
     -- failure (caller drops to 2D fallback).
     local function _try3DLoad(info, dyes)
         local sceneID = info.uiModelSceneID or GetDefaultSceneID()
-        -- No scene and no declared fallback is a real state (a species Blizzard has
-        -- no card scene for), not an error -- hand it to the 2D path unremarked.
+        -- No scene and no declared fallback is a real state, not an error -- hand it
+        -- to the 2D path unremarked.
         if not sceneID then return false end
         -- ASK before calling, rather than catching the throw. TransitionToModelSceneID
         -- indexes what GetModelSceneInfoByID returns, so an id the client does not
@@ -1839,11 +2068,7 @@ local function buildModelPreview(parent, spec)
             _G.CAMERA_MODIFICATION_TYPE_DISCARD,
             true)
         _enable3DCameraPitch()
-        if info.petDisplayID then
-            if not _pointActorAtPet(info.petDisplayID) then return false end
-        else
-            _pointActorAtAsset(info.asset, dyes)
-        end
+        _pointActorAtAsset(info.asset, dyes)
         modelScene:Show()
         if frame.controls then frame.controls:Show() end
         return true
@@ -1885,9 +2110,7 @@ local function buildModelPreview(parent, spec)
             placeholder:Show()
             return
         end
-        -- A pet has no `asset` fileID -- its model comes from a creature displayID
-        -- -- so either key admits the 3D path.
-        if (info.asset or info.petDisplayID) and _try3DLoad(info, dyes) then return end
+        if info.asset and _try3DLoad(info, dyes) then return end
         _show2DFallback(info)
     end
 
@@ -1908,41 +2131,8 @@ local function dispatchModelPreview(widget, values)
     if itemID and values.variantKey and HDG.HousingCatalogObserver and HDG.HousingCatalogObserver.GetVariantDyes then  -- exception(boundary): optional module / not yet built; resolved at widget seam for selector purity
         dyes = HDG.HousingCatalogObserver:GetVariantDyes(itemID, values.variantKey)
     end
-    -- Pets browser: binds speciesID instead of itemID. Resolved at the widget seam
-    -- via PetObserver for the same reason itemID is -- the live read stays behind a
-    -- module boundary so the selector supplying speciesID stays pure.
-    if not info and values.speciesID then
-        info = HDG.PetObserver:Resolve(values.speciesID)  -- exception(nullable): unowned / non-attachable species
-    end
-    -- Configurable preview background (decor-browser dropdown): apply the chosen
-    -- atlas over the dark bgTile; "default"/nil hides the override so the tile shows.
-    if widget._bgAtlas then
-        local bg = values.bg
-        if bg == "black" then
-            widget._bgAtlas:SetColorTexture(0, 0, 0, 1)  -- plain fill: no aspect ratio, fill the pane
-            widget._bgAtlas:ClearAllPoints()
-            widget._bgAtlas:SetAllPoints()
-            widget._bgAtlasName = nil
-            widget._bgAtlas:Show()
-        elseif bg == "logo" then
-            -- Vamoose emblem (textures/Vamoose_HDG_400, on black). Fills the pane via the
-            -- same scale-to-cover as the atlas backgrounds; sentinel "__logo__" so the
-            -- OnSizeChanged hook re-fits it. SetTexCoord resets any prior atlas texcoords.
-            widget._bgAtlas:SetTexture("Interface\\AddOns\\HousingDecorGuide\\textures\\Vamoose_HDG_400")
-            widget._bgAtlas:SetTexCoord(0, 1, 0, 1)
-            widget._bgAtlasName = "__logo__"
-            _fitCoverAtlas(widget._bgAtlas, widget, "__logo__")
-            widget._bgAtlas:Show()
-        elseif bg and bg ~= "" and bg ~= "default" then
-            widget._bgAtlas:SetAtlas(bg)
-            widget._bgAtlasName = bg
-            _fitCoverAtlas(widget._bgAtlas, widget, bg)
-            widget._bgAtlas:Show()
-        else
-            widget._bgAtlasName = nil
-            widget._bgAtlas:Hide()
-        end
-    end
+    if widget._ground then HDG.PreviewGround.Paint(widget, values.bg) end   -- exception(optional): spec.configurableBg
+    if values.sceneEdges then widget:SetSceneEdges(values.sceneEdges) end   -- exception(optional): only a pane with boards over it binds sceneEdges
     widget:LoadPreviewInfo(info, dyes)
 end
 
@@ -1957,548 +2147,21 @@ local function checkModelPreviewSpec(spec)
     for side in pairs(INSET_SIDES) do
         if type(insets[side]) ~= "number" then return ("sceneInsets.%s must be a number"):format(side) end
     end
+    if spec.fit and not (type(spec.fit.width) == "number" and type(spec.fit.height) == "number") then   -- exception(optional): fit in modelPreview's specFields
+        return "fit takes { width, height }, shares of the scene"
+    end
 end
 
 HDG.WidgetTypes:Register("modelPreview", {
     build    = function(parent, spec) return buildModelPreview(parent, spec) end,
-    -- speciesID: the Pets browser's binding. Everything else (registered-scene
-    -- transition, orbit camera, inverted pitch, backgrounds, 2D fallback) is shared
-    -- with decor -- the pet path differs in three calls, so it branches rather than
-    -- cloning the widget.
-    dispatch = { fields = { "itemID", "variantKey", "bg", "speciesID" }, push = dispatchModelPreview },
+    dispatch = { fields = { "itemID", "variantKey", "bg", "sceneEdges" }, push = dispatchModelPreview },
     -- No skin: atlas bg owns the chrome; theme tinting would fight catalog-list atlas.
     requiresFont = function() return false end,
     checkSpec = checkModelPreviewSpec,
     destroy = destroyWidget,
     specFields = { "showControls", "showCorbels", "showAtlas", "bgTile",
-                   "sceneInsets", "placeholder", "defaultSceneID", "configurableBg" },
+                   "sceneInsets", "placeholder", "defaultSceneID", "configurableBg", "fit" },
 })
-
--- ============================================================================
--- petScene: the Menagerie's composed preview (spec rulings 11/12; probe Phase D).
--- DELIBERATELY simpler than modelPreview: fixed camera set once, actors CREATED,
--- TransitionToModelSceneID never called -- which is exactly what sidesteps both
--- recorded camera traps (MAINTAIN compounding; per-species authored framing).
--- Up to three actors: decor by fileID (bbox-top seats the pet -- decor is static,
--- so unlike a creature's its bbox is trustworthy), pet by displayID, the player
--- via SetModelByUnit. Actors persist for the widget's life and only re-point
--- when their model key changes; async loads all funnel into _seatAndFrame,
--- which reads current state -- so paint is idempotent and racing loads converge.
--- ============================================================================
-local SCENE_SEAT_LIFT = 0    -- Phase C seat-point data replaces this per-decor
-
--- The stage's FOV (SetCameraFieldOfView 0.75) is HORIZONTAL: screenshots put
--- the plinth's 1.30-unit width at ~665 px per unit of tan on a 524 px stage,
--- which is 524 / (2 tan 0.375) exactly. The vertical half-angle follows from
--- the frame's aspect, and the frame is `width = "fill"` -- wider on the Decor
--- tab than in the Menagerie -- so the aspect is read at frame time, not assumed.
-local SCENE_TAN_HALF_FOV = math.tan(0.75 / 2)
--- How much of the frame a decor composition fills. Vertical is the tight axis
--- on a 524x300 stage, and the shot exists to show PROPORTION -- a pet on a
--- thing, with air around the pair -- so at 0.6 the decor's base and the pet's
--- crown each sit a fifth of a frame from the edge. Filling it (the old
--- content x 2.6) put the crown on the edge and cropped the dog's ears (2026-08-27).
-local SCENE_FILL_V, SCENE_FILL_H = 0.6, 0.7
--- The decor is framed with THIS much room above it for a pet, every time, so
--- the plinth is the same size and in the same place on every card and a pet's
--- size reads against it (owner ruling 2026-08-27: a camera that refits each
--- pet destroys the comparison the shot exists to make). 1.4 is the 75th-
--- percentile shipped pet height; a rendered idle taller than the envelope
--- pushes the camera back rather than cropping to talons (Albino Buzzard).
-local SCENE_PET_ENVELOPE = 1.4
-
--- The pet's RENDERED extent, scene units, relative to its rendered origin. The
--- runtime box of a loaded actor is the Stand animation's bounds (it equals
--- CreatureModelData.GeoBox, verified), i.e. what is on screen -- a reared eel
--- is 1.78 tall where its bind-pose mesh, which is what the shipped height
--- measures, is 0.61, and a chimaeraling's idle is twice its crouch. That box
--- also carries every hover, so no family guess about who floats is needed.
--- Nil until the model streams, and nil for a TRAVELLING idle: a box taller
--- than PET_IDLE_TRAVEL_CAP x the mesh is the volume the pet jumps through
--- (Gill'dan reads 10x; the six pets checked 2026-08-27 all sit under 3.2x),
--- and framing that makes the pet a speck -- the mesh height stands in.
-local PET_IDLE_TRAVEL_CAP = 4
-local function _petIdleExtent(widget, spec, meshH)
-    local pet = widget._petActor
-    if not pet then return nil end   -- exception(nullable): a species with no display renders the 2D fallback, no actor
-    local _, minY, minZ, _, maxY, maxZ = pet:GetActiveBoundingBox()
-    if not minZ then return nil end   -- exception(boundary): box unread until the model streams; the load callback re-frames
-    local sc = spec.petScale
-    if (maxZ - minZ) * sc > PET_IDLE_TRAVEL_CAP * meshH then return nil end
-    return minZ * sc, maxZ * sc, (maxY - minY) * sc
-end
-
-local function _sceneCamera(widget, topZ, originZ, spec)
-    -- Frame what is RENDERED: the idle's extent once the model has streamed,
-    -- the shipped bind-pose height until then, both standing on the rendered
-    -- origin. The pet's size itself comes from SetRequestedScale in the paint.
-    local meshH = spec.petHeight or 0.9  -- exception(nullable): SizeDB miss; median pet frames fine
-    local idleBottom, idleTop, idleWidth = _petIdleExtent(widget, spec, meshH)
-    local petTop    = originZ + (idleTop or meshH)
-    local petBottom = originZ + (idleBottom or 0)
-    local petWidth  = idleWidth or spec.petGirth
-    if spec.withYou then
-        -- Your character is the ruler here (2.24 tall) and this framing was
-        -- approved as it stands: aim at 42% of the stack, 2.6x back. Distance
-        -- also frames width -- snakes are 0.1 tall and 3 long.
-        local content = math.max(topZ, petTop, 2.6)
-        widget._scene:SetCameraPosition(
-            math.max(content * 2.6, petWidth * 0.8, 1.5), 0, content * 0.42)
-        return
-    end
-    -- Decor composition: frame the decor from its base (the plinth's is 0.18
-    -- below its origin) to its top plus the pet envelope -- a FIXED span per
-    -- decor -- widened only when the pet overruns it in height or width (the
-    -- bed is 1.86 across; a snake outreaches any decor). Aim at the middle.
-    local w, h = widget:GetWidth(), widget:GetHeight()
-    if w == 0 or h == 0 then return end   -- exception(boundary): frame geometry unset before first layout; every load callback re-frames
-    local bottom = math.min(widget._decorBottomZ, petBottom)
-    local top    = math.max(topZ + SCENE_PET_ENVELOPE, petTop)
-    local dist = math.max(
-        (top - bottom) / (2 * SCENE_TAN_HALF_FOV * (h / w) * SCENE_FILL_V),
-        math.max(widget._decorWidth, petWidth) / (2 * SCENE_TAN_HALF_FOV * SCENE_FILL_H),
-        1.5)
-    widget._scene:SetCameraPosition(dist, 0, (top + bottom) / 2)
-end
-
--- Seat + frame from CURRENT widget state; every async load funnels here and the
--- last one wins, so out-of-order streaming converges without tokens. A nil
--- _decorTopZ means the decor is still streaming -- its own load callback
--- re-enters when the box is readable.
--- Alone = PORTRAIT via Blizzard's FULL card recipe, composed = TRUE SCALE.
--- The portrait needs BOTH halves of what ApplyFromModelSceneActorInfo does:
--- SetNormalizedScaleAggressiveness(1) (fit the runtime box -- which sees
--- animation travel and hover, everything offline data cannot) AND
--- SetUseCenterForOrigin (re-origin the model to its box CENTER). The first
--- attempt shipped only the first half and a snake whose travel-box extends
--- off-origin normalized fine but sat OUTSIDE the camera -- the "blank stage".
--- Centered + normalized, every species lands mid-frame at the same fill.
--- True scale (our photo-verified chain) stays for the decor/You compositions,
--- where relative size is the point (ruling 13).
-local PORTRAIT_DIST = 3.4   -- frames the mixin's 2.118 reference box with margin
-
-local function _sceneIsPortrait(spec)
-    return not spec.decor and not spec.withYou
-end
-
--- ===== portrait orbit (portrait ONLY, deliberately) =========================
--- Spin / zoom exist while the pet stands alone and NOWHERE else. Once the
--- bed, the plinth or your own character is in shot, the framing IS the
--- information -- the whole point of the composed view is true relative scale --
--- and a camera the player has moved quietly destroys the comparison the shot
--- exists to make. So the controls live behind _sceneIsPortrait and the view
--- resets whenever the selection or the composition changes.
---
--- The ACTOR yaws; the camera does not orbit. Lighting is set in world space, so
--- orbiting swings the pet through its own shadow, while yawing keeps the key
--- light on the viewer's side. SetYaw is 0 = facing camera (verified).
-local PORTRAIT_ZOOM_MIN, PORTRAIT_ZOOM_MAX = 1.6, 8.0
--- Elevation stops short of overhead. At the poles the look-at degenerates (the
--- camera is directly above the subject with no meaningful horizon) and the model
--- spins on the spot; 75 degrees gives a steep top-down without reaching it.
-local PORTRAIT_ELEV_MAX = math.rad(75)
-
-local function _applyPortraitView(widget)
-    local v = widget._portrait
-    -- The subject never moves: it stands at the origin and turns on the spot.
-    -- Sliding the ACTOR was the right-drag pan, and it is gone (2026-08-27) --
-    -- decor's drag moves the camera, and so does this.
-    if widget._petActor then
-        widget._petActor:SetPosition(0, 0, 0)
-        widget._petActor:SetYaw(v.yaw)
-    end
-    -- The camera rides a circle in the XZ plane CENTRED ON THE ORIGIN, because
-    -- that is where the subject is -- Blizzard's own note on
-    -- SetCameraOrientationByYawPitchRoll reads "yaw=PI = face -X (toward model at
-    -- origin)". Pivoting on half the pet's height instead pushed every model
-    -- down the frame by exactly that much (2026-08-27: a 1.82 pet lost its legs,
-    -- a 0.29 pet barely moved), which is the measurement that proves the subject
-    -- is centred on the origin and not standing on it.
-    --
-    -- PITCH IS +elev, not -elev. The sign is not documented and was settled by
-    -- observation: -elev was in place when a vertical drag slid the pet through
-    -- the frame instead of orbiting it, which is the camera looking the wrong way
-    -- as it rises. If this ever reads as sliding again, the sign is the first
-    -- thing to flip -- it is the only unverified term here.
-    local ce, se = math.cos(v.elev), math.sin(v.elev)
-    widget._scene:SetCameraPosition(v.dist * ce, 0, v.dist * se)
-    widget._scene:SetCameraOrientationByYawPitchRoll(math.pi, v.elev, 0)
-end
-
-local function _resetPortraitView(widget)
-    widget._portrait = { yaw = 0, elev = 0, dist = PORTRAIT_DIST }
-end
-
--- ONE zoom step, so the wheel and the zoom buttons cannot drift apart. delta is
--- Blizzard's wheel convention (+1 in, -1 out), which is also what the control
--- frame's zoom buttons send -- they call the scene's OnMouseWheel with their own
--- increment rather than having a zoom path of their own.
-local function _portraitZoom(widget, delta)
-    local v = widget._portrait
-    v.dist = math.max(PORTRAIT_ZOOM_MIN,
-             math.min(PORTRAIT_ZOOM_MAX, v.dist - delta * (v.dist * 0.12)))
-    _applyPortraitView(widget)
-end
-
--- ===== decor's control row, driven by this stage's camera ===================
--- The five buttons under the decor preview are Blizzard's
--- ModelSceneControlFrameTemplate, and they talk to whatever object you hand
--- SetModelScene: zoom calls scene:OnMouseWheel, rotate calls
--- scene:AdjustCameraYaw / StopCameraYaw, reset calls scene:Reset, and
--- UpdateLayout asks scene:GetActiveCamera():GetZoomAvailable() before it will
--- even show the zoom pair.
---
--- Our ModelScene answers none of those: it is NoCameraControl with hand-built
--- actors and no activeCamera, DELIBERATELY -- that is the Phase D ruling
--- (2026-08-24, owner-verified) that sidesteps the MAINTAIN-compounding and
--- per-species-framing traps. So the buttons get a scene-SHAPED object instead,
--- and Blizzard's own button code runs unmodified against it. No hooks, no
--- overridden mixin methods, and the row behaves exactly as it does under decor.
-local _ZOOM_AVAILABLE = { GetZoomAvailable = function() return true end }
-
--- One tick function for every stage, so holding a rotate button does not build a
--- closure per press. The step and the stage both ride the control frame, which
--- makes "stop" a single act: detach the script.
-local function _yawTick(ctrl)
-    local widget = ctrl._stage
-    widget._portrait.yaw = widget._portrait.yaw + ctrl._yawStep
-    _applyPortraitView(widget)
-end
-
-local function _portraitControlShim(widget, ctrl)
-    return {
-        GetActiveCamera = function() return _ZOOM_AVAILABLE end,
-        OnMouseWheel    = function(_, delta) _portraitZoom(widget, delta) end,
-        -- Rotate is press-and-hold: Blizzard's button sets a direction on mouse
-        -- down and clears it on mouse up, and the SCENE is expected to apply it
-        -- every frame. The ticker is attached for exactly as long as the button
-        -- is held -- an OnUpdate that runs while nothing is rotating is work for
-        -- no one, and a step left set behind a hidden row would resume spinning
-        -- the moment the row came back.
-        AdjustCameraYaw = function(_, direction, increment)
-            ctrl._yawStep = (direction == "left" and -1 or 1) * (increment or 0.05)
-            ctrl:SetScript("OnUpdate", _yawTick)
-        end,
-        StopCameraYaw   = function() ctrl:SetScript("OnUpdate", nil) end,
-        Reset           = function()
-            _resetPortraitView(widget)
-            _applyPortraitView(widget)
-        end,
-    }
-end
-
-local function _buildPortraitControls(widget)
-    -- ModelSceneControlFrameTemplate is Blizzard SharedXML, the same frame the
-    -- decor preview builds. Strict: a client without it should error on the
-    -- first build rather than quietly produce a stage with no controls.
-    local ctrl = CreateFrame("Frame", nil, widget, "ModelSceneControlFrameTemplate")
-    ctrl._stage = widget
-    ctrl:SetPoint("BOTTOM", widget, "BOTTOM", 0, 8)   -- where decor puts it
-    ctrl:SetModelScene(_portraitControlShim(widget, ctrl))
-    -- A release that lands off the button never reaches OnMouseUp (the recorded
-    -- gotcha), and neither does a row hidden mid-hold. Hiding is therefore the
-    -- backstop stop, and every path that ends a rotation goes through it.
-    ctrl:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
-    ctrl:Hide()
-    return ctrl
-end
-
--- Controls belong to the PORTRAIT and nothing else: once the bed, the plinth or
--- your character is in shot the framing is the information, so there is nothing
--- for a player to adjust and no button offering to.
-local function _syncPortraitControls(widget)
-    if not widget._controls then return end   -- exception(nullable): template absent on this client
-    local spec = widget._sceneSpec  -- exception(nullable): nothing selected
-    widget._controls:SetShown(spec ~= nil and _sceneIsPortrait(spec))
-end
-
-local function _seatAndFrame(widget)
-    local spec = widget._sceneSpec
-    if not spec then return end        -- exception(nullable): late load callback after deselect
-    local topZ = widget._decorTopZ
-    if not topZ then return end
-    if _sceneIsPortrait(spec) then
-        _applyPortraitView(widget)
-        return
-    end
-    -- The SEAT is not always the box top. A bounding box has no idea where a
-    -- bed's cushion is -- its top is the crown of the backrest -- so a per-decor
-    -- seat wins where we have one, and the box top stands in where we do not
-    -- (right for flat-topped decor: the plinth's mesh ends at its box top).
-    local seatZ = widget._seatOverride                      -- exception(nullable): /hdg petseat calibration only
-             or (spec.decor and spec.decor.seatZ)           -- exception(nullable): decor with no eyeballed seat yet
-             or topZ
-    local originZ = seatZ + spec.petLift + SCENE_SEAT_LIFT   -- where the model origin renders, scene units
-    if widget._petActor then
-        -- petLift grounds hovering meshes: fliers are authored above their
-        -- origin and render out of frame without it (Amberglow Stinger).
-        --
-        -- DIVIDED BY THE PET'S SCALE. An actor's position is applied in its own
-        -- scaled frame -- the engine renders the origin at z x GetScale(), not
-        -- at z -- so a seat in scene units has to be handed over pre-divided or
-        -- a 0.3-scale pet lands at a third of the height it was given. That was
-        -- the "seated pet sinks / floats" bug: three pets at three scales, all
-        -- back-projected from screenshots to origin = z x scale (docs/
-        -- HDGR_PET_SEAT_HANDOFF_2026-08-27.md), and the 1.2 once baked for the
-        -- plinth was nothing but 0.378 / 0.3001 for the one pet it was eyeballed
-        -- with. Scale-1 pets never showed it, which is why a rat on the bed
-        -- looked right and a bird on the plinth did not. VPP's size probe hit the
-        -- same wall ("SetPosition works in SCENE units which are NOT the
-        -- model-box units") without naming it.
-        widget._petActor:SetPosition(0, 0, originZ / spec.petScale)
-    end
-    _sceneCamera(widget, topZ, originZ, spec)
-end
-
--- The three actors are created ONCE per widget and re-pointed thereafter (the
--- modelPreview pattern): a repaint with an unchanged model touches nothing, so
--- reconciliation pushes never reload models or restart their particle effects.
--- Load callbacks are installed once and read current widget state only.
-local function _sceneActor(widget, slot, onLoaded)
-    local a = widget[slot]
-    if not a then
-        a = widget._scene:CreateActor(nil, "ModelSceneActorTemplate")
-        a:SetOnModelLoadedCallback(onLoaded)
-        widget[slot] = a
-    end
-    return a
-end
-
-local function dispatchPetScene(widget, values)
-    local scene = values.scene
-    widget._sceneSpec = scene
-    _syncPortraitControls(widget)
-    local keys = widget._sceneKeys
-    if not scene then
-        if keys.decor or keys.pet or keys.you then
-            keys.decor, keys.pet, keys.you = nil, nil, nil
-            for _, k in ipairs({ "_decorActor", "_petActor", "_youActor" }) do
-                if widget[k] then widget[k]:ClearModel() end
-            end
-        end
-        widget._scene:Hide()
-        widget._placeholderFs:Show()
-        return
-    end
-    widget._placeholderFs:Hide()
-    widget._scene:Show()
-
-    local decorFile = scene.decor and scene.decor.file
-    if not decorFile then
-        -- OUTSIDE the key-change branch: on the widget's very first paint
-        -- keys.decor and decorFile are both nil, the branch below is skipped,
-        -- and an uninitialized _decorTopZ left _seatAndFrame bailing -- the
-        -- first-selected pet painted unseated under the build-time camera.
-        widget._decorTopZ, widget._decorBottomZ, widget._decorWidth = 0, 0, 0
-    end
-    if keys.decor ~= decorFile then
-        keys.decor = decorFile
-        if decorFile then
-            widget._decorTopZ = nil        -- unknown until the load callback reads the box
-            local decorActor = _sceneActor(widget, "_decorActor", function(actor)
-                if widget._sceneKeys.decor then
-                    -- Nil until the model streams -- it RETURNS nil, it does not
-                    -- throw, so there was never anything for a pcall to catch.
-                    local _, minY, minZ, _, maxY, maxZ = actor:GetActiveBoundingBox()
-                    -- exception(boundary): box unread until the model streams
-                    widget._decorTopZ    = maxZ or 0.5
-                    widget._decorBottomZ = minZ or 0
-                    widget._decorWidth   = maxZ and (maxY - minY) or 1
-                    _seatAndFrame(widget)
-                end
-            end)
-            -- The render box, no collision preference: a decor M2's collision box
-            -- IS its bounding box (plinth 6023432: identical to four decimals),
-            -- and the box top is where the mesh really ends -- the seat that once
-            -- looked wrong here was the pet's scale, not this box.
-            decorActor:SetModelByFileID(decorFile)
-        elseif widget._decorActor then
-            widget._decorActor:ClearModel()
-        end
-    end
-
-    if keys.pet ~= scene.petDisplayID then
-        keys.pet = scene.petDisplayID
-        -- A new subject starts square-on. Inheriting the last pet's spin means
-        -- clicking down the list shows you a row of animals facing away.
-        _resetPortraitView(widget)
-        if scene.petDisplayID then
-            -- Blend None: a REUSED actor lerps between models, so stepping the
-            -- list morphs one species into the next (VPP DetailView's finding).
-            local pet = _sceneActor(widget, "_petActor", function(actor)
-                _seatAndFrame(widget)
-                -- The authored card kit, not raw sequence-0 looping: a created
-                -- actor restarts its idle each cycle, re-firing one-shot
-                -- emitters -- short-idle pets (334ms mote) strobe without this.
-                local spec = widget._sceneSpec
-                local kit = spec and HDG.PetObserver:CardAnimKit(spec.speciesID)
-                widget._petKit = kit   -- PlayPhase restores it when the base idle is clicked
-                if kit then actor:PlayAnimationKit(kit) end  -- exception(nullable): species without a card kit keeps the default loop
-            end)
-            pet:SetAnimationBlendOperation(Enum.ModelBlendOperation.None)
-            pet:SetModelByCreatureDisplayID(scene.petDisplayID)
-            -- NO arg2: the battle-pet display path renders at CARD scale, not
-            -- world scale (Carnivorous Lasher: 0.96 in world, ~2x the player on
-            -- the card path -- and VPP's banana exists because cards do not
-            -- convey true size). Raw load + SceneScaleDB is the verified
-            -- world-scale chain; the card KIT, not arg2, is what stops the
-            -- short-idle strobe.
-        elseif widget._petActor then
-            widget._petActor:ClearModel()
-        end
-    end
-    if widget._petActor and scene.petDisplayID then
-        -- Template-correct scale: the actor mixin applies requestedScale on load
-        -- and on change; raw SetScale fights its OnUpdate machinery. Both knobs
-        -- are dirty-checked, so flipping composition re-applies WITHOUT reload.
-        local pet = widget._petActor
-        if _sceneIsPortrait(scene) then
-            pet:SetUseCenterForOrigin(true, true, true)
-            pet:SetRequestedScale(1)
-            pet:SetNormalizedScaleAggressiveness(1)
-        else
-            pet:SetUseCenterForOrigin(false, false, false)
-            pet:SetRequestedScale(scene.petScale)
-            pet:SetNormalizedScaleAggressiveness(0)
-        end
-    end
-
-    local youOn = scene.withYou or nil
-    if keys.you ~= youOn then
-        keys.you = youOn
-        if youOn then
-            _sceneActor(widget, "_youActor", function(actor)
-                actor:SetPosition(0, 1.3, 0)   -- 1.6 cropped at the frame edge
-            end):SetModelByUnit("player")   -- verified on a created actor (probe /papro you)
-        elseif widget._youActor then
-            widget._youActor:ClearModel()
-        end
-    end
-
-    _seatAndFrame(widget)
-end
-
-local function buildPetScene(parent, spec)
-    local widget = CreateFrame("Frame", nil, parent)
-    widget._camDistance = spec.camDistance or 6
-    widget._sceneKeys = {}
-    _resetPortraitView(widget)
-    local scene = CreateFrame("ModelScene", nil, widget, "NoCameraControlModelSceneMixinTemplate")
-    scene:SetAllPoints(widget)
-    scene:EnableMouse(true)   -- opaque to the world: without this, hovering the stage tooltips units BEHIND the window
-    scene:EnableMouseWheel(true)
-    scene:SetCameraPosition(widget._camDistance, 0, 1.2)
-    scene:SetCameraOrientationByYawPitchRoll(math.pi, 0, 0)
-    scene:SetCameraFieldOfView(0.75)
-    scene:SetLightDiffuseColor(0.8, 0.8, 0.8)
-    scene:SetLightAmbientColor(0.6, 0.6, 0.6)
-    scene:SetLightPosition(1, 0, 1)
-    scene:SetLightDirection(-1, 0, -1)
-    widget._scene = scene
-    local ph = widget:CreateFontString(nil, "OVERLAY")
-    applyFontRole(ph, "body")
-    ph:SetPoint("CENTER")
-    ph:SetText(HDG.Locale:Get("MENAGERIE_PICK_A_PET"))
-    HDG.Theme:Register(ph, "TextDim")
-    widget._placeholderFs = ph
-
-    widget._controls = _buildPortraitControls(widget)
-
-    -- ===== portrait input ===================================================
-    -- Drag left/right spins, drag up/down orbits, wheel zooms -- all three inert
-    -- unless the pet is alone on the stage. There is no pan: nothing here moves
-    -- the pet off the centre of the frame.
-    local function portraitOK()
-        local cur = widget._sceneSpec  ---@diagnostic disable-line: undefined-field
-        return cur ~= nil and _sceneIsPortrait(cur)
-    end
-
-    local function onDrag(_, elapsed)
-        local x, y = GetCursorPosition()
-        local sc = widget:GetEffectiveScale()
-        local dx, dy = (x - widget._dragX) / sc, (y - widget._dragY) / sc
-        widget._dragX, widget._dragY = x, y
-        local v = widget._portrait  ---@diagnostic disable-line: undefined-field
-        -- Signs are INVERTED from the obvious reading (owner, 2026-08-26). The
-        -- stage yaws the ACTOR rather than orbiting a camera, so "drag right"
-        -- has no inherent direction -- turning the model right and swinging the
-        -- viewpoint right are opposite motions, and the model-turning reading is
-        -- the one that felt backwards in the hand. Same reasoning as the
-        -- inverted-pitch hook on modelPreview above.
-        v.yaw = v.yaw + dx * 0.012
-        v.elev = math.max(-PORTRAIT_ELEV_MAX,
-                 math.min(PORTRAIT_ELEV_MAX, v.elev + dy * 0.008))
-        _applyPortraitView(widget)
-    end
-
-    scene:SetScript("OnMouseDown", function(_, button)
-        if button ~= "LeftButton" then return end
-        if not portraitOK() then return end
-        widget._dragX, widget._dragY = GetCursorPosition()
-        widget:SetScript("OnUpdate", onDrag)
-    end)
-    -- OnMouseUp is NOT a reliable drag-end (recorded gotcha): a release outside
-    -- the frame never reaches it. OnHide and a leave both stop the drag too.
-    local function stopDrag()
-        widget:SetScript("OnUpdate", nil)
-    end
-    scene:SetScript("OnMouseUp", stopDrag)
-    scene:SetScript("OnLeave", stopDrag)
-    widget:SetScript("OnHide", stopDrag)
-
-    scene:SetScript("OnMouseWheel", function(_, delta)
-        if not portraitOK() then return end
-        _portraitZoom(widget, delta)
-    end)
-
-    -- Re-seat and re-frame from current widget state. Every async load already
-    -- funnels through the same path; this is the door in for a caller that
-    -- changed something the dispatcher cannot see -- today only /hdg petseat.
-    function widget:Reframe() _seatAndFrame(self) end
-
-    -- The controller's imperative surface (plays are NOT state):
-    function widget:PlayPhase(animID, variation)
-        local pet = self._petActor  ---@diagnostic disable-line: undefined-field
-        if HDG.Store:GetState().account.config.debug then
-            _G.print(("[HDG petscene] PlayPhase(%s, %s) actor=%s loaded=%s kit=%s"):format(
-                tostring(animID), tostring(variation), tostring(pet ~= nil),
-                tostring(pet and pet:IsLoaded()), tostring(self._petKit)))  ---@diagnostic disable-line: undefined-field
-        end
-        if not pet then return end
-        if animID == 0 and (variation or 0) == 0 and self._petKit then
-            -- Base idle clicked: restore the card kit rather than raw looping
-            -- sequence 0 -- the raw loop restarts one-shot emitters and strobes
-            -- short-idle pets (the mote), which the kit exists to prevent.
-            pet:PlayAnimationKit(self._petKit)
-            return
-        end
-        pet:StopAnimationKit()   -- the card kit owns the idle; a clicked phase takes over
-        pet:SetAnimation(animID, variation)
-    end
-    return widget
-end
-
-HDG.WidgetTypes:Register("petScene", {
-    build    = function(parent, spec) return buildPetScene(parent, spec) end,
-    dispatch = { fields = { "scene" }, push = dispatchPetScene },
-    requiresFont = function() return false end,
-    destroy  = destroyWidget,
-    specFields = { "camDistance" },
-})
-
--- The card has TWO hosts (ruling 9) and so does its stage, which means anything
--- reaching for "the" stage -- a chip click, a diagnostic dump -- has to ask which
--- one is on screen. ONE answer, here: the mapping lived in the controller and the
--- debug dump answered only for the Menagerie, so `/hdg petscene` reported "no
--- stage widget built" from the Decor tab, where the stage was in plain sight.
---
--- HDG.mainFrame, not the rootFrame handed to Wire(): that proved to be a
--- different frame whose .widgets never held the stage.
-function HDG.UI:PetStage()
-    local view = HDG.Store:GetState().account.ui.view
-    local id = view == "decor" and "petDetailPanel.stage" or "menagerieDetailPanel.stage"
-    return HDG.mainFrame and HDG.mainFrame.widgets[id]   -- exception(nullable): no frame before first open
-end
 
 HDG.WidgetTypes:Register("dropdown", {
     -- Closed window: drop the generated menu (Blizzard keeps every option's element
@@ -2511,7 +2174,7 @@ HDG.WidgetTypes:Register("dropdown", {
     end,
     build = buildDropdown,
     -- Both fields trigger GenerateMenu so the open popup repaints on external state change.
-    dispatch = { fields = { "menu", "current", "count" }, push = dispatchDropdown },
+    dispatch = { fields = { "menu", "current", "count", "text" }, push = dispatchDropdown },
     destroy = destroyWidget,
     requiresFont = function() return false end,
     checkSpec = checkDropdownSpec,
@@ -2521,6 +2184,8 @@ HDG.WidgetTypes:Register("dropdown", {
         -- variant "menu": its label font, the selectors its menu reads when it opens
         -- (rows, ticks, live counts), scroll = false
         "font", "rows", "ticks", "counts", "scroll",
+        -- its menu's width, rows side by side, and a box that narrows them (its hint)
+        "menuWidth", "columns", "find",
         "setTransient", "setConfig", "dispatch",
     },
 })
@@ -2856,7 +2521,6 @@ function HDG.UI:Checkbox(parent, labelText, font, checkSize, labelBelow, labelLe
     -- the Blizzard GameFontNormal default, which renders gold and ignores the
     -- scheme. Font role from the caller, defaulting to "body".
     applyFontToFS(label, font or "body")   -- exception(optional): font declared in checkbox specFields; absent = body
-    label:SetText(labelText)
     HDG.Theme:Register(label, "Text")
     if labelBelow then
         _stackCheckLabel(container, check, label, size)
@@ -2886,8 +2550,14 @@ function HDG.UI:Checkbox(parent, labelText, font, checkSize, labelBelow, labelLe
         end
     end
 
-    -- Click also lands on the label
-    if not labelBelow and not labelLeft then check:SetHitRectInsets(0, -label:GetStringWidth() - 8, 0, 0) end
+    -- Its words: the click lands on them too, and `width = "auto"` measures them.
+    function container:SetText(text)
+        label:SetText(text)
+        local w = _naturalTextWidth(label, text)
+        if not labelBelow and not labelLeft then check:SetHitRectInsets(0, -w - 8, 0, 0) end
+        if w > 0 then self._intrinsicWidth = math.ceil(w) + size + 8 end
+    end
+    container:SetText(labelText)
 
     -- The layout hooks a declared tooltip onto the wrapper, but the wrapper never
     -- takes the mouse -- the CheckButton does, its hit rect stretched over the
@@ -2906,6 +2576,7 @@ function HDG.UI:Checkbox(parent, labelText, font, checkSize, labelBelow, labelLe
 end
 
 local function dispatchCheckbox(widget, values)
+    if values.text ~= nil then widget:SetText(values.text) end   -- exception(optional): most tick boxes keep their spec's words
     if values.checked ~= nil and widget.SetChecked then
         widget:SetChecked(values.checked == true)
     end
@@ -2938,7 +2609,7 @@ HDG.WidgetTypes:Register("checkbox", {
         if spec.setConfig then _wireCheckboxSetConfig(widget, spec.setConfig) end
         return widget
     end,
-    dispatch = { fields = { "checked" }, push = dispatchCheckbox },
+    dispatch = { fields = { "checked", "text" }, push = dispatchCheckbox },
     -- input.events advertises the OnClick handler controllers attach.
     input    = { events = { OnClick = true } },
     destroy  = destroyWidget,
@@ -3435,7 +3106,7 @@ function HDG.UI:EditBox(parent, opts, font)
         ph:SetText(text)
         -- Wrap ONLY where there is a second line to wrap into. A single-line
         -- EditBox has none, so a placeholder longer than the box wrapped and
-        -- spilled out of the frame instead of being clipped (the Menagerie
+        -- spilled out of the frame instead of being clipped (the pet
         -- search box, 2026-08-25). Multiline boxes still wrap.
         ph:SetWordWrap(opts.multiline == true)
         ph:SetJustifyH("LEFT")
@@ -3813,13 +3484,13 @@ end
 -- lockdown or the MAIN_WINDOW_OPENING pass skips the stage entirely. Without the
 -- next-frame drain a queued reveal outlived its frame and yanked a list the
 -- player had since scrolled. Hidden lists are dropped, not scrolled: their
--- extent is stale until their view is shown. Keyed by host; the predicate
+-- extent is stale until their view is shown. Keyed by scroll box; the predicate
 -- re-resolves the row at flush time because a SetItems in between may have
 -- replaced the provider and its eds.
 local _pendingReveals, _revealFlushScheduled = {}, false
 
-function HDG.UI.QueueSelectionReveal(host, predicate)
-    _pendingReveals[host] = predicate
+function HDG.UI.QueueSelectionReveal(scrollBox, predicate)
+    _pendingReveals[scrollBox] = predicate
     if _revealFlushScheduled then return end
     _revealFlushScheduled = true
     _G.RunNextFrame(HDG.UI.FlushSelectionReveals)
@@ -3829,13 +3500,37 @@ function HDG.UI.FlushSelectionReveals()
     _revealFlushScheduled = false
     local pending = _pendingReveals
     _pendingReveals = {}
-    for host, predicate in pairs(pending) do
-        if host.scrollBox:IsVisible() then
+    for scrollBox, predicate in pairs(pending) do
+        if scrollBox:IsVisible() then
             -- AlignNearest = shortest hop, and a no-op when the row is already fully
             -- in view. noInterpolation: the row was selected by a click, the list
             -- should be there, not travelling.
-            host.scrollBox:ScrollToElementDataByPredicate(predicate, ScrollBoxConstants.AlignNearest, 0, true)
+            scrollBox:ScrollToElementDataByPredicate(predicate, ScrollBoxConstants.AlignNearest, 0, true)
         end
+    end
+end
+
+-- For a list whose rows ask what is selected while they paint (the picture grids, the Pets
+-- names), where WireStoreSelectionSync stamps it on the row instead. The returned function
+-- takes each new selection: the shown list repaints and scrolls to it, unless keepScroll. A
+-- hidden list has nothing to push when it comes back (its items did not change), so it
+-- repaints then, and scrolls only when the selection is not the one it last showed.
+-- `matches(ed, key)` must be false for a nil key.
+function HDG.UI.SelectionMarks(widget, scrollBox, matches)
+    local key, shownKey, stale
+    local function repaint(reveal)
+        stale, shownKey = false, key
+        scrollBox:ReinitializeFrames()
+        if reveal then
+            HDG.UI.QueueSelectionReveal(scrollBox, function(ed) return matches(ed, key) end)
+        end
+    end
+    widget:HookScript("OnShow", function()
+        if stale then repaint(key ~= shownKey) end
+    end)
+    return function(newKey, keepScroll)
+        key = newKey
+        if scrollBox:IsVisible() then repaint(not keepScroll) else stale = true end
     end
 end
 
@@ -4032,7 +3727,7 @@ function HDG.UI:ScrollBox(parent, opts)
             if id == self._revealedSelectionID and not _invalidationNames(invalidation, statePath) then return end
             self._revealedSelectionID = id
             if pickStates and actionType and HDG.Store:GetActionMeta(actionType).retainsScroll then return end
-            HDG.UI.QueueSelectionReveal(self, predicate)
+            HDG.UI.QueueSelectionReveal(self.scrollBox, predicate)
         end
         -- (a) Hook the provider-swap path. hooksecurefunc on the host method.
         hooksecurefunc(self, "SetItems", function() sync(nil) end)
@@ -4210,6 +3905,7 @@ HDG.WidgetTypes:Register("cardGrid", {
         local box, _bar = HDG.CardGrid:Create(parent, {
             cellKind    = spec.cellKind,
             cellSize    = spec.cellSize,
+            cellHeight  = spec.cellHeight,
             cellSpacing = spec.cellSpacing,
             rowSpacing  = spec.rowSpacing,
             iconInset   = spec.iconInset,
@@ -4225,7 +3921,67 @@ HDG.WidgetTypes:Register("cardGrid", {
     dispatch = { fields = { "items", "cellSize", "columns" }, push = dispatchCardGrid },
     skin = "Frame",
     resolveCellKind = function(name) return HDG.CardGrid:GetCellKind(name) end,
-    specFields = { "cellKind", "cellSize", "cellSpacing", "rowSpacing", "cellsPerRow", "iconInset", "fixedGutter" },
+    specFields = { "cellKind", "cellSize", "cellHeight", "cellSpacing", "rowSpacing", "cellsPerRow", "iconInset", "fixedGutter" },
+})
+
+-- ===== pictureWall: a few pictures that share a box out between them ========
+-- Every picture the same size, as large as the box allows for `columns` across. For a
+-- handful (the Decor screen's selection, Full view's strip); a long list is a cardGrid.
+-- Pictures are drawn by a registered CardGrid cellKind.
+local function _layoutWall(widget)
+    local n, cols, gap = widget._shown, widget._columns, widget._gap
+    local w, h = widget:GetWidth(), widget:GetHeight()
+    if n == 0 or w <= 0 or h <= 0 then return end   -- exception(boundary): frame geometry 0 before first layout
+    local rows = math.ceil(n / cols)
+    local cw, ch = (w - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows
+    for i = 1, n do
+        local cell, col, row = widget._cells[i], (i - 1) % cols, math.floor((i - 1) / cols)
+        cell:SetSize(cw, ch)
+        cell:ClearAllPoints()
+        cell:SetPoint("TOPLEFT", widget, "TOPLEFT", col * (cw + gap), -row * (ch + gap))
+    end
+end
+
+local function _wallCell(widget, i, kind)
+    local cell = widget._cells[i]
+    if not cell then
+        cell = CreateFrame(kind.template, nil, widget)
+        widget._cells[i] = cell
+    elseif kind.resetFunc then
+        kind.resetFunc(nil, cell)
+    end
+    return cell
+end
+
+local function dispatchPictureWall(widget, values)
+    if values.columns then widget._columns = values.columns end   -- exception(optional): a strip's columns are its spec's
+    if values.items then
+        local kind = HDG.CardGrid:GetCellKind(widget._cellKind)
+        for i, ed in ipairs(values.items) do
+            local cell = _wallCell(widget, i, kind)
+            kind.initFunc(cell, ed, widget._cfg)
+            cell:Show()
+        end
+        for i = #values.items + 1, #widget._cells do widget._cells[i]:Hide() end
+        widget._shown = #values.items
+    end
+    _layoutWall(widget)
+end
+
+HDG.WidgetTypes:Register("pictureWall", {
+    build = function(parent, spec)
+        local wall = CreateFrame("Frame", nil, parent)
+        wall._cells, wall._shown, wall._cfg = {}, 0, {}
+        wall._cellKind, wall._gap, wall._columns = spec.cellKind, spec.gap, spec.columns or 1   -- exception(optional): columns can come from the binding instead
+        wall:SetScript("OnSizeChanged", _layoutWall)
+        return wall
+    end,
+    dispatch = { fields = { "items", "columns" }, push = dispatchPictureWall },
+    input = { events = { OnSizeChanged = true } },
+    destroy = destroyWidget,
+    requiresFont = function() return false end,
+    resolveCellKind = function(name) return HDG.CardGrid:GetCellKind(name) end,
+    specFields = { "cellKind", "gap", "columns" },
 })
 
 -- ===== filmstrip: horizontal single-row scrollable cell strip ==============

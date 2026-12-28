@@ -179,6 +179,9 @@ local function NewAccountUI()
             -- the vendor's items area. Survives /reload.
             itemsViewMode = "grid",
         },
+        -- The Decor list as names or pictures, and whether "How to get it" is folded to
+        -- one line.
+        decor           = { listMode = "names", howFolded = false },
         -- Recipes tab persistent filter SETs keyed by display name / profession name.
         -- Empty = "all". Persist across /reload.
         recipes         = {
@@ -233,17 +236,27 @@ local function NewDecorSessionUI()
         -- family filter live in the DECOR bucket too (invariant 16).
         mode            = "decor",
         selectedSpeciesID = nil,
-        petFamily       = nil,     -- the Family menu's pick; nil = every family
+        petTicks        = {},      -- { ["group:value"] = true } (HDG.PetFilters)
+        petSort         = "name",  -- Constants.PETS.SORTS; a view setting, so Clear all keeps it
+        petMenusOpen    = false,   -- the bar of pet filter menus over the picture
+        petShownOn      = nil,     -- what the pet stands on (a PETS.SCENE_DECOR decorID); nil = the floor
+        petBesideYou    = false,   -- your character stands beside it
         filters         = NewDecorFilters(),
-        -- How the list answers the ticks: "best" = the closest fits first, the
-        -- default (owner 2026-11-22); "all" = a decor has to fit every filter
-        -- (decor.matchingRows). And its sort order (Constants.DECOR_SORTS). View
+        -- Which set of filter menus is open over the picture (Constants.DECOR_FILTER_SETS);
+        -- nil = none.
+        filterSet       = nil,
+        -- The picture takes the whole window, the list a strip along its foot.
+        fullView        = false,
+        -- The note's box is open under the piece's rows.
+        noteOpen        = false,
+        -- The choice of backgrounds is open over the picture.
+        backgroundOpen  = false,
+        -- How the list answers the ticks: "all" = a decor has to fit every filter, the
+        -- default (owner 2026-12-28, with the large picture); "best" = the closest fits
+        -- first (decor.matchingRows). And its sort order (Constants.DECOR_SORTS). View
         -- settings, not filters: Clear all keeps both.
-        match           = "best",
+        match           = "all",
         sort            = "name",
-        -- The chip strip's real wrapped height, published by the strip itself after
-        -- layout (UI_SET_TRANSIENT); decor.gridRows sizes the chips' row to it.
-        chipsHeight     = 0,
         -- { [variantKey] = stored count } the Destroy decor list sorts by once the
         -- player destroys from it (DECOR_PIN_STORED_SORT); nil = sort by live counts.
         pinnedSortCounts = nil,
@@ -262,7 +275,6 @@ local function NewAcquisitionSessionUI()
         selectedItemID      = nil,
         -- expandedVendors moved to account.ui.acquisition.expandedVendors
         -- (persistent across /reload) -- see NewAccountUI.
-        viewMode            = "vendor",
         -- itemsViewMode persisted at account.ui.acquisition.itemsViewMode --
         -- the player's grid/list preference survives /reload.
         advancedFiltersOpen = false,
@@ -719,26 +731,6 @@ local function NewBlueprintsSession()
     }
 end
 
--- The Menagerie (House > Pets). ALL transient; UI_SET_TRANSIENT(view="menagerie")
--- is the only writer -- zero feature-specific actions by design
--- (HDGR_MENAGERIE_LATTICE_PLAN_2026-08-24 section 3).
---
--- One mode, By Pet. The room mode and its captured roomQuery were removed
--- 2026-08-27: the game enumerates placed decor per AREA, and indoors is ONE
--- area, so a capture could only ever describe the whole interior while calling
--- itself a room. See the closing section of docs/HDGR_BY_ROOM_SPEC_2026-08-25.md.
-local function NewMenagerieSessionUI()
-    return {
-        axis = "clade", axval = "all", -- the two-row identity filter
-        -- Search reaches the KIND tail that no chip row can hold: 712 kinds, 509
-        -- of them with four pets or fewer. Typing "squirrel" is the surface that
-        -- scales where a nested axis did not (the drill was reverted 2026-08-25).
-        search = "",
-        scene = { decorID = nil, withYou = false },
-        selectedSpeciesID = nil,
-    }
-end
-
 local function NewBlueprintsSessionUI()
     -- exportNeighborhood: which neighborhood the COPIED requirements list names
     -- its vendors for. "" = follow the shopping preference, which is only the
@@ -790,7 +782,6 @@ local function NewSessionUI()
         removalist   = NewRemovalistSessionUI(),    -- Removalist plot-move planner
         data         = NewDataSessionUI(),         -- Your Data tab: achievement-group collapse
         blueprints   = NewBlueprintsSessionUI(),    -- Blueprints tab transients (12.1)
-        menagerie    = NewMenagerieSessionUI(),     -- House > Pets (the Menagerie)
         config       = NewConfigSessionUI(),        -- Tools > Config: the settings section on show
     }
 end
@@ -1222,6 +1213,7 @@ local function EnsureUI(account)
     -- Recipe Sources replaced the Trainers tab (By Teacher carries its trainers), so
     -- a save left on Trainers reopens there rather than on the default tab.
     if account.ui.view == "trainers" then account.ui.view = "recipeSources" end   -- exception(boundary): SV migration -- a tab saved before Trainers was retired
+    if account.ui.view == "menagerie" then account.ui.view = "decor" end   -- exception(boundary): SV migration -- a tab saved while House had a Pets page of its own
 end
 
 local function EnsureCollection(account)
@@ -1351,7 +1343,6 @@ local function EnsureSession(state)
         or { phase = "idle", active = false, done = 0, total = 0, name = "" }
     state.session.blueprints    = state.session.blueprints    or NewBlueprintsSession()
     state.session.ui.blueprints = state.session.ui.blueprints or NewBlueprintsSessionUI()
-    state.session.ui.menagerie  = state.session.ui.menagerie  or NewMenagerieSessionUI()
     -- session.house + session.daily are seeded by NewDefaultSession; EnsureSession
     -- does not need or-guards for them (strict reads from here forward).
 end
@@ -1941,6 +1932,7 @@ HDG.Actions:Register{ name = "HARD_RESET",
 local function SwitchView(state, view)
     state.account.ui.view = view
     state.session.ui.decor.pinnedSortCounts = nil
+    state.session.ui.decor.fullView = false   -- it hides the sidebar, which every other tab needs
 end
 
 -- ===== Shared with the action files ==========================================

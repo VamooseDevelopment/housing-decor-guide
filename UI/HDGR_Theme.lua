@@ -807,6 +807,11 @@ HDG.Theme.Skinners = {
         setTextColor(editbox, HDG.Theme:GetColor("text.dim"))
     end,
 
+    -- TextInverse: the number on an accent-filled badge.
+    TextInverse = function(text, _scheme)
+        setTextColor(text, HDG.Theme:GetColor("text.inverse"))
+    end,
+
     -- Status text: accent-colored FontString (capture form status row, etc.).
     TextStatus = function(text, _scheme)
         setTextColor(text, HDG.Theme:GetColor("semantic.accent"))
@@ -1054,6 +1059,55 @@ HDG.Theme.Skinners = {
         local token = (state and state.token) or "surface.panel"
         local c = HDG.Theme:GetColor(token)
         tex:SetColorTexture(c.r, c.g, c.b, c.a)
+    end,
+
+    -- Bare: nothing at all, for a panel whose content brings its own ground.
+    Bare = function(_frame, _scheme) end,
+
+    -- FilterBlock: the sunken box round the search, its ticks and its chips. Its edge
+    -- turns accent while any filter is in force (state.active).
+    FilterBlock = function(frame, _scheme, state)
+        setBackdrop(frame, HDG.Theme.BACKDROP_FLAT)
+        setBackdropColor(frame, HDG.Theme:GetColor("surface.sunken"))
+        setBackdropBorderColor(frame, HDG.Theme:GetColor(state and state.active and "semantic.accent" or "border.default"))
+    end,
+
+    -- Plaque: a board over the large picture. Housing: the carved frame; elsewhere a box with
+    -- rounded corners. Dark enough to read on, whatever the background behind it.
+    Plaque = function(frame, _scheme)
+        setBackdrop(frame, HDG.Theme.BACKDROP_FLAT)
+        local c, b = HDG.Theme:GetColor("surface.sunken"), HDG.Theme:GetColor("border.default")
+        local atlas = HDG.Theme:Chrome("windowBorder")
+        setBackdropColor(frame, { r = c.r, g = c.g, b = c.b, a = atlas and 0.92 or 0 })
+        setBackdropBorderColor(frame, { r = b.r, g = b.g, b = b.b, a = 0 })
+        frame._edge:SetVertexColor(b.r, b.g, b.b)
+        frame._face:SetVertexColor(c.r, c.g, c.b)
+        frame._edge:SetShown(atlas == nil)
+        frame._face:SetShown(atlas == nil)
+        frame._wood:SetShown(atlas ~= nil)
+        if atlas then frame._wood:SetAtlas(atlas) end
+    end,
+
+    -- PictureFrame: the carved corners over the large picture (Housing only).
+    PictureFrame = function(tex, _scheme)
+        local atlas = HDG.Theme:Chrome("pictureFrame")
+        tex:SetShown(atlas ~= nil)
+        if atlas then tex:SetAtlas(atlas) end
+    end,
+
+    -- Glyph: the marks on a button that shows no words, lit while it is the chosen one.
+    Glyph = function(tex, _scheme, state)
+        local c = HDG.Theme:GetColor(state and state.active and "semantic.accent" or "text.primary")
+        tex:SetColorTexture(c.r, c.g, c.b, 1)
+    end,
+
+    -- Gilt: HDG's own gold-line art (UI/HDGR_Gilt.lua): as drawn on the wooden scheme, else
+    -- in the scheme's accent.
+    Gilt = function(tex, _scheme)
+        local drawn = HDG.Theme:Chrome("windowBorder") ~= nil
+        tex:SetDesaturated(not drawn)
+        local c = drawn and { r = 1, g = 1, b = 1 } or HDG.Theme:GetColor("semantic.accent")
+        tex:SetVertexColor(c.r, c.g, c.b, 1)
     end,
 
     -- PinDot: map-pin texture. selected = warning amber; default = accent blue.

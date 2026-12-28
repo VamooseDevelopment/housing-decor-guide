@@ -434,14 +434,15 @@ Selectors:Register("projects.roomBudgetProgress", {
 })
 
 -- Architect columns: picker + canvas always; detail column appears when a room is selected
--- (window widens in-place; visible=sidePanelOpen collapses the track when nothing selected).
+-- and the canvas makes room for it. The bar and nav cells span all three columns, which would
+-- keep an empty detail track live, so the track itself has to go.
 Selectors:Register("projects.architectColumns", {
     reads = { "session.ui.projects.selectedRoomID" },
     fn = function(state)
         if state.session.ui.projects.selectedRoomID then
-            return { 170, 620, 290 }
+            return { 170, "fill", 290 }
         end
-        return { 170, 620 }
+        return { 170, "fill" }
     end,
 })
 

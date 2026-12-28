@@ -4,15 +4,16 @@
 -- Selectors: HDGR_Selectors_Warehouse.lua; wiring: HDGR_Controller_Warehouse.lua.
 
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- ===== View ==================================================================
 -- 2x2 grid. Top row = lumber (stock 392 | history 462), bottom row = materials | used-in.
 LC.window.views.warehouse = {
     controllers = { "warehouse" },
-    width    = "auto",
-    height   = "auto",
-    columns  = { 392, 462 },        -- stock | history  (materials | used-in share the split)
-    rows     = { 300, 294 },        -- top: lumber (~270 list + beam header) ; bottom: mats/used-in
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { 392, "fill" },   -- stock | history  (materials | used-in share the split)
+    rows     = { "fill", 294 },   -- lumber on top | materials / used-in
     cells    = {
         lumberStock   = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
         lumberHistory = { col = 2, row = 1, colSpan = 1, rowSpan = 1 },

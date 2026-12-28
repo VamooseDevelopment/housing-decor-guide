@@ -11,15 +11,16 @@
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- ===== View ==================================================================
 
 LC.window.views.data = {
     controllers = { "data" },
-    width    = "auto",       -- 4 + 760 + 4 = 768
-    height   = "auto",       -- chrome + status from window slots (ADR-025)
-    columns  = { 760 },
-    rows     = { 600 },
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { "fill" },
+    rows     = { "fill" },
     cells    = {
         body = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
     },

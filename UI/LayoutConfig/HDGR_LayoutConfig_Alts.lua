@@ -8,15 +8,16 @@
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- ===== View ==================================================================
 
 LC.window.views.alts = {
     controllers = { "alts" },
-    width    = "auto",       -- 4 + 600 + 4 = 608
-    height   = "auto",       -- chrome + status now come from the window's slots
-    columns  = { 600 },
-    rows     = { 600 },      -- raised 550->600 so the nav column fills (no nav scroll)
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { "fill" },
+    rows     = { "fill" },
     cells    = {
         body   = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
     },

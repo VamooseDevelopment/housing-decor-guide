@@ -949,7 +949,7 @@ function Controller:_wireListChrome(rootFrame)
         HDG.UI.OnClick(rootFrame, "decorQuestsListPanel.preset_" .. p.value, _setView("preset", p.value))
     end
     HDG.UI.WireSearchBox(rootFrame, "decorQuestsListPanel.search", VIEW, "searchQuery")
-    -- The X: every HDG pin off the world map, as Find Decor's and Recipe Sources' (owner 10-30).
+    -- The X: every HDG pin off the world map, as Recipe Sources' (owner 10-30).
     HDG.UI.OnClick(rootFrame, "decorQuestsListPanel.clearPinsBtn", function() HDG.Waypoints:ClearAllMapPins() end)
 end
 

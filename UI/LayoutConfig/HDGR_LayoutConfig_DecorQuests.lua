@@ -18,15 +18,16 @@
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- ===== View ==================================================================
 
 LC.window.views.decorQuests = {
     controllers = { "decorQuests" },
-    width    = "auto",       -- 4 + 480 + 4 + 480 + 4 = 972 (Recipe Sources' columns)
-    height   = "auto",       -- chrome + status come from the window's slots
-    columns  = { 480, 480 },
-    rows     = { 650 },
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { "fill", "fill" },
+    rows     = { "fill" },
     cells    = {
         list   = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
         detail = { col = 2, row = 1, colSpan = 1, rowSpan = 1 },

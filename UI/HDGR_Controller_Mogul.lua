@@ -699,13 +699,11 @@ local function _layoutGoblinRow(row)
             payload = { itemID = self._currentItemID },
         })
     end)
-    -- pct fixed at 710px from row.LEFT (core right edge; +40 vs the old 670 for the
-    -- wider Lumber column, so the whole chain stays under the headers).
+    -- The whole chain hangs off the pct cell, which _anchorGoblinColumns places.
     row._pctFs = row:CreateFontString(nil, "OVERLAY")
     HDG.UI.applyFontRole(row._pctFs, "small")
     HDG.Theme:Register(row._pctFs, "Text")
     row._pctFs:SetSize(40, 14)
-    row._pctFs:SetPoint("RIGHT", row, "LEFT", 710, 0)
     row._pctFs:SetJustifyH("RIGHT")
     row._pctFs:SetWordWrap(false)
     row._profitFs = _addColumnCell(row, 80,  row._pctFs,    4, false)
@@ -731,6 +729,15 @@ local function _layoutGoblinRow(row)
     HDG.TooltipEngine:Attach(row, HDG.TooltipRecipes.RecipeRow)   -- R4 tooltip; stamps per Configure
 
     row._goblinLaidOut = true
+end
+
+-- The TSM columns take their width from Item Name, so the pct cell moves with them.
+local function _anchorGoblinColumns(row, ed)
+    local grid  = HDG.Constants.GOBLIN_GRID
+    local right = ed.isTSMActive and grid.PCT_RIGHT_TSM or grid.PCT_RIGHT
+    if row._pctRight == right then return end
+    row._pctRight = right
+    row._pctFs:SetPoint("RIGHT", row, "LEFT", right, 0)
 end
 
 -- Profession icon: SetAtlas resets the Texture path; SetTexCoord is ignored once atlas takes over.
@@ -818,6 +825,7 @@ local function _goblinRowFactory(template)
     return {
         Configure = function(row, ed)
             if not row._goblinLaidOut then _layoutGoblinRow(row) end
+            _anchorGoblinColumns(row, ed)
             _paintGoblinIcon(row, ed)
             row._nameFs:SetText(ed.name or "?")
             row._currentItemID = ed.itemID                  -- click target for OnMouseUp

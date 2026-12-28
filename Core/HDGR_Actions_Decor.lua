@@ -71,6 +71,80 @@ HDG.Actions:Register{ name = "DECOR_SET_SEARCH",
     -- ===== Favorites (G2) ====================================================
     end }
 
+-- A row of the Sort menu: the list's order, or how it answers the filters.
+HDG.Actions:Register{ name = "DECOR_SET_LIST_ORDER",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.decor.sort", "session.ui.decor.match" },
+    reduce = function(state, payload)
+        local part, value = strsplit(":", payload.order, 2)
+        state.session.ui.decor[part] = value
+    end }
+
+-- The list as names or as pictures.
+HDG.Actions:Register{ name = "DECOR_SET_LIST_MODE",
+    persists = true, combatUnsafe = false,
+    invalidates = { "account.ui.decor.listMode" },
+    reduce = function(state, payload)
+        state.account.ui.decor.listMode = payload.mode
+    end }
+
+-- "How to get it" folded to its title, or open.
+HDG.Actions:Register{ name = "DECOR_TOGGLE_HOW",
+    persists = true, combatUnsafe = false,
+    invalidates = { "account.ui.decor.howFolded" },
+    reduce = function(state)
+        state.account.ui.decor.howFolded = not state.account.ui.decor.howFolded
+    end }
+
+-- ===== The pets' filters and stage ===========================================
+-- The other half of the screen: its own ticks and order, the same search box.
+HDG.Actions:Register{ name = "PETS_TOGGLE_FILTER",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.decor.petTicks" },
+    reduce = function(state, payload)
+        HDG.PetFilters.Toggle(state.session.ui.decor.petTicks, payload.tick)
+    end }
+
+-- A kind the search offered: it becomes a tick, and the letters that found it go.
+HDG.Actions:Register{ name = "PETS_ADD_KIND",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.decor.petTicks", "session.ui.decor.searchQuery" },
+    reduce = function(state, payload)
+        local decor = state.session.ui.decor
+        decor.petTicks[HDG.PetFilters.Tick("kind", payload.kind)] = true
+        decor.searchQuery = ""
+    end }
+
+-- A menu's Clear row, or Clear all: every tick and the search.
+HDG.Actions:Register{ name = "PETS_CLEAR_FILTERS",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.decor.petTicks", "session.ui.decor.searchQuery" },
+    reduce = function(state, payload)
+        local decor = state.session.ui.decor
+        if payload.menu then
+            HDG.PetFilters.ClearGroup(decor.petTicks, payload.menu)
+            return
+        end
+        decor.petTicks, decor.searchQuery = {}, ""
+    end }
+
+HDG.Actions:Register{ name = "PETS_SET_SORT",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.decor.petSort" },
+    reduce = function(state, payload) state.session.ui.decor.petSort = payload.sort end }
+
+HDG.Actions:Register{ name = "PETS_SHOW_ON",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.decor.petShownOn" },
+    reduce = function(state, payload) state.session.ui.decor.petShownOn = payload.decorID end }
+
+HDG.Actions:Register{ name = "PETS_TOGGLE_BESIDE_YOU",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.decor.petBesideYou" },
+    reduce = function(state)
+        state.session.ui.decor.petBesideYou = not state.session.ui.decor.petBesideYou
+    end }
+
 -- ===== Decor selection =====================================================
 -- One row (DECOR_SELECT) or several (DECOR_PICK). The picks outlast a filter
 -- change, so a selection can be built from several filters in turn.

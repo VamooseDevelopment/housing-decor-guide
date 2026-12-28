@@ -10,7 +10,6 @@
 -- row.gateLine, row.vendorLines[]); DecorFormat handles the STATEFUL or
 -- THEMED rendering that has to recompute at refresh time:
 --   F:Name(row)           -- quality color + collected-tint flip
---   F:GateChips(row)      -- every source chip, each in its own color
 --   F:Condition(row)      -- when, or with what, a vendor sells it, in words
 --   F:Collection(row)     -- "Collected (8 [chest]) (1 placed)" with theme colors
 --
@@ -50,24 +49,6 @@ function F:Name(row)
     local hex = _qualityHex(row.quality)
     if hex then return hex .. name .. "|r" end
     return name
-end
-
--- ===== F:GateChips(row) ======================================================
--- Concatenated chip strip from row.sourceTags (unified bake field): a decor's
--- details show [REP][ACH][VENDOR] etc. Returns "" when no tags. Owned or not, a
--- chip keeps its color: the Collected line says what is owned.
---
--- factionPrefix (Alliance/Horde crest) emitted before its own chip so the
--- crest visually anchors to the REP tag. Only REP carries factionPrefix and
--- REP sorts first via SOURCE_KIND_PRIORITY, so the crest leads the strip.
-function F:GateChips(row)
-    if not row.sourceTags then return "" end
-    local parts = {}
-    for _, t in ipairs(row.sourceTags) do
-        if t.factionPrefix then parts[#parts+1] = t.factionPrefix end
-        parts[#parts+1] = HDG.Format.SourceChip(t.kind, false, t.chip)
-    end
-    return table.concat(parts, "")
 end
 
 -- ===== F:Condition(row) ======================================================

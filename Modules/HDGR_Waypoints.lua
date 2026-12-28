@@ -539,7 +539,7 @@ function HDG.Waypoints:SetMultiple(vendors)
     return placed, firstMapID
 end
 
--- The X by Find Decor's, Recipe Sources' and Decor Quests' search boxes.
+-- The X by Recipe Sources' and Decor Quests' search boxes.
 function HDG.Waypoints:ClearAllMapPins()
     wipe(_pendingPins)
     if _pinPool then _pinPool:ReleaseAll() end

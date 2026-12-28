@@ -95,10 +95,9 @@ LC.sections["shopping.entries"] = {
     chrome   = "inset",
 }
 
--- Item/vendor counts under the list. Same shape as decor/pets/menagerie, which
--- all carry their count in a 16px rail below the content it describes -- this
--- was the one list view keeping its summary up in the header, where it competed
--- for width with the list controls and truncated to "5 ve...".
+-- Item/vendor counts under the list, in a 16px rail below the content it describes:
+-- up in the header they competed for width with the list controls and truncated to
+-- "5 ve...".
 --
 -- Above the action bar, not below it: the number describes the LIST, so it
 -- belongs against the list rather than adrift under a row of buttons.

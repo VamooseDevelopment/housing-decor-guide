@@ -133,7 +133,7 @@ HDG.Actions:Register{ name = "DQ_TRACKER_POSITION_SET",
         state.account.ui.decorQuestTracker.pos = { x = payload.x, y = payload.y }
     end }
 
--- The tracker's Open in HDG, and the Quest steps buttons of Decor and Find Decor: the tab on
+-- The tracker's Open in HDG, and Decor's Quest steps button: the tab on
 -- what it follows, every filter cleared so the row is listed (Mech.JumpToVendor's lesson),
 -- its group unfolded and, for a chapter, its quests open. The window and the tab are the
 -- caller's (Mech.JumpToDecorQuests).

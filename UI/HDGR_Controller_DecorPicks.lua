@@ -1,8 +1,8 @@
 -- HDG.DecorPicks
 -- ============================================================================
 -- The Decor list's selection: what a click, a Ctrl-click, a Shift-click, Select
--- all and the arrow keys pick, and the card and buttons shown while several are
--- picked. The rows themselves are Controller_Decor's.
+-- all and the arrow keys pick, and the buttons that act on it. The rows themselves are
+-- Controller_Decor's, the pictures Controller_DecorStage's.
 
 HDG = HDG or {}
 HDG.DecorPicks = HDG.DecorPicks or {}
@@ -74,17 +74,9 @@ end
 -- Up and Down: the next row from the one in the preview, round from either end to
 -- the other, stepping over headings.
 function DecorPicks.Step(dir)
-    local rows, key = _read("decor.items"), _read("decor.selectedVariantKey")
-    local n, at = #rows, nil
-    for i, row in ipairs(rows) do
-        if row.variantKey == key then at = i end
-    end
-    at = at or (dir > 0 and 0 or n + 1)
-    for _ = 1, n do
-        at = (at - 1 + dir) % n + 1
-        local row = rows[at]
-        if not row.isBand then return CH.Mechanics.SelectDecor(row.itemID, row.variantKey) end
-    end
+    local key = _read("decor.selectedVariantKey")
+    local row = HDG.ListWalk.Step(_read("decor.items"), dir, function(ed) return ed.variantKey == key end)
+    if row then CH.Mechanics.SelectDecor(row.itemID, row.variantKey) end   -- exception(nullable): an empty list has no next row
 end
 
 -- A row the list no longer has (its last copy was destroyed) leaves the selection.
@@ -93,53 +85,16 @@ function DecorPicks.Drop(itemID, variantKey)
     _pick("remove", { { itemID = itemID, variantKey = variantKey } })
 end
 
--- ===== The picks' card ======================================================
+-- ===== The plaque's buttons, for one piece or everything selected ===========
 
-local function _onDropClick(btn)
-    local ed = btn:GetParent()._ed
-    DecorPicks.Drop(ed.itemID, ed.variantKey)
+local function _addToShoppingList()
+    local itemIDs = _read("decor.pickedItemIDs")
+    if _read("decor.hasManyPicks") then return CH.Mechanics.AddAllToShoppingList(itemIDs, "decor selection") end
+    CH.Mechanics.AddToShoppingList(itemIDs[1], nil, "decor cart")
 end
-
-local function _layoutPickRow(row)
-    local drop = HDG.UI.RowButton(row, "x", 18, 16)
-    drop:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-    drop:RegisterForClicks("LeftButtonUp")
-    drop:SetScript("OnClick", _onDropClick)
-
-    local chip = HDG.UI.RowText(row, "small", "Text", "RIGHT")
-    chip:SetPoint("RIGHT", drop, "LEFT", -6, 0)
-    row._chipFs = chip
-
-    local name = HDG.UI.RowText(row, "small", "Text", "LEFT")
-    name:SetPoint("LEFT", row, "LEFT", 6, 0)
-    name:SetPoint("RIGHT", chip, "LEFT", -6, 0)
-    name:SetWordWrap(false)
-    row._nameFs = name
-end
-
-local function _paintPickRow(row, ed)
-    row._ed = ed
-    row._nameFs:SetText(ed.name)
-    row._chipFs:SetText(ed.chip)
-end
-
-HDG.Rows:Register("decorPickRow", {
-    font    = "small",
-    height  = 20,
-    factory = HDG.UI.MakeRowFactory({
-        layout     = _layoutPickRow,
-        paint      = _paintPickRow,
-        laidOutTag = "_decorPickLaidOut",
-        resetText  = { "_nameFs", "_chipFs" },
-        reset      = function(row) row._ed = nil end,
-    }),
-    key     = function(ed) return ed.variantKey end,
-})
-
--- ===== The shared buttons ===================================================
 
 -- All of them onto the favorites, or off when every one already is.
-local function _favoritePicks()
+local function _toggleFavorites()
     local itemIDs, on = _read("decor.pickedItemIDs"), not _read("decor.picksAllFavorite")
     HDG.Store:Dispatch({ type = A.FAVORITES_SET, payload = { itemIDs = itemIDs, on = on } })
     HDG.Log:Info("decor_action", (on and "Favorited: " or "Unfavorited: ") .. #itemIDs .. " decor")
@@ -155,11 +110,10 @@ function DecorPicks.Wire(rootFrame)
     local onClick = HDG.UI.OnClick
     onClick(rootFrame, "decorPanel.selectAllBtn", DecorPicks.SelectAll)
     onClick(rootFrame, "decorDetailPanel.picksClearBtn", function() CH.Mechanics.SelectDecor(nil, nil) end)
-    onClick(rootFrame, "decorDetailPanel.picksCartBtn", function()
-        CH.Mechanics.AddAllToShoppingList(_read("decor.pickedItemIDs"), "decor selection")
-    end)
-    onClick(rootFrame, "decorDetailPanel.picksFavoriteBtn", _favoritePicks)
-    onClick(rootFrame, "decorDetailPanel.picksTagsBtn", function(btn)
+    onClick(rootFrame, "decorDetailPanel.cartBtn", _addToShoppingList)
+    onClick(rootFrame, "decorNamePanel.cartBtn", _addToShoppingList)
+    onClick(rootFrame, "decorDetailPanel.favoriteBtn", _toggleFavorites)
+    onClick(rootFrame, "decorDetailPanel.myTagsBtn", function(btn)
         HDG.UI.ShowMyTagsMenu(btn, _read("decor.pickedItemIDs"))
     end)
     onClick(rootFrame, "decorDetailPanel.picksQueueBtn", _queuePicks)

@@ -1,4 +1,4 @@
--- HDG actions: Find Decor: its filters and presets.
+-- HDG actions: Shop by Vendor: its filters and presets.
 -- Reducers only; the state they write is built in HDGR_Store.lua.
 
 HDG = HDG or {}
@@ -47,11 +47,10 @@ HDG.Actions:Register{ name = "ACQ_TOGGLE_MISSING",
         -- the Missing checkbox ANDs with whatever source chip is lit.
         state.session.ui.acquisition.missingOnly =
             not state.session.ui.acquisition.missingOnly
-
-    -- Advanced-filter multi-select set toggles. payload.<axis> == "all" clears the
-    -- set (master "All X" -> show every value); else flip membership. Empty = all.
-    -- Clone of RECIPES_TOGGLE_EXPANSION; session-scoped (no persistence).
     end }
+
+-- Advanced-filter multi-select set toggles. payload.<axis> == "all" clears the
+-- set (master "All X" -> show every value); else flip membership. Empty = all.
 
 HDG.Actions:Register{ name = "ACQ_TOGGLE_EXPANSION",
     persists = false, combatUnsafe = false, 

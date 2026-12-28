@@ -13,7 +13,9 @@ HDG.Actions:Register{ name = "UI_SET_PERSISTENT",
             invalidates = function(action)
                 local key = action.payload and action.payload.key
                 local paths = { HDG.Paths.Join("account.ui", key) }
-                if key == "view" then paths[2] = "session.ui.decor.pinnedSortCounts" end
+                if key == "view" then
+                    paths[2], paths[3] = "session.ui.decor.pinnedSortCounts", "session.ui.decor.fullView"
+                end
                 return paths
             end,
     reduce = function(state, payload)
@@ -166,13 +168,13 @@ HDG.Actions:Register{ name = "UI_FILTER_RESET",
         local tab = payload.tab
         if tab == "decor" then
             -- Back to every decor: a jump from another window lands on the decor
-            -- list too, so the mode and the pet family go with the filters. Match
+            -- list too, so the mode goes with the filters; the pets keep theirs. Match
             -- and sort are how the list is read, not what it holds: both stay.
             state.session.ui.decor.searchQuery = ""
             state.session.ui.decor.filters     = NewDecorFilters()
             state.session.ui.decor.mode        = "decor"
-            state.session.ui.decor.petFamily   = nil
             state.session.ui.decor.pinnedSortCounts = nil
+            state.session.ui.decor.fullView    = false
         elseif tab == "acquisition" then
             local acq = state.session.ui.acquisition
             acq.searchQuery     = ""

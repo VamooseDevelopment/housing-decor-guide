@@ -1973,7 +1973,7 @@ function R:_bakeSourceTypes(row)
     -- HEADLINE, so a delve-only piece fell through to UNKN(0) -- and the plain-
     -- text manifest drops UNKN lines rather than stamp "Unknown" on every
     -- unbaked row. That is why Hanging Dawnflower read "[DROP] Midnight Delves"
-    -- in Find Decor and carried no source at all into a copied blueprint list.
+    -- in the list and carried no source at all into a copied blueprint list.
     elseif row.drop then
         row.sourceType, row.sourceName = 4, _composeSourceText(row.drop)
     elseif row.treasure then

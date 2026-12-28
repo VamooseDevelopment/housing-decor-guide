@@ -214,7 +214,7 @@ Selectors:Register("decor.previewBgMenuItems", {
             { value = "logo",                                   text = "Madailein" },
             { value = "housing-basic-panel--stone-background",   text = "Stone" },
             { value = "housing-dashboard-bg-empty",              text = "Welcome" },
-            { value = "housing-dashboard-bg-durotar",            text = "Durotar" },
+            { value = "housing-dashboard-bg-duratar",            text = "Durotar" },
             { value = "housing-dashboard-bg-elwynn",             text = "Elwynn" },
             { value = "house-drawing-stone-bg",                  text = "Sketch" },
         }
@@ -396,7 +396,7 @@ for _, node in ipairs(HDG.Constants.NAV_TREE or {}) do
     if node.kind == "parent" and node.children then
         local hubView = node.view
         for _, child in ipairs(node.children) do
-            if child.activePath then  -- mode-leaf (has activePath + activeValue; action OR transient)
+            if child.activePath then  -- mode-leaf (activePath + activeValue)
                 local path  = child.activePath
                 local value = child.activeValue
                 local id    = "nav.isLeafActive_" .. hubView .. "_" .. tostring(value)
@@ -458,9 +458,7 @@ local function _navLeafNode(hubView, child, state, ctx)
             tier   = "leaf",
             label  = child.label,
             active = Selectors:Call("nav.isLeafActive_" .. hubView .. "_" .. value, state, ctx),
-            click  = child.action
-                and { kind = "action",    view = hubView, action = child.action, payload = child.payload }
-                or  { kind = "transient",  view = hubView, transient = child.transient },
+            click  = { kind = "action", view = hubView, action = child.action, payload = child.payload },
             key    = "leaf_" .. hubView .. "_" .. value,
         }
     end

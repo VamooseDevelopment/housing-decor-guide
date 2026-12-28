@@ -6,14 +6,15 @@
 -- guidance strip). Mirrors the projectsLayouts master-detail idiom.
 
 local LC = HDG.LayoutConfig
+local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen shares
 
 -- Master-detail: left browser 280 | right inspector 560.
 LC.window.views.projectsBlueprints = {
     controllers = { "blueprints" },
-    width    = "auto",
-    height   = "auto",
-    columns  = { 280, 560 },
-    rows     = { 600 },
+    width    = SCREEN.WIDTH,
+    height   = SCREEN.HEIGHT,
+    columns  = { 280, "fill" },
+    rows     = { "fill" },
     cells    = {
         list    = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
         detail  = { col = 2, row = 1, colSpan = 1, rowSpan = 1 },
