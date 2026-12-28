@@ -30,7 +30,7 @@ end
 -- Find the live default version: the first isLive row in the sorted group list.
 -- Returns nil when there are no versions at all.
 local function _defaultVersionID()
-    local state  = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state  = HDG.Store:GetState()
     local groups = HDG.Selectors:Call("projects.layoutGroups", state, {})
     for _, g in ipairs(groups) do
         for _, row in ipairs(g.rows) do
@@ -46,7 +46,7 @@ end
 
 -- Ensure there is a valid layoutSelectedVersionID.
 local function _ensureSelection()
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state = HDG.Store:GetState()
     local sel   = state.session.ui.projects.layoutSelectedVersionID
     if sel and state.account.projects.layouts[sel] then return end
     local fallback = _defaultVersionID()
@@ -370,7 +370,7 @@ end
 -- ===== Actions =============================================================
 
 local function _loadInArchitect()
-    local state  = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state  = HDG.Store:GetState()
     local detail = HDG.Selectors:Call("projects.layoutDetail", state, {})
     if not detail.hasSelection then return end
     -- Version-switch BEFORE view-switch (spec).
@@ -383,10 +383,10 @@ local function _loadInArchitect()
 end
 
 local function _shareCode()
-    local state  = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state  = HDG.Store:GetState()
     local detail = HDG.Selectors:Call("projects.layoutDetail", state, {})
     if not detail.hasSelection then return end
-    local layout = state.account.projects.layouts[detail.versionID]  -- exception(false-positive): top-level controller read
+    local layout = state.account.projects.layouts[detail.versionID]
     -- Encode geometry off the materialized view: records carry floor/shape/cell/
     -- floors for rooms AND unassigned slots alike (codec stays key-agnostic).
     local code = HDG.Projects.LayoutCodec.Encode({
@@ -449,7 +449,7 @@ local function _doImport(text, targetHouseID, targetHouseName)
         payload = { houseID = targetHouseID, version = layout, houseName = targetHouseName } })
 
     -- Select the newly-activated version (reducer wrote house.activeVersionID).
-    local newState = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local newState = HDG.Store:GetState()
     local newHouse = newState.account.projects.houses[targetHouseID]
     if newHouse and newHouse.activeVersionID then
         _selectVersion(newHouse.activeVersionID)
@@ -479,14 +479,14 @@ local function _beginImport(owner)
 end
 
 local function _renameSelected()
-    local state  = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state  = HDG.Store:GetState()
     local detail = HDG.Selectors:Call("projects.layoutDetail", state, {})
     if not detail.hasSelection then return end
     _G.StaticPopup_Show("HDGR_LAYOUTS_RENAME", nil, nil, { prefill = detail.name, versionID = detail.versionID })   -- prefill: the box opens on the current name
 end
 
 local function _duplicateSelected()
-    local state  = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state  = HDG.Store:GetState()
     local detail = HDG.Selectors:Call("projects.layoutDetail", state, {})
     if not detail.hasSelection then return end
     HDG.Store:Dispatch({ type = A.PROJECTS_CREATE_VERSION, payload = {
@@ -495,7 +495,7 @@ local function _duplicateSelected()
         name      = (detail.name or "Layout") .. " copy",
         createdAt = HDG.ControllerHelpers.Mechanics.Now(),   -- exception(boundary): time()
     }})
-    local newState = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local newState = HDG.Store:GetState()
     local newHouse = newState.account.projects.houses[detail.houseID]
     if newHouse and newHouse.activeVersionID then
         _selectVersion(newHouse.activeVersionID)
@@ -503,7 +503,7 @@ local function _duplicateSelected()
 end
 
 local function _deleteSelected()
-    local state  = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state  = HDG.Store:GetState()
     local detail = HDG.Selectors:Call("projects.layoutDetail", state, {})
     if not detail.hasSelection or not detail.canDelete then return end
     HDG.ControllerHelpers.Mechanics.ConfirmDeleteVersion(detail.houseID, detail.versionID, detail.name,
@@ -562,7 +562,7 @@ function LC:Refresh(_rootFrame, _ctx)
     _ensureSelection()
 
     -- Enable/disable the Delete button based on whether the selected version is live.
-    local state  = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state  = HDG.Store:GetState()
     local detail = HDG.Selectors:Call("projects.layoutDetail", state, {})
     _deleteBtn:SetEnabled((detail.hasSelection and detail.canDelete) and true or false)
 

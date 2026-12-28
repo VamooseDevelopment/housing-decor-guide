@@ -256,13 +256,6 @@ Selectors:Register("projects.paletteShapes", {
     end,
 })
 
--- Live room catalog: snapshotted by the observer on HOUSING_STORAGE_UPDATED.
--- Pure read of state slot (Inv 1: catalog API never runs in a selector).
-Selectors:Register("projects.roomCatalog", {
-    reads = { "session.house.roomCatalog" },
-    fn = function(state) return state.session.house.roomCatalog.entries end,
-})
-
 -- Plan validation: no footprint overlap AND within room budget (roomMax 0 = skip).
 -- SPAN-AWARE: a lower floor's projected volume (garden; planner-stamped stair
 -- span) occupies this floor too, so a room parked inside it collides -- the old
@@ -368,24 +361,6 @@ Selectors:Register("projects.shoppingListRows", {
 Selectors:Register("projects.hasShoppingList", {
     calls = { "projects.shoppingListRows" },
     fn = function(state, ctx) return #Selectors:Call("projects.shoppingListRows", state, ctx) > 0 end,
-})
-
--- v7: the selected room's furnishing sets, projected in the legacy panel shape
--- (the Phase-2 UI replaces this surface; orphans no longer exist).
-Selectors:Register("projects.crateRows", {
-    memoized = true,
-    reads = { "account.rooms", "account.furnishingSets", "session.ui.projects.selectedRoomID" },
-    fn = function(state)
-        local roomID, room = _selectedRoom(state)
-        local crates = {}
-        if room then
-            for _, sid in ipairs(room.furnishingSetIDs) do
-                local set = state.account.furnishingSets[sid]
-                crates[#crates + 1] = { id = sid, name = set.name, decor = set.items }
-            end
-        end
-        return { crates = crates, orphans = {} }
-    end,
 })
 
 
@@ -888,23 +863,6 @@ Selectors:Register("projects.sidePanelOpen", {
     reads = { "session.ui.projects.selectedRoomID" },
     fn = function(state)
         return state.session.ui.projects.selectedRoomID ~= nil
-    end,
-})
-
--- Selected room detail. Returns nil when nothing's selected (panel.visible gates render).
-Selectors:Register("projects.roomDetail", {
-    reads = { "account.projects.houses", "account.projects.layouts", "account.rooms", "session.ui.projects.selectedRoomID" },
-    fn = function(state)
-        local roomID = state.session.ui.projects.selectedRoomID
-        if not roomID then return nil end
-        local room = _activeRooms(state)[roomID]
-        if not room then return nil end   -- exception(boundary): stale selection (room demolished)
-        return {
-            roomID = roomID, shape = room.shape, name = room.name,
-            shapeLabel = HDG.Projects.ShapeAtlas.GetLabel(room.shape),
-            doors      = _roomDoorCardinals(_activeRooms(state), roomID),   -- derived, not stored
-            isBase     = room.isBase,
-        }
     end,
 })
 
@@ -1462,59 +1420,7 @@ Selectors:Register("projects.pickerSelectedItemID", {
     fn = function(state) return state.session.ui.projects.pickerSelectedItemID end,
 })
 
--- Breadcrumb chips: House > Floor N > [Room].
-Selectors:Register("projects.breadcrumb", {
-    reads = { "account.projects.houses", "account.projects.layouts", "account.rooms",
-              "session.ui.projects.selectedFloor", "session.ui.projects.selectedRoomID" },
-    fn = function(state)
-        local nav, houses = state.session.ui.projects, state.account.projects.houses
-        local houseName, n = nil, 0
-        for _, h in pairs(houses) do n = n + 1; houseName = h.name end
-        local chips = { { id = "house", label = (n == 1 and houseName) or "My House" } }
-        chips[#chips + 1] = { id = "floor", label = "Floor " .. nav.selectedFloor }
-        if nav.selectedRoomID then
-            local room = _activeRooms(state)[nav.selectedRoomID]
-            if room then
-                chips[#chips + 1] = { id = "room", label = _roomLabel(room, room.floor) }
-            end
-        end
-        return chips
-    end,
-})
-
--- Ambiguous recapture matches awaiting manual remap. Empty = nothing pending.
-Selectors:Register("projects.ambiguousMatches", {
-    reads = { "session.ui.projects.ambiguous" },
-    fn = function(state)
-        return state.session.ui.projects.ambiguous
-    end,
-})
-
 -- ===== Rooms list (landing) =================================================
-
--- Shared room-row comparator: floor ascending, then label.
-local function _sortByFloorThenLabel(a, b)
-    if a.floor ~= b.floor then return a.floor < b.floor end
-    return a.label < b.label
-end
-
--- Rooms placed in the active layout, ordered by floor then label (room-target menus).
-Selectors:Register("projects.reclaimTargets", {
-    memoized = true,
-    reads = { "account.projects.houses", "account.projects.layouts", "account.rooms" },
-    fn = function(state)
-        local out = {}
-        local seen = {}
-        for _, room in pairs(_activeRooms(state)) do
-            if not room.unassigned and room.roomID and not seen[room.roomID] then
-                seen[room.roomID] = true
-                out[#out + 1] = { roomID = room.roomID, label = _roomLabel(room, room.floor), floor = room.floor }
-            end
-        end
-        table.sort(out, _sortByFloorThenLabel)
-        return out
-    end,
-})
 
 -- v7 Rooms list (landing, top box): EVERY persistent room -- name, shape,
 -- equipped library sets, effective decor total, "in N layouts" (furnIndex).
@@ -1659,18 +1565,6 @@ Selectors:Register("projects.budgetText", {
         local decorMax = Selectors:Call("projects.placementCaps", state, ctx).decorMax
         -- house-decor-budget-icon (Blizzard atlas) prefixes the count as the visual label.
         return "|A:house-decor-budget-icon:16:16|a " .. string.format("%d / %d", b.decorSpent, decorMax)
-    end,
-})
-
--- Breadcrumb string "My House  >  Floor 1  >  Hall" (ASCII separators only).
-Selectors:Register("projects.breadcrumbText", {
-    calls = { "projects.breadcrumb" },
-    fn = function(state, ctx)
-        local labels = {}
-        for _, c in ipairs(Selectors:Call("projects.breadcrumb", state, ctx)) do
-            labels[#labels + 1] = c.label
-        end
-        return table.concat(labels, "  >  ")
     end,
 })
 

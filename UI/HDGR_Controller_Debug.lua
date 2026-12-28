@@ -241,7 +241,7 @@ end
 
 local function _snapshotMemory()
     if _G.UpdateAddOnMemoryUsage then _G.UpdateAddOnMemoryUsage() end  -- exception(boundary): UpdateAddOnMemoryUsage removed in Midnight; guard is API-version check
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level debug helper, not a row factory
+    local state = HDG.Store:GetState()
     -- ONE visited set for the whole report, threaded in report order, so a table
     -- reachable from two places (the two catalog mirrors, the Theme registry and
     -- the frame tree, the two pet indexes) is counted once. It used to be counted
@@ -276,7 +276,7 @@ end
 -- ===== Per-button handlers ===================================================
 
 local function _onClearClick()
-    local state  = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+    local state  = HDG.Store:GetState()
     local filter = state.session.log.tabFilter or {}
     local payload = {}
     if filter.tag and filter.tag ~= "all" then payload.tag = filter.tag end

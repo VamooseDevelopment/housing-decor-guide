@@ -150,7 +150,7 @@ local function _show(main, year)
 end
 
 local function _maybeOffer(main)
-    local year = HDG.Selectors:Call("holiday.winterVeilOfferDue", HDG.Store:GetState(), {})  -- exception(false-positive): top-level subscriber read, not a row factory
+    local year = HDG.Selectors:Call("holiday.winterVeilOfferDue", HDG.Store:GetState(), {})
     if not year then return end  -- exception(nullable): no offer due
     _show(main, year)
 end

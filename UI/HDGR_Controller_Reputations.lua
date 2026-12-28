@@ -512,7 +512,7 @@ local function _setView(key, value)
 end
 
 local function _toggleHideOther()
-    local on = HDG.Selectors:Call("reputations.hideOther", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller click, not a row factory
+    local on = HDG.Selectors:Call("reputations.hideOther", HDG.Store:GetState(), {})
     CH.Mechanics.SetUITransientView(VIEW, "hideOther", not on)
 end
 

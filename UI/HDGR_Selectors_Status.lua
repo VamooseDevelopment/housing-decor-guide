@@ -169,13 +169,6 @@ Selectors:Register("config.debug", {
 })
 
 
-Selectors:Register("config.theme", {
-    reads = {"account.config.scheme"},
-    fn = function(state, ctx)
-        return state.account.config.scheme
-    end,
-})
-
 -- Theme decorations checkbox (Config > Appearance, under the theme picker).
 Selectors:Register("config.themeDecorations", {
     reads = {"account.config.themeDecorations"},

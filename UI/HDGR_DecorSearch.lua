@@ -8,6 +8,8 @@
 --   its Blizzard tags  a whole word of the game's own tags, in the client's
 --                      language ("chair chairs", "Violet / Purple", "Stormwind")
 --   the player's tags  a whole word of a tag they put on it (My Tags)
+--   its holiday or     a whole word of "Available to purchase just before Hallow's
+--   building           End" / "Needs garrison building: Enchanter's Study"
 --   its facets         a whole word of its FacetDB values on every packed axis:
 --                      "dark-red" answers dark and red, "silk-velvet" answers
 --                      velvet, "wall-mounted" answers wall
@@ -135,6 +137,8 @@ local function _rowHasWord(row, lowerName, plan, myTags, facets, visionWords)
     if _inName(lowerName, plan) then return true end
     local tags = row.dataTagsByID
     if tags and _inTags(tags, plan) then return true end   -- exception(boundary): Blizzard struct field optional
+    local condition = HDG.DecorFormat:Condition(row)
+    if condition and _holds(_tagWordsOf(condition, condition), plan) then return true end   -- exception(nullable): holiday stock and garrison vendors only
     local mine = myTags[row.itemID]
     if mine and _inMyTags(mine, plan) then return true end   -- exception(nullable): most decor carries no tag of the player's
     local rec = facets[row.itemID]

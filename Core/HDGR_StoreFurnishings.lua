@@ -349,7 +349,7 @@ function SF.ApplyCapture(state, payload)
         -- (2026-08-10 review critical #2).
         pl.floors = record.floors or pl.floors   -- exception(optional): capture records NEVER carry floors (stripped pre-dispatch); the `or` keeps the planner/expand override, it is not a nil-guard
         pl.shape, pl.capturedID, pl.capturedName = record.shape, capturedID, record.name
-        -- Carried for the selector layer: roomDetail.isBase + the "Hallway 1-2"
+        -- Carried for the selector layer: isBase + the "Hallway 1-2"
         -- room-number labels (both were dead while these fields were dropped here).
         -- placementIndex = immutable per-house identity from the roomGUID counter;
         -- the vertical-pinning signal for stair sections (solver spec SS10).

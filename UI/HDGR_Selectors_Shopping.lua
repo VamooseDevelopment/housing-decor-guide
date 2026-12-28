@@ -393,48 +393,34 @@ local function _bucketShoppingEntries(entries)
     return wish, ah, zones, zoneOrder
 end
 
--- What a vendor still wants before it sells an item, by source tag kind: the line the
--- row shows, or nil when the player has it. Nil too when HDG cannot tell (no ID for the
--- faction, quest or achievement): a line that may be false is worse than none.
+-- What a vendor still wants before it sells an item, in words, by source tag kind.
+-- Whether it still wants it is Requirements' answer.
 local NEED = {}
 
-function NEED.REP(tag)
-    if not (tag.factionID and tag.requiredCode) then return nil end  -- exception(nullable): a faction or standing the catalog names in words HDG cannot match
-    local at = HDG.RepObserver:GetProgress(tag.factionID, tag.requiredCode)
+function NEED.REP(tag, _, at)
     if not at then return HDG.Locale:Get("SHOP_NEEDS"):format(tag.text) end  -- exception(nullable): a faction this character has not met
-    if at.met then return nil end
     return HDG.Locale:Get("SHOP_NEEDS_REP"):format(tag.text, at.label)
 end
 
--- Warband-wide, as Decor Quests reads it: the quest unlocks the decor on its vendor for
--- every character once one has finished it.
 function NEED.QUEST(tag, questID)
-    if not questID or HDG.QuestNameResolver:IsCompleteOnAccount(questID) then return nil end  -- exception(nullable): a new patch's quest ItemAugment has no ID for yet
     local one = type(questID) == "table" and questID[1] or questID   -- a side's variants are one quest under one name
     return HDG.Locale:Get("SHOP_NEEDS_QUEST"):format(HDG.QuestNameResolver:TitleOf(one, tag.text))
 end
 
 -- The achievement too: the row's line opens it.
 function NEED.ACH(tag)
-    if not tag.achievementID or HDG.AchievementObserver:IsEarned(tag.achievementID) then return nil end  -- exception(nullable): a new patch's achievement ItemAugment has no ID for yet
     return HDG.Locale:Get("SHOP_NEEDS_ACH"):format(tag.text), tag.achievementID
 end
 
 -- The first thing standing between the player and buying this item from its vendor, or
--- nil, and the achievement when that is what it is. A neighborhood vendor sells to anyone:
--- a quest tag on its stock is another way to get the piece, not a lock on buying it.
+-- nil, and the achievement when that is what it is. With nothing of the player's own in the
+-- way, the holiday or garrison building it waits for.
 local function _needsText(item)
-    if HDG.Constants.NEIGHBORHOOD_MAP_IDS[item.vendor.mapID] then return nil end
     local catRow = HDG.HousingCatalogObserver:GetRow(item.itemID)
     if not catRow then return nil end  -- exception(nullable): the catalog has not loaded yet
-    for _, tag in ipairs(catRow.sourceTags) do
-        local need = NEED[tag.kind]
-        if need then   -- exception(nullable): most source kinds lock nothing
-            local text, achievementID = need(tag, catRow.questID)
-            if text then return text, achievementID end
-        end
-    end
-    return nil
+    local tag, at = HDG.Requirements.FirstNeed(catRow, item.vendor.mapID)
+    if not tag then return HDG.DecorFormat:Condition(catRow) end   -- exception(nullable): nothing in the way
+    return NEED[tag.kind](tag, catRow.questID, at)
 end
 
 -- Per-item row envelope. Source chips via GateChips(itemID); no per-source flags in envelope.

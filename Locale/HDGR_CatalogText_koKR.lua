@@ -5,6 +5,7 @@ if GetLocale() ~= "koKR" then return end
 HDGR_CatalogText = {
     labels = {
         ["가격"] = "Cost",
+        ["건물"] = "Building",
         ["게임 모드"] = "Game Mode",
         ["구역"] = "Zone",
         ["보물"] = "Treasure",
@@ -20,6 +21,8 @@ HDGR_CatalogText = {
         ["진영"] = "Faction",
         ["퀘스트"] = "Quest",
         ["평판"] = "Faction",
+        ["필요한 업적"] = "Required Achievement",
+        ["필요한 퀘스트"] = "Required Quest",
         ["활동"] = "Activity",
         ["획득"] = "Drop",
     },
@@ -29,7 +32,10 @@ HDGR_CatalogText = {
         ["프로모션"] = "Promotion",
     },
     lines = {
+        ["가을 축제 기간에만 획득 가능"] = "Can only be acquired during Brewfest",
+        ["겨울맞이 축제 직전에 구매 가능"] = "Available to purchase just before Winter Veil",
         ["상인: 셀피라 앰버그로브, 실비아 하트쇼른"] = "Vendors: Selfira Ambergrove, Sylvia Hartshorn",
+        ["할로윈 축제 직전에 구매 가능"] = "Available to purchase just before Hallow's End",
     },
     vendors = {
         ["\"렌\" 스플린트후프"] = "\"Len\" Splinthoof",

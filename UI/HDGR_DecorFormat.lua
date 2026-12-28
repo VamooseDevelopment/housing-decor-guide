@@ -11,6 +11,7 @@
 -- THEMED rendering that has to recompute at refresh time:
 --   F:Name(row)           -- quality color + collected-tint flip
 --   F:GateChips(row)      -- every source chip, each in its own color
+--   F:Condition(row)      -- when, or with what, a vendor sells it, in words
 --   F:Collection(row)     -- "Collected (8 [chest]) (1 placed)" with theme colors
 --
 -- Everything else is a direct row field read (row.costLine, row.placementLabel,
@@ -64,9 +65,30 @@ function F:GateChips(row)
     local parts = {}
     for _, t in ipairs(row.sourceTags) do
         if t.factionPrefix then parts[#parts+1] = t.factionPrefix end
-        parts[#parts+1] = HDG.Format.SourceChip(t.kind)
+        parts[#parts+1] = HDG.Format.SourceChip(t.kind, false, t.chip)
     end
     return table.concat(parts, "")
+end
+
+-- ===== F:Condition(row) ======================================================
+-- What a vendor's stock waits for that is nobody's progress: "Available to purchase
+-- just before Hallow's End" (Blizzard's own line, in the client's language), or the
+-- garrison building the vendor needs. nil for the rest.
+local CONDITION = {}
+function CONDITION.HOLIDAY(tag) return tag.text end
+function CONDITION.BUILDING(tag) return HDG.Locale:Get("DECOR_NEEDS_BUILDING"):format(tag.text) end
+
+function F:TagCondition(tag)
+    local say = CONDITION[tag.kind]
+    return say and say(tag)   -- exception(nullable): most source kinds are none
+end
+
+function F:Condition(row)
+    for _, tag in ipairs(row.sourceTags) do
+        local text = F:TagCondition(tag)
+        if text then return text end
+    end
+    return nil
 end
 
 -- ===== F:Collection(row) =====================================================

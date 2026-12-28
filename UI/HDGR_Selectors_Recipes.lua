@@ -1430,20 +1430,6 @@ Selectors:Register("recipes.selectedRecipe", {
     end,
 })
 
-Selectors:Register("recipes.selected.name", {
-    calls = {"recipes.selectedRecipe"},
-    fn = function(state, ctx)
-        local r = Selectors:Call("recipes.selectedRecipe", state, ctx)
-        return (r and r.name) or "Click a recipe"
-    end,
-})
-Selectors:Register("recipes.selected.profession", {
-    calls = {"recipes.selectedRecipe"},
-    fn = function(state, ctx)
-        local r = Selectors:Call("recipes.selectedRecipe", state, ctx)
-        return r and r.profession or ""
-    end,
-})
 
 -- ---------- Queue passthrough + aggregates ------------------------------------
 Selectors:DefinePath("recipes.queue", "account.craft.queue")
@@ -1470,14 +1456,6 @@ Selectors:Register("recipes.queueHasEntries", {
     calls = {"recipes.queueIsEmpty"},
     fn = function(state, ctx)
         return not Selectors:Call("recipes.queueIsEmpty", state, ctx)
-    end,
-})
-Selectors:Register("recipes.queueLabel", {
-    calls = {"recipes.queueCount"},
-    fn = function(state, ctx)
-        local n = Selectors:Call("recipes.queueCount", state, ctx)
-        if n == 0 then return "Queue: empty" end
-        return string.format("Queue: %d", n)
     end,
 })
 

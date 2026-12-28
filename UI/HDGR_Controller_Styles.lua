@@ -493,7 +493,7 @@ local function _wireLandingCard(row, ed)
     if btns.export then
         btns.export:SetScript("OnClick", function()
             if not collectionID then return end
-            local st = HDG.Store:GetState()  -- exception(false-positive): top-level click handler, not a row factory
+            local st = HDG.Store:GetState()
             HDG.UI:CopyDialog():Open("Export Style", HDG.StyleResolve.ShareCode(collectionID, st))
         end)
     end
@@ -1461,7 +1461,7 @@ end
 -- Dirty-check skips redundant re-encodes on unrelated rebinds.
 local _exportLast = {}
 local function _refreshExportCode(rootFrame)
-    local st = HDG.Store:GetState()  -- exception(false-positive): top-level controller refresh, not a row factory
+    local st = HDG.Store:GetState()
     if st.session.ui.styles.view ~= "export" then _exportLast.key = nil; return end
     local exp = st.session.ui.styles.export
     local key, fmt = exp.selectedKey, exp.format
@@ -1509,7 +1509,7 @@ end
 -- leaves one. "New category..." creates and files in a single dispatch.
 _openFileIntoMenu = function(anchor, collectionID, displayName, currentCategoryID)
     local A = HDG.Constants.ACTIONS
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller read
+    local state = HDG.Store:GetState()
     local choices = HDG.Selectors:Call("styles.landing.categoryChoices", state, {})
     local items = { { isTitle = true, text = HDG.Locale:Get("STY_LANDING_FILE_INTO") } }
     for _, c in ipairs(choices) do
@@ -1554,7 +1554,7 @@ end
 -- reads the live record, not the loose list, or every tick would bounce back.
 _openAddStylesMenu = function(anchor, categoryID, categoryName)
     local A = HDG.Constants.ACTIONS
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller read
+    local state = HDG.Store:GetState()
     local loose = HDG.Selectors:Call("styles.landing.looseStyles", state, {})
     local countLine = string.format(HDG.Locale:Get("STY_LANDING_LOOSE_COUNT_FMT"), #loose)
     if #loose > 20 then countLine = countLine .. HDG.Locale:Get("STY_LANDING_SCROLLS_HINT") end
@@ -1566,10 +1566,10 @@ _openAddStylesMenu = function(anchor, categoryID, categoryName)
         local id = s.collectionID
         items[#items + 1] = { kind = "checkbox", text = s.displayName,
             isSelected = function()
-                return HDG.Store:GetState().account.collections[id].categoryID == categoryID  -- exception(false-positive): top-level controller read (menu poll)
+                return HDG.Store:GetState().account.collections[id].categoryID == categoryID
             end,
             callback = function()
-                local filedHere = HDG.Store:GetState().account.collections[id].categoryID == categoryID  -- exception(false-positive): top-level controller read
+                local filedHere = HDG.Store:GetState().account.collections[id].categoryID == categoryID
                 HDG.Store:Dispatch({ type = A.STYLE_SET_CATEGORY,
                     payload = { collectionID = id, categoryID = (not filedHere) and categoryID or nil } })
             end }
@@ -1626,7 +1626,7 @@ function StylesController:Wire(rootFrame)
 
     -- Source button: pop the shared slimline URL copy field under it.
     HDG.UI.OnClick(rootFrame, "stylesPanel.detailSourceLink", function(btn)
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+        local state = HDG.Store:GetState()
         local url   = HDG.Selectors:Call("styles.detail.sourceUrl", state, {})
         HDG.UI:UrlCopyPopup():ShowAt(btn, url)
     end)
@@ -1649,7 +1649,7 @@ function StylesController:Wire(rootFrame)
     -- source style; Copy (payload.copy) keeps the items in their source. Only the
     -- selected items the grid shows go: a filtered-out selection stays put.
     local function _curatorFile(copy)
-        local state = HDG.Store:GetState()  -- exception(false-positive): OnClick handler, not a row factory
+        local state = HDG.Store:GetState()
         local targetID = state.session.ui.styles.curator.selectedTargetID
         if not targetID then return end
         local targetColl = state.account.collections[targetID]  -- nil for invalid ID (handled by reducer)
@@ -1667,7 +1667,7 @@ function StylesController:Wire(rootFrame)
 
     -- Tag selected: the player's own tags on every selected decor the grid shows, as Copy takes.
     HDG.UI.OnClick(rootFrame, "stylesPanel.curatorTag", function(btn)
-        HDG.UI.ShowMyTagsMenu(btn, HDG.Selectors:Call("styles.curator.shownSelection", HDG.Store:GetState(), {}))  -- exception(false-positive): OnClick handler, not a row factory
+        HDG.UI.ShowMyTagsMenu(btn, HDG.Selectors:Call("styles.curator.shownSelection", HDG.Store:GetState(), {}))
     end)
 
     HDG.UI.OnClick(rootFrame, "stylesPanel.curatorNewStyle", function()
@@ -1721,7 +1721,7 @@ function StylesController:Wire(rootFrame)
     HDG.UI.OnClick(rootFrame, "stylesPanel.smartsetClear", function()
         -- Confirm before discarding accumulated rules. When the draft has
         -- no rules yet the dispatch is a no-op anyway, so skip the prompt.
-        local state = HDG.Store:GetState()  -- exception(false-positive): OnClick handler, not a row factory
+        local state = HDG.Store:GetState()
         local hasRules = false
         for _, axisTags in pairs(state.session.ui.styles.smartset.rules) do
             for _ in pairs(axisTags) do hasRules = true; break end
@@ -1798,7 +1798,7 @@ function StylesController:Wire(rootFrame)
     end)
     HDG.UI.OnClick(rootFrame, "stylesPanel.importCommit", function()
         local A    = HDG.Constants.ACTIONS
-        local imp  = HDG.Store:GetState().session.ui.styles.import  -- exception(false-positive): top-level commit handler reads view-global import state, not a row factory
+        local imp  = HDG.Store:GetState().session.ui.styles.import
         if imp.parseSmartSet then _commitSmartSetImport(imp.parseSmartSet.tagCount); return end
         local dest = imp.destination
         -- Default destination is "style" (My Styles); see the import factory + radio.

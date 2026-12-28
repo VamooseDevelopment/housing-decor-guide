@@ -6,7 +6,7 @@
 -- line more than measured and overlap the next (review B8; owner ruling 10-30: the real
 -- count). A read of font metrics, no state: the Quest Tracker's selectors size its wrapped
 -- rows with it, as they read names through the resolvers. Callers read
--- session.resolvers.fonts.tick (the fonts resolver in HDGR_Store.lua), which the Theme
+-- session.resolvers.fonts.tick (the fonts resolver in HDGR_StoreResolvers.lua), which the Theme
 -- bumps once it has built new fonts, so a font change in Settings re-measures.
 
 HDG = HDG or {}

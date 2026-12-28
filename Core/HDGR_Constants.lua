@@ -219,6 +219,8 @@ HDG.Constants = {
         [13]  = { name = "REP",         color = { 1.00, 0.69, 0.38 } },  -- chip-canonical; also un-hides the rep donut wedge (was source.13 -> nil)
         [14]  = { name = "EVENT",       color = { 0.30, 0.74, 0.80 } },
         [15]  = { name = "TALEBOUND",   color = { 0.66, 0.56, 0.98 } },
+        [16]  = { name = "HOLIDAY",     color = { 0.94, 0.58, 0.29 } },
+        [17]  = { name = "BUILDING",    color = { 0.70, 0.74, 0.88 } },
         [101] = { name = "ENDEAVOR",    color = { 0.30, 0.70, 0.62 } },
         [102] = { name = "GOLD_ONLY",   color = { 0.95, 0.78, 0.35 } },
     },
@@ -1121,7 +1123,6 @@ HDG.Constants = {
         -- (session.recipeHarvest) -- drives the Recipes title Scan Guild button label.
         RECIPE_HARVEST_PROGRESS      = "HDGR_RECIPE_HARVEST_PROGRESS",
         CHARACTER_DELETED            = "HDGR_CHARACTER_DELETED",            -- payload: { charKey }
-        CHARACTER_HIDDEN             = "HDGR_CHARACTER_HIDDEN",             -- payload: { charKey, hidden }
         CHARACTER_HIDDEN_TOGGLE      = "HDGR_CHARACTER_HIDDEN_TOGGLE",      -- payload: { charKey }
         -- Per-char Essence of Lumber snapshot (chrome badge + alts hover).
         -- payload: { charKey, name, realm, class, classFile, bag, bank }
@@ -1241,10 +1242,8 @@ HDG.Constants = {
         RECIPES_SELECT_MATERIAL     = "HDGR_RECIPES_SELECT_MATERIAL",    -- payload: { itemID|nil }
         RECIPES_SET_WH_MAT_SEARCH   = "HDGR_RECIPES_SET_WH_MAT_SEARCH",  -- payload: { query }
         RECIPES_SET_SEARCH         = "HDGR_RECIPES_SET_SEARCH",         -- payload: { query }
-        RECIPES_SET_SECTION_EXPAND = "HDGR_RECIPES_SET_SECTION_EXPAND", -- payload: { key, expanded }
         RECIPES_SET_MATERIALS_DEPTH       = "HDGR_RECIPES_SET_MATERIALS_DEPTH",       -- payload: { value = "direct"|"raw" }
         RECIPES_TOGGLE_MATERIALS_GROUPING = "HDGR_RECIPES_TOGGLE_MATERIALS_GROUPING",
-        RECIPES_TOGGLE_FILTER      = "HDGR_RECIPES_TOGGLE_FILTER",      -- payload: { filter }
         RECIPES_SELECT_RECIPE      = "HDGR_RECIPES_SELECT_RECIPE",      -- payload: { recipeID }
         -- Queue-row toggle: nil if recipeID matches current, else set. Scopes the materials list when set.
         RECIPES_TOGGLE_QUEUE_SELECTION = "HDGR_RECIPES_TOGGLE_QUEUE_SELECTION", -- payload: { recipeID }
@@ -1271,7 +1270,6 @@ HDG.Constants = {
         PRICES_DIRECT_SCAN_PROGRESS   = "HDGR_PRICES_DIRECT_SCAN_PROGRESS", -- payload: { found, total }
         PRICES_DIRECT_SCAN_BATCH      = "HDGR_PRICES_DIRECT_SCAN_BATCH",    -- payload: { prices = { [itemID] = copper } }
         PRICES_DIRECT_SCAN_COMPLETED  = "HDGR_PRICES_DIRECT_SCAN_COMPLETED",-- payload: { neededItems = {[itemID]=true}, now = ts }
-        PRICES_DIRECT_CACHE_CLEARED   = "HDGR_PRICES_DIRECT_CACHE_CLEARED",
         PRICES_OWNED_AUCTIONS_UPDATED = "HDGR_PRICES_OWNED_AUCTIONS_UPDATED",-- payload: { auctions = { [itemID] = { qty, buyout } } }
         -- Written on MAIN_WINDOW_OPENING + ToggleMockTSM so Config selectors stay pure.
         PRICES_ADDONS_AVAILABILITY_CHANGED = "HDGR_PRICES_ADDONS_AVAILABILITY_CHANGED",-- payload: { tsm = bool, auctionator = bool }
@@ -1320,7 +1318,6 @@ HDG.Constants = {
         STYLES_SMARTSET_SAVE           = "HDGR_STYLES_SMARTSET_SAVE",
         STYLES_SMARTSET_CANCEL         = "HDGR_STYLES_SMARTSET_CANCEL",
         STYLES_SNAPSHOT_PLACED         = "HDGR_STYLES_SNAPSHOT_PLACED",         -- payload: { items=[itemID...], takenAt, displayName }
-        STYLES_PLACED_DECOR_OBSERVED       = "HDGR_STYLES_PLACED_DECOR_OBSERVED",       -- payload: { decorGUID, decorID, itemID?, name? }
         STYLES_PLACED_DECOR_OBSERVED_BATCH = "HDGR_STYLES_PLACED_DECOR_OBSERVED_BATCH", -- payload: { entries = [{decorGUID, decorID, itemID?, name?}] }
         STYLES_PLACED_DECOR_REMOVED        = "HDGR_STYLES_PLACED_DECOR_REMOVED",        -- payload: { decorGUID } -- also appends a "removed" RecentActivity event
         STYLES_PLACED_DECOR_CLEAR          = "HDGR_STYLES_PLACED_DECOR_CLEAR",
@@ -1349,10 +1346,8 @@ HDG.Constants = {
         SHOPPING_LIST_CREATE       = "HDGR_SHOPPING_LIST_CREATE",       -- payload: { name }
         SHOPPING_LIST_DELETE       = "HDGR_SHOPPING_LIST_DELETE",       -- payload: { id }
         SHOPPING_LIST_RENAME       = "HDGR_SHOPPING_LIST_RENAME",       -- payload: { id, name }
-        SHOPPING_LIST_DUPLICATE    = "HDGR_SHOPPING_LIST_DUPLICATE",    -- payload: { id, name? }
         SHOPPING_LIST_ACTIVATE     = "HDGR_SHOPPING_LIST_ACTIVATE",     -- payload: { id }
         SHOPPING_LIST_CLEAR        = "HDGR_SHOPPING_LIST_CLEAR",        -- payload: { id }
-        SHOPPING_LIST_SET_META     = "HDGR_SHOPPING_LIST_SET_META",     -- payload: { id, key, value }
         SHOPPING_LIST_IMPORT       = "HDGR_SHOPPING_LIST_IMPORT",       -- payload: { encoded, name? }  (name: the public API's list name, kept whole)
         SHOPPING_ITEM_ADD          = "HDGR_SHOPPING_ITEM_ADD",          -- payload: { listID?, itemID, npcID?, qty? }
         SHOPPING_ITEMS_ADD         = "HDGR_SHOPPING_ITEMS_ADD",         -- payload: { itemIDs }, one of each, no vendor
@@ -1393,7 +1388,6 @@ HDG.Constants = {
         LUMBER_WINDOW_POSITION_SET  = "HDGR_LUMBER_WINDOW_POSITION_SET",  -- payload: { x, y }
         LUMBER_RADAR_COLLAPSE_TOGGLE = "HDGR_LUMBER_RADAR_COLLAPSE_TOGGLE",
         LUMBER_AUTOSHOW_TOGGLE      = "HDGR_LUMBER_AUTOSHOW_TOGGLE",      -- toggle account.lumber.config.autoShowOnHarvest
-        LUMBER_RADAR_SCALE_SET      = "HDGR_LUMBER_RADAR_SCALE_SET",      -- payload: { scale } (0.5..2.0)
         LUMBER_LIST_COLLAPSE_TOGGLE = "HDGR_LUMBER_LIST_COLLAPSE_TOGGLE",
         LUMBER_GOAL_TOGGLE          = "HDGR_LUMBER_GOAL_TOGGLE",            -- denominator: decor-need vs queue-need
         LUMBER_TICK                 = "HDGR_LUMBER_TICK",                 -- 1s heartbeat while farming; bumps session.lumber.tick
@@ -1407,7 +1401,6 @@ HDG.Constants = {
         CATALOG_FORCE_RELOAD      = "HDGR_CATALOG_FORCE_RELOAD",      -- /hdgr refresh; observer rebuilds every row past coalesce
         -- Blizzard category/subcategory nav tree; shared by Style Curator + Projects decor picker.
         CATALOG_CATEGORY_TREE_UPDATED = "HDGR_CATALOG_CATEGORY_TREE_UPDATED", -- payload: { byID, subcatByID, rootIDs }
-        CATALOG_VARIANTS_LOADED   = "HDGR_CATALOG_VARIANTS_LOADED",   -- payload: { count }
         CATALOG_VINTAGE_UPDATE    = "HDGR_CATALOG_VINTAGE_UPDATE",    -- payload: { ids = {itemID,...}, build, label, isSeed } -- observer snapshot diff; drives "New in <patch>" chip
 
         UI_SET_VIEW               = "HDGR_UI_SET_VIEW",  -- payload: { view }
@@ -1453,8 +1446,6 @@ HDG.Constants = {
 
         -- ===== Projects: shipping crates =====
         -- Whole-house manifest snapshot. Controller builds the record; reducer just writes it.
-        SHIPPING_CRATE_PACK        = "HDGR_SHIPPING_CRATE_PACK",        -- payload: { shipID, record }
-        SHIPPING_CRATE_DELETE      = "HDGR_SHIPPING_CRATE_DELETE",      -- payload: { shipID }
 
         -- ===== Furnishings (v7 model: docs/crate-redesign/10-FINAL-MODEL.md) =====
         -- Sets are free-standing quantified plans; rooms are persistent identities;
@@ -1577,6 +1568,10 @@ HDG.Constants.SOURCE_KINDS = {
     { key="CRAFT",    donorCode=6,  filterValue="crafted",     label="Crafted",      chipLabel="CRAFTED", useInFilter=true },
     { key="QUEST",    donorCode=2,  filterValue="quest",       label="Quest",        chipLabel="QUEST", useInFilter=true },
     { key="ACH",      donorCode=1,  filterValue="achievement", label="Achievement",  chipLabel="ACH",  useInFilter=true },
+    -- HOLIDAY and BUILDING (donors 16, 17) say when a vendor sells the piece, or which garrison
+    -- building that vendor needs. A HOLIDAY tag's chip is the holiday's own name (tag.chip).
+    { key="HOLIDAY",  donorCode=16, filterValue="holiday",     label="Holiday",      chipLabel="HOLIDAY", useInFilter=true },
+    { key="BUILDING", donorCode=17, filterValue="building",    label="Garrison Building", chipLabel="BUILDING", useInFilter=true },
     -- PROMO ranks above VENDOR: for promo-reward items also buyable, the promo IS the acquisition.
     { key="PROMO",    donorCode=10, filterValue="promotional", label="Promotional",  chipLabel="PROMO", useInFilter=true },
     -- TALE (donor 15): catalog "Game Mode: Talebound" line (12.1.7), the decor of the
@@ -1623,6 +1618,13 @@ HDG.Constants.CATALOG_SOURCE_TOKENS = {
     ["Shop"]         = "SHOP",      -- bare line, no colon
     ["In-Game Shop"] = "SHOP",      -- bare line, no colon
     ["Promotion"]    = "PROMO",     -- bare line, no colon
+}
+
+-- The catalog's two ways of saying a piece is sold for one holiday: lines with no label, as
+-- English has them (Modules/HDGR_CatalogText.lua turns the other languages' into these).
+HDG.Constants.CATALOG_HOLIDAY_LINES = {
+    "^Available to purchase just before (.+)$",
+    "^Can only be acquired during (.+)$",
 }
 
 -- Acquisition source-filter options. Derived from SOURCE_KINDS where useInFilter.
@@ -1827,6 +1829,10 @@ HDG.Constants.TUTORIAL_TEXTURE = "Interface\\AddOns\\HousingDecorGuide\\textures
 HDG.Constants.DISCORD_TEXTURE = "Interface\\AddOns\\HousingDecorGuide\\textures\\discord.tga"
 -- Wowhead logo: shopping-list row icon + detail URL-box icon for wowhead-sourced lists.
 HDG.Constants.WOWHEAD_TEXTURE = "Interface\\AddOns\\HousingDecorGuide\\textures\\wowhead_logo"
+
+-- A reputation gate's code: 1-8 a standing (Hated..Exalted); above 8, a renown level or
+-- friendship rank + 8.
+HDG.Constants.REP_LEVEL_BASE = 8
 
 -- REP_FACTIONS: every reputation faction referenced by a row.factionGate or a recipe source's rep gate.
 -- .faction = player faction restriction ("A"/"H"/"N") -- lets _bakeGates skip wrong-side gates.

@@ -11,7 +11,7 @@ local Mech = HDG.ControllerHelpers.Mechanics
 -- ===== State readers ======================================================
 
 function Mech.GetState()
-    return HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+    return HDG.Store:GetState()
 end
 
 -- Per-view scratch state at state.session.ui[view][key].

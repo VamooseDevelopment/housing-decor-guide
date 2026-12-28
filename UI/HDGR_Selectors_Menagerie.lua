@@ -316,13 +316,6 @@ Selectors:Register("menagerie.selected", {
     end,
 })
 
-Selectors:Register("menagerie.hasSelection", {
-    calls = { "menagerie.selected" },
-    fn = function(state, ctx)
-        return Selectors:Call("menagerie.selected", state, ctx) ~= nil
-    end,
-})
-
 -- ===== the shared card family ==============================================
 -- ONE registration loop serves BOTH hosts of the card (ruling 9): the
 -- Menagerie view and the Decor tab's Pets mode. Everything downstream of a

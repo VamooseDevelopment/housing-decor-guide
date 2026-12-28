@@ -54,7 +54,7 @@ local function _set(key, value)
 end
 
 local function _ui()
-    return HDG.Store:GetState().session.ui.menagerie  -- exception(false-positive): top-level controller read, not a row factory
+    return HDG.Store:GetState().session.ui.menagerie
 end
 
 -- Resolved at CLICK time, not Wire time: the card has two hosts and the active

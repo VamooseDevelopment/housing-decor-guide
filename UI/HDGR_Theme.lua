@@ -162,7 +162,7 @@ function HDG.Theme:ApplyConfiguredTheme()
     self.currentScheme = scheme
     self:BuildFontObjects()   -- resolves the (possibly newly-overridden) font face
     -- Text measured in the old fonts goes stale now, not before (the fonts resolver in
-    -- HDGR_Store.lua): the repaints below then measure in the new ones.
+    -- HDGR_StoreResolvers.lua): the repaints below then measure in the new ones.
     HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.FONTS_BUILT })
     self:ApplyAll()
     -- ApplyAll only repaints Theme:Register'd widgets. Pooled data rows read

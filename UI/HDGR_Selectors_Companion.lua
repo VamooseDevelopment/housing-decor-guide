@@ -32,19 +32,9 @@ Selectors:Register("companion.windowShown", {
     fn = function(state) return state.session.ui.companion.windowShown == true end,
 })
 
-Selectors:Register("companion.mode", {
-    reads = {"session.ui.companion.mode"},
-    fn = function(state) return state.session.ui.companion.mode end,
-})
-
 Selectors:Register("companion.search", {
     reads = {"session.ui.companion.search"},
     fn = function(state) return state.session.ui.companion.search end,
-})
-
-Selectors:Register("companion.selectedItemID", {
-    reads = {"session.ui.companion.selectedItemID"},
-    fn = function(state) return state.session.ui.companion.selectedItemID end,
 })
 
 -- Persistent window position: { x, y }, either field may be nil (-> default anchor).
@@ -1217,26 +1207,5 @@ Selectors:Register("companion.recentSessions", {
             end
         end
         return out
-    end,
-})
-
--- ============================================================================
--- Header label per mode (for the companion window title bar).
--- ============================================================================
-
-local MODE_LABELS = {
-    catalog      = "Categories",
-    styles       = "Your Styles",
-    rooms        = "My Rooms",
-    snapshots    = "Snapshots",
-    themes       = "Room Concepts",
-    collections  = "Useful Collections",
-    recent       = "Recent Placements",
-}
-
-Selectors:Register("companion.headerLabel", {
-    reads = {"session.ui.companion.mode"},
-    fn = function(state)
-        return MODE_LABELS[state.session.ui.companion.mode]
     end,
 })

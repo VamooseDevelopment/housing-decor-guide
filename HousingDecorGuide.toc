@@ -2,7 +2,7 @@
 ## Title: Vamoose's Housing Decor Guide
 ## Notes: Track, craft, preview, and acquire housing decorations across all professions
 ## Author: Vamoose
-## Version: 3.56.0
+## Version: 3.57.0
 ## SavedVariables: HDG_DB
 ## SavedVariablesPerCharacter: HDG_DB_CURRENT_PROFILE
 ## IconTexture: Interface\AddOns\HousingDecorGuide\textures\Vamoose_HDG_400_trans
@@ -45,6 +45,7 @@ Core\HDGR_Format.lua
 Core\HDGR_TableUtils.lua
 Core\HDGR_MerchantWallet.lua
 Core\HDGR_VendorRank.lua
+Core\HDGR_Requirements.lua
 Core\HDGR_RecipeSourceParse.lua
 Core\HDGR_Memo.lua
 Core\HDGR_Paths.lua
@@ -99,6 +100,32 @@ Core\HDGR_Modules.lua
 Core\HDGR_Middleware.lua
 Core\HDGR_StoreFurnishings.lua
 Core\HDGR_Store.lua
+# Each feature's actions (after the Store: they use HDG.StoreShared).
+Core\HDGR_Actions_Window.lua
+Core\HDGR_Actions_Config.lua
+Core\HDGR_Actions_Log.lua
+Core\HDGR_Actions_Catalog.lua
+Core\HDGR_Actions_Prices.lua
+Core\HDGR_Actions_Decor.lua
+Core\HDGR_Actions_Shopping.lua
+Core\HDGR_Actions_Merchant.lua
+Core\HDGR_Actions_Acquisition.lua
+Core\HDGR_Actions_DecorQuests.lua
+Core\HDGR_Actions_Recipes.lua
+Core\HDGR_Actions_RecipeSources.lua
+Core\HDGR_Actions_Mogul.lua
+Core\HDGR_Actions_Alts.lua
+Core\HDGR_Actions_Lumber.lua
+Core\HDGR_Actions_Zone.lua
+Core\HDGR_Actions_House.lua
+Core\HDGR_Actions_PlacedDecor.lua
+Core\HDGR_Actions_Styles.lua
+Core\HDGR_Actions_StylesCurator.lua
+Core\HDGR_Actions_Projects.lua
+Core\HDGR_Actions_Blueprints.lua
+Core\HDGR_Actions_Companion.lua
+Core\HDGR_Actions_Removalist.lua
+Core\HDGR_StoreResolvers.lua
 # Loads after Store so Config:Initialize can call Store:GetState; the
 # schema must come first because Config indexes it by name at file-load.
 Core\HDGR_ConfigSchema.lua

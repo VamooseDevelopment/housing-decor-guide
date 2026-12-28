@@ -20,11 +20,6 @@ Selectors:Register("house.snapshot", {
     fn    = function(state) return state.session.house.snapshot end,
 })
 
-Selectors:Register("house.snapshotChangeSeq", {
-    reads = {"session.house.snapshotChangeSeq"},
-    fn    = function(state) return state.session.house.snapshotChangeSeq end,
-})
-
 Selectors:Register("houseTab.pickerOpen", {
     reads = {"session.ui.houseTab.pickerOpen"},
     fn    = function(state) return state.session.ui.houseTab.pickerOpen end,
@@ -66,34 +61,6 @@ Selectors:Register("house.designButtonLabel", {
 -- Title tier: { current, prev, next, withinTierProgress (0..1) }.
 -- Aggregator resolves the tier triple; selector adds within-tier progress for the status bar.
 -- ============================================================================
-
-Selectors:Register("house.titleTier", {
-    reads = {"session.house.snapshotChangeSeq"},
-    calls = {"house.snapshot"},
-    fn = function(state, ctx)
-        local snap = Selectors:Call("house.snapshot", state, ctx)
-        local tier = snap.titleTier
-        if not tier then
-            return { current = nil, prev = nil, next = nil, withinTierProgress = 0 }
-        end
-        local owned = snap.collectedAll or 0  -- exception(boundary): snapshot {} until first aggregator build
-        local prevThreshold = (tier.prev and tier.prev.threshold) or 0
-        local nextThreshold = tier.next and tier.next.threshold
-        local progress = 1   -- 100% if no next tier (capped at top)
-        if nextThreshold and nextThreshold > prevThreshold then
-            local raw = (owned - prevThreshold) / (nextThreshold - prevThreshold)
-            if raw < 0 then progress = 0
-            elseif raw > 1 then progress = 1
-            else progress = raw end
-        end
-        return {
-            current            = tier.current,
-            prev               = tier.prev,
-            next               = tier.next,
-            withinTierProgress = progress,
-        }
-    end,
-})
 
 -- ============================================================================
 -- Per-widget data envelopes. house.widgetRows stamps these into cell.data

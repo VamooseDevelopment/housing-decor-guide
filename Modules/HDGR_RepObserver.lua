@@ -8,7 +8,7 @@
 -- GetProgress(factionID, requiredCode)
 --   -> { type, label, current, max, met, [isMax], [reaction] } | nil
 --   type: "friendship" / "renown" / "standard"
---   met : true if standing >= requiredCode
+--   met : Meets(progress, requiredCode)
 --   isMax: renown-only -- true at max renown (gate always met)
 --   code : where the player stands, in requiredCode's encoding (1-8 a standing,
 --          9+ = renown level or friendship rank + 8); nil when the API gave no level
@@ -17,6 +17,9 @@
 --          a friendship with no nextThreshold, HasMaximumRenown)
 -- code/into/span/atTop carry each track on its own scale; no point value is ever
 -- assumed for a level the API has not reported.
+--
+-- Meets(progress, requiredCode) -> true / false / nil (can't tell)
+--   The ONE comparison of a standing with a gate: every screen's verdict comes from it.
 --
 -- IsWatched(factionID) / SetWatched(factionID, on)
 --   The game's "Show as Experience Bar" (the Reputation panel's tick box): the one
@@ -27,34 +30,40 @@ HDG = HDG or {}
 HDG.RepObserver = HDG.RepObserver or {}
 local R = HDG.RepObserver
 
--- Log tag for the rep-API boundary (SECRET-value returns / cold-cache nil).
+local LEVEL_BASE = HDG.Constants.REP_LEVEL_BASE
 
+-- Whether progress meets a gate's code. nil when it can't be told: no progress, no level
+-- reported, a gate with no code, or two scales -- the catalog gates the Tillers'
+-- friendships at "Friendly", a standing, on a track of friendship ranks. The top of any
+-- track meets every gate.
+function R.Meets(prog, requiredCode)
+    if prog == nil or requiredCode == nil then return nil end
+    if prog.atTop then return true end
+    if prog.code == nil or (requiredCode <= LEVEL_BASE) ~= (prog.type == "standard") then return nil end
+    return prog.code >= requiredCode
+end
+
+-- Where the player stands with a faction, on its own track.
 -- Priority: Friendship -> MajorFaction -> Standard (Blizzard's order).
 -- Paragon intentionally skipped: decor gates are all <= Exalted.
 -- Returns nil if factionID is invalid for all three types.
 -- exception(boundary): Blizzard read-only APIs; consumers re-read via REP_PROGRESS_TICK.
-function R:GetProgress(factionID, requiredCode)
-    if not factionID then return nil end
-
+local function _progress(factionID)
     -- Friendship: some factions overlay friendship on a classic faction; API takes precedence.
     if C_GossipInfo and C_GossipInfo.GetFriendshipReputation then
         local fr = C_GossipInfo.GetFriendshipReputation(factionID)  -- exception(boundary): reputation API nil for non-rep / invalid faction
         if fr and fr.friendshipFactionID and fr.friendshipFactionID > 0 then
-            -- Ranks are 1-based; requiredCode 9+ encodes rank as (code-8),
-            -- matching the renown encoding (housing data uniform "13" = rank 5).
             local ranks = C_GossipInfo.GetFriendshipReputationRanks
                           and C_GossipInfo.GetFriendshipReputationRanks(factionID)  -- exception(boundary): reputation API nil for non-rep / invalid faction
             local level        = (ranks and ranks.currentLevel) or 0
             local maxLevel     = (ranks and ranks.maxLevel) or 0
-            local requiredRank = (requiredCode and requiredCode >= 9) and (requiredCode - 8) or requiredCode or 0
             local atTop = fr.nextThreshold == nil   -- Blizzard's max-rank test (ReputationBar.lua)
             return {
                 type    = "friendship",
                 label   = fr.reaction or "",   -- current rank name (e.g. "Cordial")
                 current = level,
                 max     = maxLevel,
-                met     = level >= requiredRank,
-                code    = ranks and ranks.currentLevel + 8,   -- exception(boundary): no rank data, no level to report
+                code    = ranks and ranks.currentLevel + LEVEL_BASE,   -- exception(boundary): no rank data, no level to report
                 into    = fr.standing - fr.reactionThreshold,
                 span    = atTop and 0 or fr.nextThreshold - fr.reactionThreshold,
                 atTop   = atTop,
@@ -66,8 +75,6 @@ function R:GetProgress(factionID, requiredCode)
     if C_Reputation.IsMajorFaction and C_Reputation.IsMajorFaction(factionID) then  -- exception(boundary): reputation API nil for non-rep / invalid faction
         local mf = C_MajorFactions and C_MajorFactions.GetMajorFactionData(factionID)  -- exception(boundary): reputation API nil for non-rep / invalid faction
         local level = (mf and mf.renownLevel) or 0
-        -- requiredCode 9+ encodes Renown N where N = code-8. 0 = no requirement.
-        local requiredRenown = (requiredCode and requiredCode >= 9) and (requiredCode - 8) or 0
         local isMax = C_MajorFactions and C_MajorFactions.HasMaximumRenown
                       and C_MajorFactions.HasMaximumRenown(factionID)
         return {
@@ -75,9 +82,8 @@ function R:GetProgress(factionID, requiredCode)
             label   = "Renown " .. tostring(level),
             current = (mf and mf.renownReputationEarned) or 0,
             max     = (mf and mf.renownLevelThreshold) or 0,
-            met     = isMax or level >= requiredRenown,
             isMax   = isMax,
-            code    = mf and mf.renownLevel + 8,   -- exception(boundary): no major-faction data, no level to report
+            code    = mf and mf.renownLevel + LEVEL_BASE,   -- exception(boundary): no major-faction data, no level to report
             into    = mf and mf.renownReputationEarned,   -- exception(boundary): no major-faction data, no level to measure
             span    = mf and (isMax and 0 or mf.renownLevelThreshold),   -- exception(boundary): no major-faction data, no level to measure
             atTop   = isMax == true,
@@ -96,12 +102,18 @@ function R:GetProgress(factionID, requiredCode)
         label    = _G["FACTION_STANDING_LABEL" .. (f.reaction or 0)] or "",
         current  = (f.currentStanding or 0) - thresh,
         max      = nextThr - thresh,
-        met      = (f.reaction or 0) >= (requiredCode or 0),
         code     = f.reaction,
         into     = (f.currentStanding or 0) - thresh,
         span     = atTop and 0 or nextThr - thresh,
         atTop    = atTop,
     }
+end
+
+function R:GetProgress(factionID, requiredCode)
+    if not factionID then return nil end
+    local prog = _progress(factionID)
+    if prog then prog.met = R.Meets(prog, requiredCode) end  -- exception(nullable): nil for a faction the client cannot read
+    return prog
 end
 
 -- Whether the game's reputation bar follows this faction.

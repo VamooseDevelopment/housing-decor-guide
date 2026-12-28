@@ -16,7 +16,7 @@ local dispatch = HDG.ControllerHelpers.Mechanics.DispatchNamed  -- hygiene A13
 function MogulController:_wireSupplyImpact(rootFrame)
     local box = HDG.UI.W(rootFrame, "mogulPanel.supplyParam")
     local function commit()
-        local mode = HDG.Store:GetState().session.ui.mogul.supplyImpact.mode  -- exception(false-positive): top-level controller read
+        local mode = HDG.Store:GetState().session.ui.mogul.supplyImpact.mode
         local n = tonumber((box.GetText and box:GetText()) or "")
         if not n then return end
         if mode == "smooth" then
@@ -64,7 +64,7 @@ end
 -- Queue All: every plan row -> Recipes craft queue + switch to Recipes.
 function MogulController:_wireQueueAll(rootFrame)
     HDG.UI.OnClick(rootFrame, "mogulPanel.queueAll", function()
-        local plan = HDG.Selectors:Call("mogul.plan", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller method (not a row factory)
+        local plan = HDG.Selectors:Call("mogul.plan", HDG.Store:GetState(), {})
         if #plan.rows == 0 then return end   -- the button is disabled then (mogul.queueAllEnabled)
         local A = HDG.Constants.ACTIONS
         for _, row in ipairs(plan.rows) do   -- every plan row has its recipe and crafts >= 1
@@ -84,7 +84,7 @@ function MogulController:_wireGoblinExport(rootFrame)
     HDG.UI.OnClick(rootFrame, "mogulPanel.goblinExport", function()
         -- Hoisted rather than inlined twice: both selectors below must see the
         -- same state, or the count in the title could disagree with the body.
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+        local state = HDG.Store:GetState()
         local rows  = HDG.Selectors:Call("goblin.rows", state, {})
         if #rows == 0 then
             -- Notify, not Warn: this is command feedback the player asked for,
@@ -105,7 +105,7 @@ end
 -- Send to Auctionator: plan.shoppingList (deficit-to-buy) via shared helper.
 function MogulController:_wireSendToAH(rootFrame)
     HDG.UI.OnClick(rootFrame, "mogulPanel.sendToAH", function()
-        local plan = HDG.Selectors:Call("mogul.plan", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller method (not a row factory)
+        local plan = HDG.Selectors:Call("mogul.plan", HDG.Store:GetState(), {})
         if #plan.shoppingList == 0 then return end   -- the button is disabled then (mogul.auctionatorEnabled)
         HDG.UI.SendReagentsToAuctionator("HDG Mogul Reagents", plan.shoppingList)
         HDG.Log:Success("shopping", ("Sent %d reagent%s to Auctionator"):format(
@@ -131,7 +131,7 @@ function MogulController:_wireGoblinSource(rootFrame)
         -- Merged, not the raw seed: a 12.1 scan can swap a recipe's reagents
         -- outright, and scanning the seed's list would leave the reagent people
         -- now actually need without a price.
-        local rdb = HDG.Selectors:Call("recipes.db", HDG.Store:GetState())  -- exception(false-positive): OnClick handler, not a row factory; Selectors:Call takes state
+        local rdb = HDG.Selectors:Call("recipes.db", HDG.Store:GetState())
         for _, recipe in pairs(rdb) do
             if recipe.itemID and not seen[recipe.itemID] then
                 seen[recipe.itemID] = true

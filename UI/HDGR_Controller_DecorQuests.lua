@@ -935,7 +935,7 @@ local function _setView(key, value)
 end
 
 local function _toggleHideCollected()
-    local on = HDG.Selectors:Call("decorQuests.hideCollected", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller click, not a row factory
+    local on = HDG.Selectors:Call("decorQuests.hideCollected", HDG.Store:GetState(), {})
     CH.Mechanics.SetUITransientView(VIEW, "hideCollected", not on)
 end
 

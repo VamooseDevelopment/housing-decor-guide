@@ -12,7 +12,10 @@ HDGR_CatalogText = {
         ["商人/區域"] = "Vendor/Zone",
         ["地區"] = "Zone",
         ["寶藏"] = "Treasure",
+        ["建築物"] = "Building",
         ["成就"] = "Achievement",
+        ["所需任務"] = "Required Quest",
+        ["所需成就"] = "Required Achievement",
         ["掉落"] = "Drop",
         ["活動"] = "Activity",
         ["生物"] = "Creature",
@@ -28,7 +31,10 @@ HDGR_CatalogText = {
         ["遊戲商城"] = "In-Game Shop",
     },
     lines = {
+        ["只能在啤酒節期間獲取"] = "Can only be acquired during Brewfest",
         ["商人：賽菲拉‧琥珀林，西爾維亞‧鹿角"] = "Vendors: Selfira Ambergrove, Sylvia Hartshorn",
+        ["在冬幕節開始前開放購買"] = "Available to purchase just before Winter Veil",
+        ["在萬鬼節開始前開放購買"] = "Available to purchase just before Hallow's End",
     },
     vendors = {
         ["「潮高」任"] = "\"High Tides\" Ren",

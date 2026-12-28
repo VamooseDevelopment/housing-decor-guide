@@ -248,29 +248,29 @@ function F.CoerceIconPair(iconTexture, iconAtlas)
     return HDG.Constants.PLACEHOLDER_ICON, nil
 end
 
--- Rep-gate progress suffix for the detail-panel gate line. Returns nil when progress is nil.
+-- Rep-gate progress suffix for the detail-panel gate line. Returns nil when progress is
+-- nil; no tick or cross when met is nil (RepObserver.Meets can't tell).
 local _REP_CHECK_ICON = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t"
 local _REP_CROSS_ICON = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:14|t"
 function F.ComposeRepProgressSuffix(progress)
     if not progress then return nil end
-    local glyph = progress.met and _REP_CHECK_ICON or _REP_CROSS_ICON
-    if progress.met or progress.isMax then
-        return string.format("%s %s", glyph, progress.label)
-    end
-    return string.format("%s %s (%d/%d)",
-        glyph, progress.label, progress.current or 0, progress.max or 0)
+    if progress.met then return _REP_CHECK_ICON .. " " .. progress.label end
+    local text = string.format("%s (%d/%d)", progress.label, progress.current or 0, progress.max or 0)
+    if progress.met == nil then return text end
+    return _REP_CROSS_ICON .. " " .. text
 end
 
--- "|cffRRGGBB[LABEL]|r" chip. `dimmed` halves RGB (WoW ignores |c alpha byte; darkening RGB is the only option).
+-- "|cffRRGGBB[LABEL]|r" chip. `label`: a source tag's own chip text (a holiday's name). `dimmed` halves RGB (WoW ignores |c alpha byte; darkening RGB is the only option).
 -- Strict Palette read: nil means a donorCode gap -- a real bug, not something to paper over.
-function F.SourceChip(key, dimmed)
+function F.SourceChip(key, dimmed, label)
     local kind = HDG.Constants.SOURCE_KIND_BY_KEY[key]
     if not kind then return "[" .. tostring(key) .. "]" end
     local c = HDG.Palette:GetColor("source." .. kind.donorCode)
     local r, g, b = c.r, c.g, c.b
     if dimmed then r, g, b = r * 0.5, g * 0.5, b * 0.5 end
     return string.format("|cff%02x%02x%02x[%s]|r",
-        math.floor(r * 255), math.floor(g * 255), math.floor(b * 255), kind.chipLabel)
+        math.floor(r * 255), math.floor(g * 255), math.floor(b * 255),
+        label or kind.chipLabel)   -- exception(optional): only a HOLIDAY tag names its own chip
 end
 
 -- ===== Log level color + line ===============================================

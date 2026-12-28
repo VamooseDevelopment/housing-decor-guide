@@ -59,7 +59,7 @@ end
 -- Reads alts.decorRecipeIndex (memoized selector) for the recipeSet + total.
 local function collectDecorRecipesFor(profName, expDisplay)
     if not (profName and expDisplay) then return {}, 0 end
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+    local state = HDG.Store:GetState()
     local index = state and HDG.Selectors:Call("alts.decorRecipeIndex", state, {})
     local bucket = index and index[profName] and index[profName][expDisplay]
                    or { recipeSet = {}, total = 0 }

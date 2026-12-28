@@ -10,10 +10,13 @@ HDGR_CatalogText = {
         ["Cost"] = "Cost",
         ["Costo"] = "Cost",
         ["Criatura"] = "Creature",
+        ["Edificio"] = "Building",
         ["Evento"] = "Event",
         ["Facción"] = "Faction",
         ["Logro"] = "Achievement",
+        ["Logro necesario"] = "Required Achievement",
         ["Misión"] = "Quest",
+        ["Misión necesaria"] = "Required Quest",
         ["Modo de juego"] = "Game Mode",
         ["Reconocimiento"] = "Renown",
         ["Tesoro"] = "Treasure",
@@ -30,6 +33,9 @@ HDGR_CatalogText = {
         ["Tienda del juego"] = "In-Game Shop",
     },
     lines = {
+        ["Se puede comprar antes de Halloween"] = "Available to purchase just before Hallow's End",
+        ["Se puede comprar antes del Festival de Invierno"] = "Available to purchase just before Winter Veil",
+        ["Solo se puede obtener durante la Fiesta de la Cerveza"] = "Can only be acquired during Brewfest",
         ["Zona Las Minas Resonantes"] = "Zone: The Ringing Deeps",
     },
     vendors = {

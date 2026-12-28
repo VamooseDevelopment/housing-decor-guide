@@ -1238,6 +1238,7 @@ function R:BuildRow(info)
     -- Order matters: bakes that depend on others (sourceTags reads the gates
     -- and vendors, costEntries reads the vendors) come after the producers.
     R:_bakeItemAugmentBackfill(row)  -- row.achievement / row.achievementID from aug.sources type=1
+    R:_bakeSidedQuest(row)           -- row.quest by the player's side (MUST follow: reads row.questID)
     if t then t, hk = _lap("overrides+augment", t, hk) end
     R:_bakeExpansion(row)    -- row.expansion (the tag labels are built on read)
     if t then t, hk = _lap("expansion", t, hk) end
@@ -1297,6 +1298,17 @@ function R:_bakeItemAugmentBackfill(row)
             row.questID = row.questID or s.questID
         end
     end
+end
+
+-- _bakeSidedQuest: the one quest a row names, where the catalog names two. With an ID per
+-- faction the lines are Alliance's then Horde's, as the IDs are, and the player's own is
+-- named. With one ID the first line is that quest (Forsaken Spiked Chair).
+function R:_bakeSidedQuest(row)
+    local second = row.secondQuest
+    if not second then return end   -- exception(optional): three decor name two quests
+    row.secondQuest = nil
+    local side = HDG.Store:GetState().session.identity.factionGroup
+    if side == "H" and type(row.questID) == "table" then row.quest = second end
 end
 
 -- _bakeExpansion: row.expansion, the one tag field a row stores. The sweep runs this
@@ -1708,9 +1720,18 @@ end
 -- The vendor's own list, not a copy: nothing writes into an entries list once it is
 -- built, and the copy was the whole cost stage (759 KB a build, 2026-10-21 profile).
 local function _costFromVendor(vendor)
-    if not vendor then return nil end  -- exception(nullable): row.vendors[1] on a vendorless row
     if not (vendor.costEntries and #vendor.costEntries > 0) then return nil end  -- exception(nullable): priceless vendor block
     return vendor.costEntries
+end
+
+-- The price a row shows: the first vendor block that carries one, and its place in the
+-- list. Blizzard leaves the price off some blocks (the first two of Windwell's three).
+local function _firstVendorCost(vendors)
+    for i, v in ipairs(vendors) do
+        local entries = _costFromVendor(v)
+        if entries then return entries, i end
+    end
+    return nil
 end
 
 -- Override fallback (only when catalog has no cost). First source with a .cost wins.
@@ -1744,26 +1765,20 @@ local function _paymentOptionKey(entries)
 end
 
 -- Distinct cost variants across all vendor blocks (e.g. 30 coupons OR 500g = two options).
--- headEntries / headLine are the head vendor's entries and formatted line that
--- _costVariantsOf already built (nil when the head vendor carries no price), so the
--- head is not copied and formatted a second time just to be hashed; and a row
+-- headLine is the line _costVariantsOf already built for the vendor at headAt, the first
+-- with a price, so it is not formatted a second time; and a row
 -- with one vendor can only ever yield that one line, so it skips the dedup pass
 -- entirely -- two thirds of the catalog (2026-09-13 allocation audit).
-local function _costVariants(row, headEntries, headLine)
-    local vendors = row.vendors
-    local n = vendors and #vendors or 0
-    if n <= 1 then
-        if headEntries and #headEntries > 0 then return { headLine } end
-        return {}
-    end
+local function _costVariants(vendors, headAt, headLine)
+    if #vendors == 1 then return { headLine } end
     local lines, seen = {}, {}
-    for i = 1, n do
-        local entries = (i == 1) and headEntries or _costFromVendor(vendors[i])
-        if entries and #entries > 0 then
+    for i = headAt, #vendors do
+        local entries = _costFromVendor(vendors[i])
+        if entries then
             local key = _paymentOptionKey(entries)
             if not seen[key] then
                 seen[key] = true
-                lines[#lines + 1] = (i == 1) and headLine or _formatCostLine(entries)
+                lines[#lines + 1] = (i == headAt) and headLine or _formatCostLine(entries)
             end
         end
     end
@@ -1793,7 +1808,7 @@ function R:_bakeCost(row)
         row.costEntries = oe
         return
     end
-    row.costEntries = _costFromVendor(row.vendors[1]) or _sharedCost(_costFromOverrideSources(row.sources, GOLD) or {})
+    row.costEntries = _firstVendorCost(row.vendors) or _sharedCost(_costFromOverrideSources(row.sources, GOLD) or {})
 end
 
 -- costLine / costVariants: built on read (see Row shape) from what _bakeCost left.
@@ -1807,10 +1822,9 @@ end
 local function _costVariantsOf(row)
     local line = _formatCostLine(row.costEntries)
     if row.costOverride then return { line } end   -- exception(nullable): sparse override field
-    local head = _costFromVendor(row.vendors[1])
-    local variants = _costVariants(row, head, head and line or nil)
-    if #variants == 0 and line ~= "" then variants = { line } end
-    return variants
+    local _, headAt = _firstVendorCost(row.vendors)
+    if headAt then return _costVariants(row.vendors, headAt, line) end
+    return line ~= "" and { line } or {}
 end
 
 -- Map ItemAugment minRep to display string. Convention: 4=Neutral…8=Exalted, 9+=Renown.
@@ -2115,6 +2129,23 @@ local function _sharedTagList(byKind)
     return hit
 end
 
+-- The holiday whose vendors are the only ones to sell the piece, and the vendor's note, for
+-- the decor whose Blizzard text names no holiday; nil when any vendor sells at another time.
+local function _vendorsHoliday(vendors)
+    local holiday, note
+    for _, v in ipairs(vendors) do
+        local meta = v.npcID and HDG.StaticData.VendorAugment:Get(v.npcID)   -- exception(nullable): a vendor new to the game is not in our data yet
+        if not (meta and meta.holiday) or (holiday and meta.holiday ~= holiday) then return nil end
+        holiday, note = meta.holiday, note or meta.note
+    end
+    return holiday, note
+end
+
+local function _emitVendorsHoliday(vendors)
+    local holiday, note = _vendorsHoliday(vendors)
+    if holiday then _emitSourceTag("HOLIDAY", _sharedTag("HOLIDAY", "text", note, "chip", holiday:upper())) end
+end
+
 function R:_bakeSourceTags(row)
     local aug = HDG.StaticData.ItemAugment:Get(row.itemID)
     local byKind = _tagByKind   -- {[kind] = entry} -- dedupes per-kind contributions
@@ -2136,6 +2167,9 @@ function R:_bakeSourceTags(row)
         -- Recipe present but no expansion string -- chip-only CRAFT.
         _emitSourceTag("CRAFT", _sharedTag("CRAFT"))
     end
+    if row.holiday  then _emitSourceTag("HOLIDAY",  _sharedTag("HOLIDAY", "text", row.holidayLine, "chip", row.holiday:upper())) end
+    _emitVendorsHoliday(row.vendors)   -- after Blizzard's own line, which wins
+    if row.building then _emitSourceTag("BUILDING", _sharedTag("BUILDING", "text", row.building)) end
 
     -- Non-gating signals: chip-only or "Source (Zone)" when descriptor text exists.
     -- Drop/Treasure/Event come from _ParseSourceText (stamps row.drop/treasure/event).
@@ -2199,7 +2233,7 @@ end
 local function _gateLineOf(head)
     if not (head and head.text) then return nil end  -- exception(nullable): a chip-only head carries no text
     local prefix = head.factionPrefix and (head.factionPrefix .. " ") or ""
-    return prefix .. HDG.Format.SourceChip(head.kind) .. "  " .. head.text
+    return prefix .. HDG.Format.SourceChip(head.kind, false, head.chip) .. "  " .. head.text
 end
 
 
@@ -2220,6 +2254,7 @@ end
 local ROW_DROPPED = {
     size = true, isPrefab = true, asset = true, uiModelSceneID = true, category = true,
     tags = true, zone = true, notSoldBy = true, vendorRename = true, vendorLines = true, recipeLabel = true,
+    holiday = true, holidayLine = true, building = true,   -- their source tags carry them
 }
 
 -- Built on every read: cheap, or made from values that change (the counts). A derived
@@ -2493,6 +2528,19 @@ local function _nextSourceLine(s, pos)
     return nil
 end
 
+-- A line that sells the piece for one holiday: row.holiday is the holiday in English (its
+-- chip), row.holidayLine the line as the client wrote it (`shown`). Any other line changes nothing.
+local function _readHoliday(row, line, shown)
+    for _, pattern in ipairs(HDG.Constants.CATALOG_HOLIDAY_LINES) do
+        local holiday = line:match(pattern)
+        if holiday then
+            row.holiday = holiday
+            row.holidayLine = _G.C_StringUtil.StripHyperlinks(shown, false, false, false, false, false):match("^%s*(.-)%s*$")
+            return
+        end
+    end
+end
+
 function R:_ParseSourceText(sourceText, row)
     if sourceText == "" then row.vendors = {}; return end
     local SHL = _G.C_StringUtil.StripHyperlinks
@@ -2508,6 +2556,7 @@ function R:_ParseSourceText(sourceText, row)
     while raw do
         local ts, hks
         if _sweepProf then ts, hks = _G.debugprofilestop(), collectgarbage("count") end
+        local shown = raw
         raw = HDG.CatalogText:Line(raw)   -- another language's line, in English
         local line = SHL(raw, false, false, false, false, false)
         if ts then _lap(STRIP_STAGE, ts, hks) end
@@ -2525,14 +2574,17 @@ function R:_ParseSourceText(sourceText, row)
         local fac      = key == "Faction"     and val or nil
         local renown   = key == "Renown"      and val or nil
         local cost     = key == "Cost"        and val or nil
-        local quest    = key == "Quest"       and val or nil
-        local ach      = key == "Achievement" and val or nil
+        -- "Required Quest" / "Required Achievement" (12.1.7) name what a vendor wants first, as
+        -- the plain labels do on every other decor.
+        local quest    = (key == "Quest" or key == "Required Quest") and val or nil
+        local ach      = (key == "Achievement" or key == "Required Achievement") and val or nil
         local cat      = key == "Category"    and val or nil
         -- "Creature: Greatfeather Pepe" (12.1.7) names what the piece comes from, as Drop does.
         local drop     = (key == "Drop" or key == "Creature") and val or nil
         local treasure = key == "Treasure"    and val or nil
         local event    = key == "Event"       and val or nil
         local activity = key == "Activity"    and val or nil
+        local building = key == "Building"    and val or nil   -- the garrison building this vendor needs
         -- Only Talebound has a source kind (TALE). Another mode stays unknown, which
         -- the no-source check lists, rather than wear [TALE] and its filter.
         local gameMode = (key == "Game Mode" and val == "Talebound") and val or nil
@@ -2574,6 +2626,8 @@ function R:_ParseSourceText(sourceText, row)
         elseif bareKind == "PROMO" then
             -- Bare "Promotion" line -> promotional source (e.g. Framed Alliance/Horde Pride).
             row.promo = true
+        elseif building then
+            row.building = building
         elseif zone and current then
             zone = HDG.CatalogText:Zone(zone)
             current.zones[#current.zones + 1] = zone
@@ -2607,7 +2661,8 @@ function R:_ParseSourceText(sourceText, row)
             local entries = _costEntriesOf(raw)
             if next(entries) then current.costEntries = entries end
         elseif quest then
-            row.quest = quest
+            if not row.quest then row.quest = quest
+            elseif quest ~= row.quest then row.secondQuest = quest end   -- _bakeSidedQuest spends it
         elseif ach then
             row.achievement = ach
         elseif cat then
@@ -2618,6 +2673,8 @@ function R:_ParseSourceText(sourceText, row)
             current.cost = line
             local entries = _costEntriesOf(raw)
             if next(entries) then current.costEntries = entries end
+        elseif not key then
+            _readHoliday(row, line, shown)
         end
         raw, pos = _nextSourceLine(sourceText, pos)
     end
@@ -3173,8 +3230,8 @@ end
 HDG.Modules:Declare({
     name = "HousingCatalogObserver",
     ownsBlizzardNamespaces = { "C_HousingCatalog", "C_DyeColor" },
-    -- Store is a top-level engine, not a module. No dependencies.
-    dependencies = {},
+    -- Store is a top-level engine, not a module. A row's quest is picked by the player's side.
+    dependencies = { "SessionIdentity" },
     logTags = {
         catalog_swept     = { user = false, level = "info"    },
         catalog_refreshed = { user = true,  level = "success", duration = 5    },

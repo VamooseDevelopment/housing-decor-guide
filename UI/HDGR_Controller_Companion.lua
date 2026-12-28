@@ -360,7 +360,7 @@ local function _selectList(id)
 end
 
 local function _listSteps()
-    return HDG.Selectors:Call("companion.listSteps", HDG.Store:GetState(), {})  -- exception(false-positive): click handler, not a row factory
+    return HDG.Selectors:Call("companion.listSteps", HDG.Store:GetState(), {})
 end
 
 -- A mode opens on its first list when nothing it can show is picked: never
@@ -369,8 +369,8 @@ end
 -- pick (nothing picked = the newest session): a pick there would pin a session
 -- the next edit session leaves behind, so a session that aged out just clears.
 function CompanionController:PickFirstListIfNone()
-    local state = HDG.Store:GetState()  -- exception(false-positive): click handler, not a row factory
-    if HDG.Selectors:Call("companion.pickedRow", state, {}) ~= nil then return end  -- exception(false-positive): click handler, not a row factory
+    local state = HDG.Store:GetState()
+    if HDG.Selectors:Call("companion.pickedRow", state, {}) ~= nil then return end
     local ui = state.session.ui.companion
     if ui.mode ~= "recent" then
         _selectList(_listSteps().first)
@@ -384,7 +384,7 @@ end
 -- click on a dim arrow still arrives).
 
 local function _stepTileSize(delta)
-    local cur = HDG.Store:GetState().account.ui.companion.tileSize  -- exception(false-positive): click handler, not a row factory
+    local cur = HDG.Store:GetState().account.ui.companion.tileSize
     local at
     for i, s in ipairs(COMP.TILE_SIZES) do if s == cur then at = i end end
     local nextAt = math.max(1, math.min(#COMP.TILE_SIZES, at + delta))
@@ -393,7 +393,7 @@ local function _stepTileSize(delta)
 end
 
 local function _stepColumns(delta)
-    local cur  = HDG.Store:GetState().account.ui.companion.columns  -- exception(false-positive): click handler, not a row factory
+    local cur  = HDG.Store:GetState().account.ui.companion.columns
     local nextN = math.max(COMP.COLUMNS_MIN, math.min(COMP.COLUMNS_MAX, cur + delta))
     if nextN == cur then return end
     HDG.Store:Dispatch({ type = A.COMPANION_SET_COLUMNS, payload = { columns = nextN } })
@@ -425,13 +425,13 @@ function CompanionController:Wire(rootFrame)
     end)
     local costBtn = HDG.UI.W(rootFrame, "companionPanel.costToggle")
     HDG.TooltipEngine:Attach(costBtn, function()
-        local showing = HDG.Store:GetState().account.ui.companion.showCost  -- exception(false-positive): tooltip callback, not a row factory
+        local showing = HDG.Store:GetState().account.ui.companion.showCost
         return { title = showing and "Hide placement cost" or "Show placement cost" }
     end)
 
     -- Where-you-are chip: status only; the tooltip spells out the budget.
     HDG.TooltipEngine:Attach(HDG.UI.W(rootFrame, "companionPanel.locChip"), function()
-        return HDG.Selectors:Call("companion.locTooltip", HDG.Store:GetState(), {})  -- exception(false-positive): tooltip callback, not a row factory
+        return HDG.Selectors:Call("companion.locTooltip", HDG.Store:GetState(), {})
     end)
 
     -- Close [X]: HDG.Window reconciler owns Hide() via shown="companion.windowShown" binding.

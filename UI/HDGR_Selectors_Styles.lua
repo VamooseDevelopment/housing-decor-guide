@@ -1083,17 +1083,6 @@ Selectors:Register("styles.curator.targetRows", {
     end,
 })
 
--- has-target predicate. canMove = selectedCount > 0 AND target is selected.
-Selectors:Register("styles.curator.hasTargets", {
-    reads = { "account.collections" },
-    fn = function(state)
-        for _, coll in pairs(state.account.collections) do
-            if coll.type == "style" then return true end
-        end
-        return false
-    end,
-})
-
 
 -- Copy is valid from ANY source (add membership to target, keep in source).
 -- Requires a selection + a chosen FILE-INTO target.

@@ -210,10 +210,10 @@ Selectors:Register("blueprints.setDecor", {
 -- entries it could not price reads as authoritative while being wrong; one that
 -- says "12 of 47 unpriced" is honest about what it knows.
 --
--- KNOWN LIMIT: row.costEntries is the FIRST vendor block's cost. Components
+-- KNOWN LIMIT: row.costEntries is the first PRICED vendor block's cost. Components
 -- within it are ANDed (100g + 5 coupons) and summing them is right, but where an
 -- item is sold "30 coupons OR 500g" the alternatives live in separate vendor
--- blocks (row.costVariants) and this counts whichever vendor is listed first.
+-- blocks (row.costVariants) and this counts whichever priced one is listed first.
 -- So the badge is "a price to build", not "the cheapest price to build".
 local ACQUIRABLE_CT = { [3] = true, [4] = true }
 

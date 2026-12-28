@@ -24,13 +24,6 @@ Selectors:Register("lumber.windowPosition", {
     end,
 })
 
-Selectors:Register("lumber.radarCollapsed", {
-    reads = { "account.lumber.config.radarCollapsed" },
-    fn = function(state, _ctx)
-        return state.account.lumber.config.radarCollapsed == true
-    end,
-})
-
 Selectors:Register("lumber.radarScale", {
     reads = { "account.lumber.config.radarScale" },
     fn = function(state, _ctx)

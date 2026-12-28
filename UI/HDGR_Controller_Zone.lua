@@ -234,7 +234,7 @@ function ZoneController:Wire(rootFrame)
     -- HDG icon: open the main window. Only ever opens -- a toggle would shut a
     -- main window that is already up.
     HDG.UI.OnClick(rootFrame, "zoneHeaderPanel.icon", function()
-        if HDG.Store:GetState().account.ui.mainWindowShown then return end  -- exception(false-positive): top-level controller method (not a row factory)
+        if HDG.Store:GetState().account.ui.mainWindowShown then return end
         HDG.Store:Dispatch({ type = A.MAIN_WINDOW_TOGGLE })
     end)
 
@@ -253,7 +253,7 @@ function ZoneController:Wire(rootFrame)
 
     -- Cart tick: whether the scanner matches the shopping list (list + alerts).
     HDG.UI.OnClick(rootFrame, "zonePanel.trackShoppingToggle", function()
-        local on = HDG.Store:GetState().account.config.zoneScannerTrackShopping  -- exception(false-positive): top-level controller method (not a row factory)
+        local on = HDG.Store:GetState().account.config.zoneScannerTrackShopping
         HDG.Config:Set("ZONE_SCANNER_TRACK_SHOPPING", not on)
     end)
 
@@ -261,7 +261,7 @@ function ZoneController:Wire(rootFrame)
     -- Acquire's Map Vendors (owner 2026-10-15). It used to set a waypoint per vendor, each
     -- replacing the last, and open the map once per vendor.
     HDG.UI.OnClick(rootFrame, "zonePanel.mapAllBtn", function()
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+        local state = HDG.Store:GetState()
         HDG.Waypoints:MapAll(HDG.Selectors:Call("zone.filteredVendors", state, {}))
     end)
 end

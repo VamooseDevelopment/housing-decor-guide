@@ -1,3 +1,31 @@
+## [3.57.0] - 2026-12-28 (December 2026)
+
+### Added
+- Decor sold only around Brewfest, Hallow's End or Winter Veil says so, in the Decor tab, Find Decor,
+  Shop by Vendor, the Shopping List and the catalog tooltip, and has a tag naming the holiday. The two
+  pieces Ayada the White sells say they need the Enchanter's Study in your garrison.
+- "Holiday" and "Garrison Building" in the Source filters. Searching for a holiday or for "enchanter's
+  study" finds these decor too.
+
+### Fixed
+- Making a second Smart Set before a reload no longer replaces the first. The Smart Set Builder now
+  starts empty after each save.
+- Find Decor, Shop by Vendor and the Shopping List now agree on what you can buy yet. A decor sold by a
+  neighborhood vendor no longer has a faded quest or achievement tag, because that vendor sells to
+  anyone.
+- "Gold, no unlocks" now includes the decor neighborhood vendors sell for gold, about 100 more.
+- Decor gated by a friendship with Ella, Jogu the Drunk, Tina Mudclaw or Farmer Fung is no longer
+  marked as not met. The game's requirement doesn't say which friendship rank it means, so you see
+  the rank you have instead.
+- Bolt Chair, Windwell, Windshaper's Chimes, Shen'dorei Standard, Zephras Drapery and Handmade Shen'dorei
+  Pillow show their price. It was blank when the first vendor listed had none.
+- Gnomish Sprocket Table and Shadowforge Lamppost name your own faction's quest. Alliance players saw
+  the Horde's. Forsaken Spiked Chair now names The Bridgeport Ride, the quest that gives it.
+- Dornogal Hanging Lantern shows the quest it needs, and Boulder Springs Chaise its achievement.
+- Hallow's End and Winter Veil decor no longer has the note "Holiday hut (Brewfest)".
+- "Bad Luck" Symmes, who sells the Brawler's Guild decor in Brawl'gar Arena, has a map location.
+- Decor Quests lists the steps to Gnomish Sprocket Table in the right order, and has the Horde's own steps.
+
 ## [3.56.0] - 2026-12-27 (December 2026)
 
 ### Added

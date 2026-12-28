@@ -488,7 +488,7 @@ function UI.GateChips(itemID, questDone, achEarned, repMet)
         local dimmed = (tag.kind == "QUEST" and questDone == false)
                     or (tag.kind == "ACH"   and achEarned == false)
                     or (tag.kind == "REP"   and repMet    == false)
-        out[#out+1] = HDG.Format.SourceChip(tag.kind, dimmed)
+        out[#out+1] = HDG.Format.SourceChip(tag.kind, dimmed, tag.chip)
     end
     return table.concat(out, " ")
 end

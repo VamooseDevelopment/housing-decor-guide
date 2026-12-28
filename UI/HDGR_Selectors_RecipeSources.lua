@@ -1381,18 +1381,11 @@ local function _headRow(key, s, title, place, cost)
     return row
 end
 
--- "Requires Iskaara Tuskarr Renown 11", with your live standing (RepObserver), as
--- acq.selectedItem.compactDetail words it.
+-- "Requires Iskaara Tuskarr Renown 11", with your live standing (RepObserver).
 local function _repLine(key, s)
-    local req = s.repName
-    if HDG.Constants.REP_FACTIONS[s.factionID].friendship then
-        req = HDG.Locale:Get("RS_REP_FRIENDSHIP"):format(s.repName)
-    elseif s.minRep and s.minRep >= 9 then
-        req = HDG.Locale:Get("RS_REP_RENOWN"):format(s.repName, s.minRep - 8)
-    end
     local prog = HDG.RepObserver:GetProgress(s.factionID, s.minRep)
     local suffix = HDG.Format.ComposeRepProgressSuffix(prog)
-    local text = HDG.Locale:Get("RS_REQUIRES"):format(req)
+    local text = HDG.Locale:Get("RS_REQUIRES"):format(HDG.Requirements.RecipeRepText(s.factionID, s.minRep))
     if not prog then return _lineRow(key, text, "rep") end   -- exception(nullable): GetProgress answers nil for a faction the client doesn't know
     return _lineRow(key, text .. "  " .. suffix, prog.met and "met" or "rep")
 end

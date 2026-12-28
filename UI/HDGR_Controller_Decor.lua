@@ -241,7 +241,7 @@ end
 -- A row's right-click and the detail pane's Favorite button.
 -- Toast reads state BEFORE dispatch (sync Store; order matters).
 local function _toggleFavorite(itemID, name)
-    local wasFav = HDG.Store:GetState().account.favorites[itemID]  -- exception(false-positive): top-level controller read
+    local wasFav = HDG.Store:GetState().account.favorites[itemID]
     HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.FAVORITE_TOGGLE, payload = { itemID = itemID } })
     HDG.Log:Info("decor_action", (wasFav and "Unfavorited: " or "Favorited: ") .. name)
 end
@@ -551,7 +551,7 @@ local function refreshDestroyDialog()
     local f = _destroyDialog
     -- The warning is coloured error so the hierarchy reads loud-then-quiet.
     f.bigWarnFs:SetText(HDG.Theme:ColorCode("semantic.error") .. "WARNING: This cannot be undone.|r")
-    local run = HDG.Selectors:Call("decor.destroyProgress", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read, not a row factory
+    local run = HDG.Selectors:Call("decor.destroyProgress", HDG.Store:GetState(), {})
     if run then
         _paintDestroyProgress(f, run)
     else
@@ -570,7 +570,7 @@ end
 -- player's selection to keep, as is any other row -- a run outlasts the click by
 -- seconds.
 local function _emptiedRow(target)
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller read, not a row factory
+    local state = HDG.Store:GetState()
     local _, left = HDG.Selectors:Call("decor.destroyTarget", state, {})(target.itemID, target.variantKey)
     return (left or 0) == 0  -- exception(nullable): no catalog row left = nothing left
 end
@@ -580,7 +580,7 @@ end
 -- the cursor. Pins the counts the list is sorted by right now, before this
 -- destroy moves them; leaving the tab lets it re-sort (DECOR_PIN_STORED_SORT).
 local function _pinStoredSort()
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller read, not a row factory
+    local state = HDG.Store:GetState()
     if HDG.Selectors:Call("decor.pinnedSortCounts", state, {}) then return end   -- pinned since the player came to the tab
     local counts = {}
     for _, row in ipairs(HDG.Selectors:Call("decor.items", state, {})) do
@@ -634,7 +634,7 @@ end)
 -- way. Clicking faster than the game confirms adds to the running destroy for
 -- that row; another row's run refuses it.
 function DecorController:_DestroyOneFromRow(itemID, variantKey, name)
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+    local state = HDG.Store:GetState()
     if HDG.Selectors:Call("decor.onlyStored", state, {}) ~= true then
         HDG.Log:Info("decor_action", "Turn on the Destroy decor filter to destroy from the list")
         return
@@ -675,7 +675,7 @@ local function ShowDestroyStepperDialog(sel)
     st.itemID  = sel.itemID
     -- The dialog destroys the selected row's variant (decor.selectedItem ->
     -- decor.destroyTarget), so the run remembers which row that was.
-    st.variantKey = HDG.Selectors:Call("decor.selectedVariantKey", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read, not a row factory
+    st.variantKey = HDG.Selectors:Call("decor.selectedVariantKey", HDG.Store:GetState(), {})
 
     f.minus100Btn:SetScript("OnClick", function() _stepDestroyQty(-100) end)
     f.minus10Btn:SetScript("OnClick",  function() _stepDestroyQty(-10)  end)
@@ -721,7 +721,7 @@ function DecorController:Wire(rootFrame)
     local destroyBtn = HDG.UI.W(rootFrame, "decorDetailPanel.destroyBtn")
     if destroyBtn and destroyBtn.SetScript then
         destroyBtn:SetScript("OnClick", function()
-            local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+            local state = HDG.Store:GetState()
             local sel = HDG.Selectors:Call("decor.selectedItem", state, {})
             if not (sel and sel.entryID and (sel.destroyableInstanceCount or 0) > 0) then return end
             ShowDestroyStepperDialog(sel)
@@ -789,7 +789,7 @@ function DecorController:_wireListBox(rootFrame)
         listBox:WireStoreSelectionSync("session.ui.decor.selectedVariantKey",
             function(ed, key) return key ~= nil and ed.variantKey == key end,
             function()
-                local states = HDG.Selectors:Call("decor.pickStates", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read, not a row factory
+                local states = HDG.Selectors:Call("decor.pickStates", HDG.Store:GetState(), {})
                 return function(ed) return states[ed.variantKey] end
             end)
     end
@@ -825,12 +825,12 @@ function DecorController:_wireFilterStrip(rootFrame)
         HDG.Store:Dispatch({ type = A.DECOR_TOGGLE_ONLY_STORED })
     end)
     HDG.UI.OnClick(rootFrame, "decorDetailPanel.myTagsBtn", function(btn)
-        local id = HDG.Selectors:Call("decor.selectedItemID", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller method (not a row factory)
+        local id = HDG.Selectors:Call("decor.selectedItemID", HDG.Store:GetState(), {})
         HDG.UI.ShowMyTagsMenu(btn, { id })
     end)
     -- Find similar: the selected piece's own words become the filters.
     HDG.UI.OnClick(rootFrame, "decorDetailPanel.findSimilarBtn", function()
-        local id = HDG.Selectors:Call("decor.selectedItemID", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller method (not a row factory)
+        local id = HDG.Selectors:Call("decor.selectedItemID", HDG.Store:GetState(), {})
         local row = id and HDG.HousingCatalogObserver:GetRow(id)
         if not row then return end   -- exception(nullable): nothing selected, or the catalog is cold
         local ticks = HDG.DecorFilters.SimilarTicks(row)
@@ -850,12 +850,12 @@ function DecorController:_wireFilterChips(rootFrame)
     if not (chips and chips._chipStripCfg) then return end   -- exception(boundary): headless mock builds no ChipStrip
     chips._chipStripCfg.onMeasure = function(h)
         h = math.ceil(h or 0)   -- exception(boundary): FlowContainer reports nil before its first layout
-        if h == HDG.Store:GetState().session.ui.decor.chipsHeight then return end  -- exception(false-positive): top-level controller read
+        if h == HDG.Store:GetState().session.ui.decor.chipsHeight then return end
         if not _G.RunNextFrame then return end   -- exception(boundary): pre-12.0 / headless
         -- RunNextFrame defers past the in-flight FlowContainer layout (no re-entrant
         -- dispatch), then publishes the measured height and reflows.
         _G.RunNextFrame(function()
-            if h == HDG.Store:GetState().session.ui.decor.chipsHeight then return end  -- exception(false-positive): top-level controller read
+            if h == HDG.Store:GetState().session.ui.decor.chipsHeight then return end
             CH.Mechanics.SetUITransientView("decor", "chipsHeight", h)
             HDG:RefreshMainWindow()
         end)
@@ -870,14 +870,14 @@ end
 function DecorController:_wireNoteBox(rootFrame)
     HDG.ControllerHelpers.Mechanics.WireNoteBox(
         HDG.UI.W(rootFrame, "decorDetailPanel.note"),
-        function() return HDG.Store:GetState().session.ui.decor.selectedItemID end,  -- exception(false-positive): top-level controller read
+        function() return HDG.Store:GetState().session.ui.decor.selectedItemID end,
         "itemID", "NOTE_CLEAR", "NOTE_SET")
 end
 
 -- + Shopping list: the selected item onto the shopping list with no vendor (its "(any vendor)" group).
 function DecorController:_wireCart(rootFrame)
     HDG.UI.OnClick(rootFrame, "decorDetailPanel.cartBtn", function()
-        local item = HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller click, not a row factory
+        local item = HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {})
         if not item then return end  -- exception(nullable): no item selected, or its catalog row not loaded
         CH.Mechanics.AddToShoppingList(item.itemID, nil, "decor cart")
     end)
@@ -886,7 +886,7 @@ end
 -- Link and Queue recipe, for the selected piece.
 function DecorController:_wireLinkAndQueue(rootFrame)
     local function selected()
-        return HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller click, not a row factory
+        return HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {})
     end
     HDG.UI.OnClick(rootFrame, "decorDetailPanel.linkBtn", function()
         HDG.UI.LinkItemInChat(selected().itemID)
@@ -899,7 +899,7 @@ end
 
 function DecorController:_wireFavorite(rootFrame)
     HDG.UI.OnClick(rootFrame, "decorDetailPanel.favoriteBtn", function()
-        local item = HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller click, not a row factory
+        local item = HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {})
         _toggleFavorite(item.itemID, item.name)
     end)
 end
@@ -907,7 +907,7 @@ end
 -- The decor's map vendor -- the same Waypoint and Show on Map as Shop by Vendor. Both
 -- are enabled only with a mapped vendor (decor.selectedItemHasVendorWaypoint).
 local function _mapVendor()
-    return HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {}).vendor  -- exception(false-positive): top-level controller click, not a row factory
+    return HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {}).vendor
 end
 
 function DecorController:_wireVendorNav(rootFrame)
@@ -918,7 +918,7 @@ end
 -- screen. Shown only for a decor a quest gives (decorQuests.decorTabHasSteps).
 function DecorController:_wireQuestSteps(rootFrame)
     HDG.UI.OnClick(rootFrame, "decorDetailPanel.questStepsBtn", function()
-        CH.Mechanics.JumpToDecorQuests(HDG.Selectors:Call("decorQuests.decorTabShow", HDG.Store:GetState(), {}))  -- exception(false-positive): top-level controller click, not a row factory
+        CH.Mechanics.JumpToDecorQuests(HDG.Selectors:Call("decorQuests.decorTabShow", HDG.Store:GetState(), {}))
     end)
 end
 

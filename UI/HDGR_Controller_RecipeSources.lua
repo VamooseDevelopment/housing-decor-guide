@@ -623,7 +623,7 @@ end
 function Controller:_wireMapButtons(rootFrame)
     -- Map N places: pin every place of the shown list with a location, open the map once.
     HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.mapAllBtn", function()
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+        local state = HDG.Store:GetState()
         HDG.Waypoints:MapAll(HDG.Selectors:Call("recipeSources.mapPlaces", state, {}))
     end)
     HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.clearPinsBtn", function() HDG.Waypoints:ClearAllMapPins() end)
@@ -634,7 +634,7 @@ function Controller:_wireFilters(rootFrame)
     -- Here: the Zone filter, set to where the player stands. A copy goes into state:
     -- the toggle action mutates the set in place, and this one is a memoized result.
     HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.here", function()
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+        local state = HDG.Store:GetState()
         local zones = {}
         for z in pairs(HDG.Selectors:Call("recipeSources.currentZones", state, {})) do zones[z] = true end
         CH.Mechanics.SetUITransientView(VIEW, "zoneFilter", zones)

@@ -879,21 +879,6 @@ Selectors:Register("decor.selectedItem.recipeSource", {
     end,
 })
 
-Selectors:Register("decor.selectedItem.expansion", {
-    calls = {"decor.selectedItem"},
-    fn = function(state, ctx)
-        local v = Selectors:Call("decor.selectedItem", state, ctx)
-        if not v or not v.expansion or v.expansion == "?" then return "" end
-        return "Expansion: " .. v.expansion
-    end,
-})
-Selectors:Register("decor.selectedItem.itemID", {
-    calls = {"decor.selectedItem"},
-    fn = function(state, ctx)
-        local v = Selectors:Call("decor.selectedItem", state, ctx)
-        return v and ("itemID: " .. tostring(v.itemID)) or ""
-    end,
-})
 
 -- Source label: chip-style [VENDOR] / [QUEST] / [CRAFTED] + name + "(detail)".
 -- Consistent with sourceLine rendering across every detail-panel source surface.
@@ -935,13 +920,16 @@ Selectors:Register("decor.selectedItem.sourceLabel", {
     end,
 })
 
--- The named vendor's curated note ("Dragonflight Timewalking only"), under the
--- Collected line; "" for a vendor without one and for decor no vendor sells.
+-- Under the Collected line: when or with what the vendor sells it (DecorFormat:Condition),
+-- else the named vendor's curated note ("Dragonflight Timewalking only"); "" without either.
 Selectors:Register("decor.selectedItem.vendorNote", {
     calls = {"decor.selectedItem"},
     fn = function(state, ctx)
         local v = Selectors:Call("decor.selectedItem", state, ctx)
-        if not (v and v.sourceNpcID) then return "" end
+        if not v then return "" end
+        local condition = HDG.DecorFormat:Condition(v)
+        if condition then return condition end   -- exception(nullable): holiday stock and garrison vendors only
+        if not v.sourceNpcID then return "" end
         return HDG.StaticData.VendorAugment:Get(v.sourceNpcID).note or ""  -- exception(nullable): a curated note, on some vendors only
     end,
 })
@@ -1116,22 +1104,6 @@ Selectors:Register("decor.selectedItem.hasTags", {
 -- decor.selectedItem.variants / selectedVariantIdentifier / variantSlot.* /
 -- hasVariants. The owned-dyed-variant ROWS + dye-dots still use row.dyedVariants
 -- via decor.items + decor.isDyed -- that system is untouched.)
-
--- Category line: row.categoryName + row.subcategoryName, pre-resolved at sweep. per ADR-003.
-Selectors:Register("decor.selectedItem.category", {
-    calls = {"decor.selectedItem"},
-    reads = {"session.resolvers.catalog.tick"},
-    fn = function(state, ctx)
-        local v = Selectors:Call("decor.selectedItem", state, ctx)
-        if not (v and v.decorID) then return "" end
-        local row = HDG.HousingCatalogObserver.byDecorID[v.decorID]
-        if not row then return "" end
-        local cat = row.categoryName
-        local sub = row.subcategoryName
-        if cat and sub then return cat .. "  >  " .. sub end
-        return cat or sub or ""
-    end,
-})
 
 -- User-note text for the note editbox. Empty string when no note set.
 Selectors:Register("decor.selectedItem.note", {
@@ -1967,20 +1939,6 @@ Selectors:Register("decor.ownedCount", {
         local owned = col.ownedDecorIDs
         local n = 0
         for _ in pairs(owned) do n = n + 1 end
-        return n
-    end,
-})
-
--- "N stored" sidebar counter. Memoized; re-runs only on catalog sweep.
-Selectors:Register("decor.storedCount", {
-    reads    = {"session.resolvers.catalog.tick"},
-    memoized = true,
-    fn = function(state, ctx)
-        if not HDG.HousingCatalogObserver:IsReady() then return 0 end
-        local n = 0
-        for _, row in pairs(HDG.HousingCatalogObserver.byDecorID) do
-            if (row.quantity or 0) > 0 then n = n + 1 end  -- exception(boundary): catalog struct field sparse
-        end
         return n
     end,
 })

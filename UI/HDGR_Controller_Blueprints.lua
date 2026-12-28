@@ -12,7 +12,7 @@ local A = HDG.Constants.ACTIONS
 -- ===== Shared helpers ========================================================
 
 local function _selectedCode()
-    return HDG.Store:GetState().session.blueprints.selectedCode  -- exception(false-positive): top-level controller read, not a row factory
+    return HDG.Store:GetState().session.blueprints.selectedCode
 end
 
 -- The game's own blueprint-name limits, read from the client rather than
@@ -29,7 +29,7 @@ local function _nameMax() return _G.Constants.HousingConsts.BlueprintNameMaxChar
 local function _nameMin() return _G.Constants.HousingConsts.BlueprintNameMinCharacters end  -- exception(boundary): Blizzard constants table
 
 local function _targetHouse()
-    return HDG.Store:GetState().session.blueprints.targetHouseGUID  -- exception(false-positive): top-level controller read, not a row factory
+    return HDG.Store:GetState().session.blueprints.targetHouseGUID
 end
 
 -- The name the two name boxes show and _CommitName edits: the Blizzard catalog
@@ -37,7 +37,7 @@ end
 -- the box, the Escape restore and the commit can never resolve a different
 -- entry than the strip's name label and remove verb do.
 local function _shownName()
-    local entry = HDG.Selectors:Call("blueprints.selectedEntry", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read, not a row factory
+    local entry = HDG.Selectors:Call("blueprints.selectedEntry", HDG.Store:GetState(), {})
     return (entry and (entry.isOwn and entry.name or entry.label)) or ""  -- exception(nullable): nothing selected / unlabelled paste
 end
 
@@ -49,7 +49,7 @@ end
 -- so a manifest fetched before a shopping trip cannot outlive the trip.
 local function _selectAndFetch(shareCode)
     HDG.Store:Dispatch({ type = A.BLUEPRINT_SELECT, payload = { shareCode = shareCode } })
-    local m = HDG.Store:GetState().session.blueprints.manifests[shareCode]  -- exception(false-positive): top-level controller read
+    local m = HDG.Store:GetState().session.blueprints.manifests[shareCode]
     local fresh = m and (m.status == "pending" or (m.status == "received" and not m.stale))
     if not fresh then
         HDG.BlueprintObserver:RequestContents(shareCode, _targetHouse())
@@ -92,7 +92,7 @@ end
 -- which follows the row the player clicked -- the same code can sit in both
 -- populations, and the two rows do NOT mean the same thing here.
 function C:_RemoveSelected()
-    local d = HDG.Selectors:Call("blueprints.libraryDetail", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read, not a row factory
+    local d = HDG.Selectors:Call("blueprints.libraryDetail", HDG.Store:GetState(), {})
     if not d or d.src == "backup" then return end  -- exception(nullable): no selection / read-only backup
     if d.src == "pasted" then
         self:_ConfirmForget(d.shareCode, d.name)
@@ -420,7 +420,7 @@ HDG.Rows:Register("blueprintLibraryRow", {
 
 local function _toggleGroupCollapse(ct)
     -- Immutable copy-update: never mutate the table a selector handed out.
-    local cur = HDG.Store:GetState().session.ui.blueprints.collapsedGroups  -- exception(false-positive): top-level controller read
+    local cur = HDG.Store:GetState().session.ui.blueprints.collapsedGroups
     local next_ = {}
     for k, v in pairs(cur) do next_[k] = v end
     next_[ct] = not next_[ct] or nil
@@ -599,7 +599,7 @@ function C:_wireLibrary(root)
     HDG.UI.OnClick(root, "blueprintsLibraryPanel.compareBtn", function() C:_CompareTicked() end)
     HDG.UI.OnClick(root, "blueprintsLibraryPanel.tickAll", function() C:_ToggleCompareAll() end)
     HDG.UI.OnClick(root, "blueprintsLibraryPanel.hideBackups", function()
-        local hide = HDG.Selectors:Call("blueprints.libraryHideBackups", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read, not a row factory
+        local hide = HDG.Selectors:Call("blueprints.libraryHideBackups", HDG.Store:GetState(), {})
         HDG.Store:Dispatch({ type = A.BLUEPRINT_SET_HIDE_BACKUPS, payload = { hide = not hide } })
     end)
     -- The code itself is the copy affordance -- no separate Copy button to
@@ -610,7 +610,7 @@ function C:_wireLibrary(root)
     libCodeBox:HookScript("OnEditFocusGained", function(box) box:HighlightText() end)
     libCodeBox:HookScript("OnTextChanged", function(box, userInput)
         if userInput then
-            box:SetText(HDG.Selectors:Call("blueprints.libraryDetailCode", HDG.Store:GetState(), {}))  -- exception(false-positive): top-level controller read, not a row factory
+            box:SetText(HDG.Selectors:Call("blueprints.libraryDetailCode", HDG.Store:GetState(), {}))
             box:HighlightText()
         end
     end)
@@ -765,7 +765,7 @@ end
 -- Missing decor+dye entries -> { {itemID, npcID=0, qty}, ... } + a skipped
 -- count for catalog misses (no itemID = can't route; surfaces via Log).
 function C:_BuildMissingItems()
-    local insp = HDG.Selectors:Call("blueprints.inspector", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read
+    local insp = HDG.Selectors:Call("blueprints.inspector", HDG.Store:GetState(), {})
     if not insp or insp.status ~= "received" then return nil end
     local items, skipped = {}, 0
     for _, g in ipairs(insp.groups) do
@@ -789,7 +789,7 @@ function C:_RouteMissingToShopping()
     local items, skipped = self:_BuildMissingItems()
     if not items then return end
     local code = _selectedCode()
-    local name = HDG.Selectors:Call("blueprints.displayName", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read
+    local name = HDG.Selectors:Call("blueprints.displayName", HDG.Store:GetState(), {})
     local encoded = HDG.ShoppingCodec.Encode({
         name = name, items = items,
         meta = { source = "blueprint", url = "blueprint:" .. code, desc = name },
@@ -816,14 +816,14 @@ function C:_ImportAsSet()
     -- blueprints.setDecor, not the inspector: the inspector's groups honour the
     -- Missing-only filter, and a set built from that view dropped every piece
     -- the player already owned.
-    local src = HDG.Selectors:Call("blueprints.setDecor", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read
+    local src = HDG.Selectors:Call("blueprints.setDecor", HDG.Store:GetState(), {})
     if not src then return end
     local decor, skipped = src.decor, src.skipped
     if #decor == 0 then
         HDG.Log:Warn("blueprints", "No catalog-resolvable decor in this blueprint yet")
         return
     end
-    local name = HDG.Selectors:Call("blueprints.displayName", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read
+    local name = HDG.Selectors:Call("blueprints.displayName", HDG.Store:GetState(), {})
     local code = HDG.Projects.CrateCodec.Encode({ name = name, decor = decor })
     HDG.Store:Dispatch({ type = A.STYLES_IMPORT_RESET })
     HDG.Store:Dispatch({ type = A.STYLES_IMPORT_SET_DESTINATION, payload = { destination = "set" } })
@@ -881,7 +881,7 @@ end
 -- Rooms -> a new Architect layout: shapes via ShapeAtlas, positions via the
 -- AutoLayout grid-pack ("arranged for you" -- share codes carry no positions).
 function C:_OpenInArchitect(ownerBtn)
-    local sb = HDG.Store:GetState().session.blueprints  -- exception(false-positive): top-level controller read
+    local sb = HDG.Store:GetState().session.blueprints
     local m = sb.selectedCode and sb.manifests[sb.selectedCode]
     if not (m and m.status == "received") then return end
     local rooms, n, unknown = _extractBlueprintRooms(m)
@@ -890,7 +890,7 @@ function C:_OpenInArchitect(ownerBtn)
         return
     end
     local packed = HDG.Projects.AutoLayout.compute({ rooms = rooms })
-    local name = HDG.Selectors:Call("blueprints.displayName", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read
+    local name = HDG.Selectors:Call("blueprints.displayName", HDG.Store:GetState(), {})
 
     local function commitTo(houseID, houseName)
         local placements, slotSeq = _buildArchitectPlacements(rooms, packed)
@@ -961,7 +961,7 @@ function C:Refresh(rootFrame, _ctx)
     -- Bindings render everything textual; the two imperative reconciles are the
     -- meter fill colors (state-driven skinner re-registration) and the
     -- programmatic share-code text (editboxes have no binding channel).
-    local b = HDG.Selectors:Call("blueprints.budgetFit", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read
+    local b = HDG.Selectors:Call("blueprints.budgetFit", HDG.Store:GetState(), {})
     for _, m in ipairs(b.meters) do
         local bar = HDG.UI.W(rootFrame, METER_BAR_IDS[m.key])
         HDG.Theme:Register(bar._hdgrBarFill, "ProgressBarFill", METER_VARIANT[m.state])
@@ -1042,7 +1042,7 @@ function C:_CommitName(box)
     if not code then return end
     local text = HDG.Format.Trim(box:GetText())
     if text == "" then return end
-    local entry = HDG.Selectors:Call("blueprints.selectedEntry", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read
+    local entry = HDG.Selectors:Call("blueprints.selectedEntry", HDG.Store:GetState(), {})
     if entry and entry.isOwn then
         if entry.isAuto then
             -- Auto-backups are read-only: say so and revert instead of the old
@@ -1083,7 +1083,7 @@ local EXPORT_SWITCH_LABEL = { alliance = "Alliance", horde = "Horde" }
 function C:_CopyRequirements()
     -- Hoisted: the title's name and the body must come from the same state, or
     -- the dialog could be headed with a different blueprint than it lists.
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+    local state = HDG.Store:GetState()
     local text  = HDG.Selectors:Call("blueprints.manifestText", state, {})
     if not text then return end  -- exception(nullable): button is gated on hasManifest; a race gets a no-op
     local name    = HDG.Selectors:Call("blueprints.displayName", state, {})
@@ -1130,7 +1130,7 @@ end
 
 -- Immutable copy-update: never mutate the table a selector handed out.
 function C:_ToggleCompareTick(shareCode)
-    local ticks = HDG.Store:GetState().session.ui.blueprints.compareTicks  -- exception(false-positive): top-level controller read
+    local ticks = HDG.Store:GetState().session.ui.blueprints.compareTicks
     local nextTicks = {}
     for code in pairs(ticks) do nextTicks[code] = true end
     nextTicks[shareCode] = (not ticks[shareCode]) or nil
@@ -1140,7 +1140,7 @@ end
 -- The header tick. Everything shown gets ticked; if it all is already, those
 -- rows are cleared. Ticks on rows the filter is hiding are left as they are.
 function C:_ToggleCompareAll()
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller read
+    local state = HDG.Store:GetState()
     local clear = HDG.Selectors:Call("blueprints.compareAllTicked", state, {})
     local nextTicks = {}
     for code in pairs(state.session.ui.blueprints.compareTicks) do nextTicks[code] = true end
@@ -1151,7 +1151,7 @@ function C:_ToggleCompareAll()
 end
 
 function C:_CompareTicked()
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller read
+    local state = HDG.Store:GetState()
     if state.session.ui.blueprints.compareWaiting then return end  -- one compare at a time; the button stays lit to show its progress
     local queue = {}
     for _, code in ipairs(HDG.Selectors:Call("blueprints.compareCodes", state, {})) do
@@ -1170,7 +1170,7 @@ end
 -- Wait on the request in flight; when it has settled, ask for the next, and
 -- when none are left, show the result.
 function C:_CompareStep()
-    local manifests = HDG.Store:GetState().session.blueprints.manifests  -- exception(false-positive): top-level controller read
+    local manifests = HDG.Store:GetState().session.blueprints.manifests
     -- exception(nullable): the blueprint in flight can be forgotten mid-compare, which drops its entry -- that counts as settled
     local inFlight = self._compareCurrent and manifests[self._compareCurrent]
     if inFlight and inFlight.status == "pending" then return end

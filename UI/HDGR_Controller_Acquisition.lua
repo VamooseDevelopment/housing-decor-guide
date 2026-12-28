@@ -27,7 +27,7 @@ local _autoSelectPending = false
 -- merchant with a spot per side opens on theirs.
 local function FindFirstVendorForItem(itemID)
     local row = HDG.HousingCatalogObserver:GetRow(itemID)
-    local side = HDG.Store:GetState().session.identity.factionGroup  -- exception(false-positive): top-level controller click, not a row factory
+    local side = HDG.Store:GetState().session.identity.factionGroup
     local v = HDG.VendorRank.Pick(row, nil, side)
     if not v then return nil end  -- exception(nullable): drops/quests/achievements have no vendor
     return HDG.StaticData.VendorAugment:ResolveName(v.name, v.zone)
@@ -471,14 +471,14 @@ end
 
 -- The preset tag: re-dispatching the active preset toggles it off (reducer contract).
 local function _clearPreset()
-    local current = HDG.Selectors:Call("acq.preset", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller click, not a row factory
+    local current = HDG.Selectors:Call("acq.preset", HDG.Store:GetState(), {})
     if current then CH.Mechanics.DispatchNamed("ACQ_SET_PRESET", { value = current }) end
 end
 
 -- Current zone: the Zone filter, set once to where the player stands. Enabled
 -- only when acq.currentZones holds a zone, so the set is never empty here.
 local function _filterToCurrentZone()
-    local zones = HDG.Selectors:Call("acq.currentZones", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller click, not a row factory
+    local zones = HDG.Selectors:Call("acq.currentZones", HDG.Store:GetState(), {})
     CH.Mechanics.DispatchNamed("ACQ_SET_ZONE_FILTER", { zones = zones })
 end
 
@@ -553,7 +553,7 @@ local function _isSelectedItem(ed, id) return id ~= nil and ed.itemID == id end
 -- with a nil id matched the FIRST npcID-less row -- a wrong highlight, and a wrong scroll.
 local function _isSelectedVendor(ed, id)
     if id ~= nil then return ed.npcID == id end
-    local ui = HDG.Store:GetState().session.ui.acquisition  -- exception(false-positive): top-level controller read, not a row factory
+    local ui = HDG.Store:GetState().session.ui.acquisition  -- exception(false-positive): read per row only when nothing with an npcID is selected; the id cannot carry a name and zone
     if ui.selectedVendorName == nil then return false end
     return ed.npcID == nil and ed.name == ui.selectedVendorName
         and ed.catalogZone == ui.selectedVendorZone
@@ -573,14 +573,14 @@ end
 -- (HDG.Waypoints:MapAll). Clear pins beside it takes every HDG pin off the map.
 function AcquisitionController:_wireMapButtons(rootFrame)
     HDG.UI.OnClick(rootFrame, "acquisitionListPanel.mapAllBtn", function()
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+        local state = HDG.Store:GetState()
         HDG.Waypoints:MapAll(HDG.Selectors:Call("acq.vendors", state, {}))
     end)
     HDG.UI.OnClick(rootFrame, "acquisitionListPanel.clearPinsBtn", function() HDG.Waypoints:ClearAllMapPins() end)
 end
 
 local function _selectedVendor()
-    return HDG.Selectors:Call("acq.selectedVendor", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller click, not a row factory
+    return HDG.Selectors:Call("acq.selectedVendor", HDG.Store:GetState(), {})
 end
 
 -- Waypoint and Show on Map for the selected vendor, enabled only with a location
@@ -593,7 +593,7 @@ end
 -- Wowhead URL: pops the shared slimline copy field under the clicked logo.
 local function _copyUrlFrom(selectorName)
     return function(btn)
-        local url = HDG.Selectors:Call(selectorName, HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller click, not a row factory
+        local url = HDG.Selectors:Call(selectorName, HDG.Store:GetState(), {})
         HDG.UI:UrlCopyPopup():ShowAt(btn, url)
     end
 end
@@ -609,7 +609,7 @@ end
 function AcquisitionController:_wireVendorNoteBox(rootFrame)
     HDG.ControllerHelpers.Mechanics.WireNoteBox(
         HDG.UI.W(rootFrame, "acquisitionDetailPanel.vendorNote"),
-        function() return HDG.Store:GetState().session.ui.acquisition.selectedNpcID end,  -- exception(false-positive): top-level controller read
+        function() return HDG.Store:GetState().session.ui.acquisition.selectedNpcID end,
         "npcID", "VENDOR_NOTE_CLEAR", "VENDOR_NOTE_SET")
 end
 
@@ -627,7 +627,7 @@ end
 -- carries no npcID (the Shopping selector groups those into "(any vendor)"); the
 -- vendor view's is vendor-scoped.
 local function _addSelectedItemToCart(vendorScoped)
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller click, not a row factory
+    local state = HDG.Store:GetState()
     local item  = HDG.Selectors:Call("acq.selectedItem", state, {})
     if not item then return end  -- exception(nullable): no item selected, or its catalog row not loaded
     if vendorScoped then
@@ -646,7 +646,7 @@ end
 -- decor a quest gives (decorQuests.findHasSteps).
 function AcquisitionController:_wireQuestSteps(rootFrame)
     HDG.UI.OnClick(rootFrame, "acquisitionDetailPanel.itemQuestStepsBtn", function()
-        CH.Mechanics.JumpToDecorQuests(HDG.Selectors:Call("decorQuests.findShow", HDG.Store:GetState(), {}))  -- exception(false-positive): top-level controller click, not a row factory
+        CH.Mechanics.JumpToDecorQuests(HDG.Selectors:Call("decorQuests.findShow", HDG.Store:GetState(), {}))
     end)
 end
 
@@ -763,7 +763,7 @@ function AcquisitionController:Refresh(rootFrame, ctx)
         _autoSelectPending = false
         return
     end
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+    local state = HDG.Store:GetState()
     local acqUI = state.session.ui.acquisition
     _reconcileSearchBoxes(rootFrame, acqUI.searchQuery)
     if acqUI.viewMode ~= "vendor" then return end

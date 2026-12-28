@@ -183,7 +183,7 @@ function Layout:ResolveViewTracks(viewSpec, dimName)
     -- (MainFrame:runPipeline, strict per ADR-042) and aborts the pass loudly.
     -- Earlier this site swallowed the error silently and fell back to static
     -- spec, hiding selector bugs.
-    local result = HDG.Selectors:Call(dynKey, HDG.Store:GetState())  -- exception(false-positive): layout engine pipeline, not a row factory
+    local result = HDG.Selectors:Call(dynKey, HDG.Store:GetState())
     if type(result) == "table" then return result end
     -- Selector returned non-table (nil or non-array) -- fall back to spec.
     -- Loud fail would error here; the static fallback is part of the

@@ -12,7 +12,7 @@ local CH = HDG.ControllerHelpers
 local A  = HDG.Constants.ACTIONS
 
 local function _read(selector)
-    return HDG.Selectors:Call(selector, HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller read, not a row factory
+    return HDG.Selectors:Call(selector, HDG.Store:GetState(), {})
 end
 
 -- focus: the row the preview turns to; nil keeps the piece it shows.
@@ -37,7 +37,7 @@ local function _rowsBetween(fromKey, toKey)
 end
 
 local function _clickRange(ed, adding)
-    local anchor = HDG.Store:GetState().session.ui.decor.pickAnchor  -- exception(false-positive): top-level controller read
+    local anchor = HDG.Store:GetState().session.ui.decor.pickAnchor  -- exception(false-positive): a click; the anchor is the last row clicked, not this one
     local rows = anchor and _rowsBetween(anchor, ed.variantKey)
     -- Nothing to measure from: the clicked row is where the next range starts.
     _pick(adding and "add" or "set", rows or { ed }, ed.variantKey, not rows and ed.variantKey or nil)

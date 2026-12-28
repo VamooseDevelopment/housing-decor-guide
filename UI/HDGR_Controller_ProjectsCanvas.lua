@@ -418,7 +418,7 @@ end
 function C:_OnRoomMenu(tile)
     local roomID = tile._roomID
     if not roomID then return end
-    local rooms, vid = _activeRooms(HDG.Store:GetState())  -- exception(false-positive): top-level controller method, not a row factory
+    local rooms, vid = _activeRooms(HDG.Store:GetState())
     local room = rooms[roomID]
     if not (room and vid) then return end   -- exception(boundary): tile points at a since-removed room
     local A = HDG.Constants.ACTIONS
@@ -481,7 +481,7 @@ function C:_DropRoom(tile)
         if host and host._lastModel then C:Render(host, host._lastModel) end   -- no snap -> re-render to restore orbs
         return
     end
-    local rooms, vid = _activeRooms(HDG.Store:GetState())  -- exception(false-positive): top-level controller method, not a row factory
+    local rooms, vid = _activeRooms(HDG.Store:GetState())
     if not vid then return end
     local relLeft = tile:GetLeft() - host:GetLeft()
     local relTop  = host:GetTop()  - tile:GetTop()
@@ -512,7 +512,7 @@ local function buildProjectsCanvas(parent, _spec)
     -- this fires only on the background).
     host:EnableMouse(true)
     host:SetScript("OnMouseDown", function()
-        if HDG.Store:GetState().session.ui.projects.selectedRoomID then  -- exception(false-positive): top-level controller read
+        if HDG.Store:GetState().session.ui.projects.selectedRoomID then
             HDG.Store:Dispatch({
                 type    = HDG.Constants.ACTIONS.UI_SET_TRANSIENT,
                 payload = { view = "projects", key = "selectedRoomID", value = nil },

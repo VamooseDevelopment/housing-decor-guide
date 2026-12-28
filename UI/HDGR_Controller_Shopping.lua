@@ -197,7 +197,7 @@ end
 -- the projected shopping entries (the row factory has no direct vendor list) and de-dups by
 -- npcID. `e.npcID/e.vendor` filters the heterogeneous list down to vendor entries.
 local function _zoneVendors(zoneName)
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+    local state = HDG.Store:GetState()
     local out, seen = {}, {}
     for _, e in ipairs(HDG.Selectors:Call("shopping.activeListEntries", state, {})) do
         local v = e.vendor
@@ -241,7 +241,7 @@ end
 -- The active list's vendors (shopping.entriesByZone's vendor rows) as VendorAugment has them
 -- ({ mapID, x, y, name }), located or not: Waypoint All.
 local function _listVendors()
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+    local state = HDG.Store:GetState()
     local out = {}
     for _, r in ipairs(HDG.Selectors:Call("shopping.entriesByZone", state, {})) do
         local aug = r.kind == "vendor" and HDG.StaticData.VendorAugment:Get(r.npcID)
@@ -253,7 +253,7 @@ end
 -- Send every Auction House (crafted/BoE) item in the active list to Auctionator as
 -- one exact-name search list. Mirrors the Recipes materials "Add All" path.
 local function _sendAhToAuctionator()
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+    local state = HDG.Store:GetState()
     local entries = HDG.Selectors:Call("shopping.activeListEntries", state, {})
     local items = {}
     for _, e in ipairs(entries) do
@@ -275,7 +275,7 @@ end
 -- craft queue. Crafted decor can be made instead of bought; this is the "make them
 -- all" counterpart to the Auctionator button. One summary toast (per-item silent).
 local function _sendAhToCraftingQueue()
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+    local state = HDG.Store:GetState()
     local entries = HDG.Selectors:Call("shopping.activeListEntries", state, {})
     local n = 0
     for _, e in ipairs(entries) do
@@ -548,7 +548,7 @@ function ShoppingController:_OpenItemContextMenu(anchor, ed)
         { isTitle = true, text = HDG.UI.ItemName(ed.itemID) },
         { text = "Set quantity...", callback = function()
             -- Save context for the popup's OnAccept to read.
-            local listID = HDG.Store:GetState().account.activeShoppingListId  -- exception(false-positive): top-level controller read
+            local listID = HDG.Store:GetState().account.activeShoppingListId
             _G.StaticPopup_Show("HDGR_SHOPPING_SET_QTY", nil, nil, {
                 listID = listID, itemID = ed.itemID, npcID = ed.npcID,
             })
@@ -655,7 +655,7 @@ end
 -- resolved before it. `_mayMove` is what keeps that from touching anything else on
 -- the list.
 function ShoppingController:_EnrichListVendors(listID)
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+    local state = HDG.Store:GetState()
     if state.session.resolvers.catalog.tick == 0 then return end  -- exception(nullable): catalog not swept yet
     local list = listID and state.account.vendorShoppingLists[listID] or nil
     if not list then return end  -- exception(nullable): list may be missing/empty
@@ -749,7 +749,7 @@ function ShoppingController:Wire(rootFrame)
     -- faction, so flipping the STORED value would write back the side the knob
     -- is already sitting on and the first click would appear to do nothing.
     HDG.UI.OnClick(rootFrame, "shoppingPanel.neighborhoodToggle", function()
-        local state   = HDG.Store:GetState()  -- exception(false-positive): top-level controller wire, not a row factory
+        local state   = HDG.Store:GetState()
         local current = HDG.Selectors:Call("shopping.neighborhood", state, {})
         HDG.Store:Dispatch({ type = A.SHOPPING_SET_NEIGHBORHOOD,
             payload = { value = (current == "alliance") and "horde" or "alliance" } })
@@ -761,7 +761,7 @@ function ShoppingController:Wire(rootFrame)
     -- drops an empty string, so a cleared box cancels rather than blanking the
     -- name. Asked for by moondazze, who could not tell her imported lists apart.
     HDG.UI.OnClick(rootFrame, "shoppingPanel.renameListBtn", function()
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller wire, not a row factory
+        local state = HDG.Store:GetState()
         local id    = state.account.activeShoppingListId
         local list  = state.account.vendorShoppingLists[id]
         if not list then
@@ -792,7 +792,7 @@ function ShoppingController:Wire(rootFrame)
     -- dialog by id, so the per-list name/id flow through textArg1 + data, NOT a
     -- captured closure (which would go stale on the 2nd delete).
     HDG.UI.OnClick(rootFrame, "shoppingPanel.deleteListBtn", function()
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+        local state = HDG.Store:GetState()
         local id    = state.account.activeShoppingListId
         local list  = state.account.vendorShoppingLists[id]
         if not list then
@@ -817,7 +817,7 @@ function ShoppingController:Wire(rootFrame)
     -- like Delete beside it: the items are gone for good either way, and two
     -- adjacent buttons where one asks and the other doesn't reads as a bug.
     HDG.UI.OnClick(rootFrame, "shoppingPanel.clearBtn", function()
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller read
+        local state = HDG.Store:GetState()
         local id    = state.account.activeShoppingListId
         local list  = state.account.vendorShoppingLists[id]
         if not list then  -- exception(nullable): "" (no active list) or a stale id -- same shape as Delete above
@@ -840,7 +840,7 @@ function ShoppingController:Wire(rootFrame)
 
     -- Export -- encode active list + show in CopyDialog for user to copy.
     HDG.UI.OnClick(rootFrame, "shoppingPanel.exportBtn", function()
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+        local state = HDG.Store:GetState()
         local id = state.account.activeShoppingListId
         local list = state.account.vendorShoppingLists[id]
         if not list then
@@ -890,7 +890,7 @@ function ShoppingController:Wire(rootFrame)
     -- URL-opener in WoW). attr.url is the imported list's source URL;
     -- attr.source is just the site tag ("wowdb"), shown in the banner text.
     HDG.UI.OnClick(rootFrame, "shoppingPanel.attributionOpenBtn", function(btn)
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+        local state = HDG.Store:GetState()
         local attr = HDG.Selectors:Call("shopping.attribution", state, {})
         HDG.UI:UrlCopyPopup():ShowAt(btn, attr.url)
     end)

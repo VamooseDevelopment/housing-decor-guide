@@ -51,7 +51,7 @@ end
 
 local function pushFilterToast()
     -- Wire runs post-init; HDG.Log always present.
-    HDG.Log:Info("filter", buildFilterChain(HDG.Store:GetState()))  -- exception(false-positive): top-level controller method (not a row factory)
+    HDG.Log:Info("filter", buildFilterChain(HDG.Store:GetState()))
 end
 
 local function pushQueueToast(msg)
@@ -521,7 +521,7 @@ local function _wireQueueRow(row, ed)
                 type    = HDG.Constants.ACTIONS.CRAFT_QUEUE_REMOVE,
                 payload = { position = ed.position },
             })
-            local remaining = #HDG.Store:GetState().account.craft.queue  -- exception(false-positive): top-level controller read
+            local remaining = #HDG.Store:GetState().account.craft.queue  -- exception(false-positive): the length after the remove above, which no row carries
             if remaining > 0 then
                 pushQueueToast("Removed " .. removedName .. " (queue: " .. remaining .. ")")
             else
@@ -706,12 +706,12 @@ function RecipesController:Wire(rootFrame)
     if runChips and runChips._chipStripCfg then
         runChips._chipStripCfg.onMeasure = function(h)
             h = math.ceil(h or 0)
-            if h == math.ceil(HDG.Store:GetState().session.ui.recipes.runHeight) then return end  -- exception(false-positive): top-level controller read
+            if h == math.ceil(HDG.Store:GetState().session.ui.recipes.runHeight) then return end
             if not _G.RunNextFrame then return end   -- exception(boundary): pre-12.0 / headless
             -- RunNextFrame defers past in-flight FlowContainer layout (no re-entrant
             -- dispatch) then publishes measured height + reflows.
             _G.RunNextFrame(function()
-                if h == math.ceil(HDG.Store:GetState().session.ui.recipes.runHeight) then return end  -- exception(false-positive): top-level controller read
+                if h == math.ceil(HDG.Store:GetState().session.ui.recipes.runHeight) then return end
                 HDG.ControllerHelpers.Mechanics.SetUITransientView("recipes", "runHeight", h)
                 if HDG.RefreshMainWindow then HDG:RefreshMainWindow() end  -- exception(false-positive): engine method guard in RunNextFrame callback; RefreshMainWindow is a top-level HDG method
             end)
@@ -749,7 +749,7 @@ function RecipesController:Wire(rootFrame)
 
     -- Queue Add: enqueues 1 of the currently-selected recipe.
     HDG.UI.OnClick(rootFrame, "recipesQueuePanel.add", function()
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller method (not a row factory)
+        local state = HDG.Store:GetState()
         local rid   = state.session.ui.recipes.selectedRecipeID
         if not rid then return end
         local r = HDG.StaticData.Recipes:Get(rid)
@@ -765,7 +765,7 @@ function RecipesController:Wire(rootFrame)
     -- Send missing materials to Auctionator. Owned mats discounted (deficit only).
     -- Does NOT write HDG's own shopping list.
     HDG.UI.OnClick(rootFrame, "recipesMaterialsPanel.addAll", function()
-        local rows = HDG.Selectors:Call("recipes.materials.current", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller method (not a row factory)
+        local rows = HDG.Selectors:Call("recipes.materials.current", HDG.Store:GetState(), {})
         local reagents = {}
         for _, r in ipairs(rows) do
             if r.kind == "matRow" then

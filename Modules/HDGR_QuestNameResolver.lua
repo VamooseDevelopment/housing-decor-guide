@@ -1,7 +1,7 @@
 -- HDG.QuestNameResolver
 -- ============================================================================
 -- The quest surface (sole owner of C_QuestLog, ADR-011): six facades on four
--- resolver ticks (Core/HDGR_Store.lua registers them):
+-- resolver ticks (Core/HDGR_StoreResolvers.lua registers them):
 --   IsComplete -> questStatus  "has this character finished the quest (or a variant)?"
 --                              QUEST_TURNED_IN bumps it, then RecordCompletions
 --                              persists newly-completed decor quests.

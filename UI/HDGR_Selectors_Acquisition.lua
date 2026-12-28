@@ -21,16 +21,21 @@ local function _recordedCompletion(state, qid)
     return store[qid]
 end
 
--- The quest / achievement chip stamps: nil where the item has no such gate, else
--- whether it is done. Any character's counts (owner 2026-12-05: "completion on any char
--- counts to being able to buy"). Impure calls, gated by the questStatus / questLog /
--- achievementStatus ticks in the selector's reads: questLog because a quest's flag can
--- land after its turn-in, and leaving the log asks again.
+-- The chip stamps, by source kind: false fades the chip (a lock not met yet), true is met,
+-- nil is no lock or can't tell (HDG.Requirements). Impure calls: the calling selectors read
+-- its ticks.
+local MET_BY_STATE = { met = true, needed = false }
+
 local function _gateStamps(catRow)
-    local questDone, achEarned = nil, nil
-    if catRow.questID then questDone = HDG.QuestNameResolver:IsCompleteOnAccount(catRow.questID) end
-    if catRow.achievementID then achEarned = HDG.AchievementObserver:IsEarned(catRow.achievementID) end
-    return questDone, achEarned
+    local questDone, achEarned, repMet
+    if not catRow.sourceTags then return nil, nil, nil end  -- exception(nullable): a row with no source signal has no tags
+    for _, tag in ipairs(catRow.sourceTags) do
+        local met = MET_BY_STATE[HDG.Requirements.State(catRow, tag)]
+        if tag.kind == "QUEST" then questDone = met
+        elseif tag.kind == "ACH" then achEarned = met
+        elseif tag.kind == "REP" then repMet = met end
+    end
+    return questDone, achEarned, repMet
 end
 
 -- ============================================================================
@@ -393,7 +398,8 @@ local function _matchesNeighborhood(itemID)
 end
 
 -- NOTHING BETWEEN YOU AND BUYING IT: a vendor sells it, the price is gold, and
--- no reputation, quest or achievement stands in the way.
+-- no reputation, quest or achievement stands in the way (Requirements.IsLock: a
+-- neighborhood vendor's stock has none).
 --
 -- THE EXCLUSIONS ARE THE POINT. A gold price alone already had a filter and it
 -- was not what anyone wanted -- promotional and shop decor carries gold prices
@@ -409,8 +415,7 @@ end
 -- acq.matchesSource uses it. Called per row it allocated six closures and did
 -- eight catalog lookups for every item, ~2000 items per evaluation. One row
 -- fetch and one pass over sourceTags answers all six questions.
-local UNGATED_BLOCKERS = { REP = true, QUEST = true, ACH = true,
-                           PROMO = true, SHOP = true }
+local UNGATED_BLOCKERS = { PROMO = true, SHOP = true }
 
 local function _matchesUngated(itemID)
     local catRow = HDG.HousingCatalogObserver:GetRow(itemID)
@@ -425,7 +430,7 @@ local function _matchesUngated(itemID)
     if not gold then return false end
     local vendor = false
     for _, t in ipairs(catRow.sourceTags) do
-        if UNGATED_BLOCKERS[t.kind] then return false end
+        if UNGATED_BLOCKERS[t.kind] or HDG.Requirements.IsLock(catRow, t) then return false end
         if t.kind == "VENDOR" then vendor = true end
     end
     return vendor
@@ -578,16 +583,18 @@ Selectors:Register("acq.matchesItemFilters", {
     end,
 })
 
--- Needle match across the four searchable fields of a catalog row: name,
--- profession, expansion, first vendor. The vendor is read off row.vendors, not
+-- Needle match across the searchable fields of a catalog row: name, profession,
+-- expansion, first vendor, and the holiday or garrison building it is sold for. The vendor is read off row.vendors, not
 -- row.sourceName -- that is display text, built for the row on first read.
 local function _matchesNeedle(row, needle)
     local recipe, fv = row.recipe, row.vendors[1]
     local exp = HDG.HousingCatalogObserver:GetExpansionForItem(row.itemID)
+    local condition = HDG.DecorFormat:Condition(row)
     return row.name:lower():find(needle, 1, true)
         or (recipe and recipe.profession:lower():find(needle, 1, true))   -- exception(nullable): most decor is not crafted
         or (exp and exp:lower():find(needle, 1, true))   -- exception(nullable): a row with no expansion tag
         or (fv and fv.name:lower():find(needle, 1, true))   -- exception(nullable): a vendorless row has no first vendor
+        or (condition and condition:lower():find(needle, 1, true))   -- exception(nullable): holiday stock and garrison vendors only
 end
 
 -- One vendor of an item on the zone / faction axes. Its entry already carries
@@ -615,26 +622,6 @@ local function _passesVendorAxes(item, f)
         if _vendorOnAxes(v, f) then return true end
     end
     return false
-end
-
--- First REP source tag carrying a live faction + requirement code, or nil.
--- Shared by the row-list chip-dim stamp, the by-vendor item list, and the
--- detail source line. row nil / no sourceTags pre-bake -> nil.
-local function _findRepSourceTag(row)
-    if not row.sourceTags then return nil end  -- exception(nullable): a row with no source signal has no tags
-    for _, t in ipairs(row.sourceTags) do
-        if t.kind == "REP" and t.factionID and t.requiredCode then return t end
-    end
-    return nil
-end
-
--- repMet chip-dim signal from a catalog row's REP gate (live RepObserver
--- progress, gated by rep.tick in the caller's reads). nil when no rep gate.
-local function _repMetForRow(row)
-    local t = _findRepSourceTag(row)
-    if not t then return nil end
-    local prog = HDG.RepObserver:GetProgress(t.factionID, t.requiredCode)
-    return (prog and prog.met) == true  -- exception(nullable): GetProgress is nil for a faction the client cannot read
 end
 
 -- Find Decor list rows are reused across rebuilds, one table per itemID, for the
@@ -667,12 +654,12 @@ local function _setOwn(row, key, value)
 end
 
 -- Chip-dim stamps (questDone / achEarned / repMet). GateChips fades the matching chip
--- when false. The rep tick in the calling selector's reads gates GetProgress.
+-- when false.
 local function _stampChipDim(listRow, item)
-    local questDone, achEarned = _gateStamps(item)
+    local questDone, achEarned, repMet = _gateStamps(item)
     _setOwn(listRow, "questDone", questDone)
     _setOwn(listRow, "achEarned", achEarned)
-    _setOwn(listRow, "repMet", _repMetForRow(item))
+    _setOwn(listRow, "repMet", repMet)
 end
 
 -- The list row for a catalog row, holding no flag a fresh row wouldn't: the
@@ -725,7 +712,7 @@ Selectors:Register("acq.items", {
     calls = {"decor.allItems", "acq.filterQuery", "acq.matchesItemFilters", "acq.matchesCurrency",
              "acq.repFilter", "acq.zoneFilter", "acq.factionFilter", "decor.isCollected"},
     -- Status, quest log and rep ticks: re-stamp questDone/achEarned/repMet (the row-list
-    -- chip-dim signals) when completion or rep changes (_gateStamps, _repMetForRow).
+    -- chip-dim signals) when completion or rep changes (_gateStamps).
     -- catalog: the rep-axis GetRow(itemID).factionGate lookup below reads the bake.
     -- staticData: the zone/faction axes read the VendorAugment zone and side the bake stamped.
     reads = {"session.resolvers.questStatus.tick", "session.resolvers.achievementStatus.tick", "session.resolvers.questLog.tick",
@@ -881,7 +868,7 @@ local function _addCostOptions(entries, byKey)
 end
 
 -- Every price one catalog row shows, gold left out, into byKey: the row's own
--- costEntries (what the price column reads -- vendor 1's price, or the override
+-- costEntries (what the price column reads -- the first vendor price, or the override
 -- sources when no vendor block carries one) and each vendor block's price.
 local function _collectCostOptions(row, byKey)
     _addCostOptions(row.costEntries, byKey)
@@ -1725,19 +1712,11 @@ Selectors:Register("acq.selectedVendorMappable", {
 })
 
 -- "Requires <faction>" on a recipe sold behind a rep gate. A recipe source carries
--- factionID and minRep together. Friendship reps (Silvermoon Court subsidiaries)
--- progress by named ranks, not Renown -- don't fabricate a Renown number. Met-aware
--- through RepObserver (renown + friendship), refreshed by the rep tick in reads.
+-- factionID and minRep together. Met-aware through RepObserver, refreshed by the rep tick
+-- in reads.
 -- Unmet reads as plain text: no dim on readable content (owner 2026-10-31).
 local function _recipeRepLine(recipe, textCC)
-    local fac  = HDG.Constants.REP_FACTIONS[recipe.factionID]
-    local name = fac and fac.name or "this faction"  -- exception(nullable): REP_FACTIONS lists the factions HDG names, not every one a recipe can need
-    local reqStr = name
-    if fac and fac.friendship then  -- exception(nullable): the same REP_FACTIONS miss
-        reqStr = name .. " reputation"
-    elseif recipe.minRep >= 9 then
-        reqStr = name .. " Renown " .. (recipe.minRep - 8)
-    end
+    local reqStr = HDG.Requirements.RecipeRepText(recipe.factionID, recipe.minRep)
     local prog = HDG.RepObserver:GetProgress(recipe.factionID, recipe.minRep)
     if prog and prog.met then  -- exception(nullable): GetProgress is nil for a faction the client cannot read
         return HDG.Theme:GetTextStateColorToken("collected") .. "|A:common-icon-checkmark:12:12|a " .. HDG.Locale:Get("ACQ_REQUIRES"):format(reqStr) .. "|r"
@@ -1770,29 +1749,14 @@ local function _itemCostText(row, freeText)
     return row.costLine ~= "" and row.costLine or freeText
 end
 
--- Whether the player meets the item's PRIMARY gate (sourceTags[1]); nil when it
--- has none this can check. Impure calls, gated by the quest/ach/rep ticks in reads.
-local function _primaryGateMet(row)
-    local g = row.sourceTags and row.sourceTags[1]  -- exception(nullable): a row with no source tags
-    if not g then return nil end
-    if g.kind == "QUEST" and row.questID then
-        return HDG.QuestNameResolver:IsCompleteOnAccount(row.questID)
-    elseif g.kind == "ACH" and row.achievementID then
-        return HDG.AchievementObserver:IsEarned(row.achievementID) == true
-    elseif g.kind == "REP" and g.factionID and g.requiredCode then
-        local prog = HDG.RepObserver:GetProgress(g.factionID, g.requiredCode)
-        return (prog and prog.met) == true  -- exception(nullable): GetProgress is nil for a faction the client cannot read
-    end
-    return nil
-end
-
 -- The gate line, met-aware: a green check when satisfied, plain text when not
 -- (no dim on readable content, owner 2026-10-31). Mirrors the recipe path.
 local function _gateLineText(row, textCC)
-    if _primaryGateMet(row) == true then
+    if HDG.Requirements.State(row, row.sourceTags[1]) == "met" then   -- the gate line is the first tag's
         return HDG.Theme:GetTextStateColorToken("collected") .. "|A:common-icon-checkmark:12:12|a " .. row.gateLine .. "|r"
     end
-    return textCC .. row.gateLine .. "|r"
+    -- The card is 138px wide and the item list above has the chip: a holiday or a building in words alone.
+    return textCC .. (HDG.DecorFormat:TagCondition(row.sourceTags[1]) or row.gateLine) .. "|r"
 end
 
 -- Cost, collection (counts flux at runtime, so DecorFormat reads the live row),
@@ -1998,11 +1962,11 @@ Selectors:Register("acq.selectedItem.availableFromLabel", {
 -- Every gate carries .text (baked at BuildRow); [ACH] is the only kind with
 -- special render (clickable hdgrach: hyperlink to AchievementFrame via
 -- controller hook).
-local function _chipText(key)
+local function _chipText(key, label)
     -- Delegate to the canonical chip renderer (DRY). Was a duplicate
     -- reimplementation that skipped math.floor on the color bytes -- which
     -- errors under Lua 5.4 (%02x on a float) and drifts by 1 unit otherwise.
-    return HDG.Format.SourceChip(key)
+    return HDG.Format.SourceChip(key, false, label)
 end
 
 -- Pure projection of row.sourceTags -- single source of truth for the
@@ -2029,7 +1993,7 @@ local function _buildAchSourceLine(id, prefix, chip, t, row)
         and string.format("|cffffff00|Hhdgrach:%d|h[%s]|h|r", id, t.text)
         or  string.format("[%s]", t.text)
     local line = string.format("%s%s  %s", prefix, chip, body)
-    if row.achievementID and HDG.AchievementObserver:IsEarned(row.achievementID) then
+    if HDG.Requirements.State(row, t) == "met" then
         line = line .. "  |A:common-icon-checkmark:14:14|a"
     end
     return line
@@ -2041,12 +2005,12 @@ end
 --            happen (account.questCompletions, first char wins).
 local function _buildGateSourceLine(state, prefix, chip, t, row)
     local line = prefix .. chip .. "  " .. t.text
-    if t.kind == "REP" and t.factionID then
-        local suffix = HDG.Format.ComposeRepProgressSuffix(
-            HDG.RepObserver:GetProgress(t.factionID, t.requiredCode))
+    local stands, progress = HDG.Requirements.State(row, t)
+    if t.kind == "REP" then
+        local suffix = HDG.Format.ComposeRepProgressSuffix(progress)
         if suffix then line = line .. "  " .. suffix end
     end
-    if t.kind == "QUEST" and row.questID and HDG.QuestNameResolver:IsCompleteOnAccount(row.questID) then
+    if t.kind == "QUEST" and stands == "met" then
         line = line .. "  |A:common-icon-checkmark:14:14|a"
         local rec = _recordedCompletion(state, row.questID)
         if rec then line = line .. " " .. HDG.Format.ClassColorName(rec.name, rec.class) end  -- exception(nullable): finished where HDG was not watching
@@ -2067,7 +2031,7 @@ Selectors:Register("acq.selectedItem.sourceLine", {
         if not row or not row.sourceTags then return "" end
         local lines, strip = {}, {}
         for _, t in ipairs(row.sourceTags) do
-            local chip   = _chipText(t.kind)
+            local chip   = _chipText(t.kind, t.chip)
             local prefix = t.factionPrefix and (t.factionPrefix .. " ") or ""
             if t.text and t.kind == "ACH" then
                 lines[#lines+1] = _buildAchSourceLine(id, prefix, chip, t, row)
@@ -2137,11 +2101,11 @@ Selectors:Register("acq.selected.wowheadUrl", {
 local function _buildSelectedVendorItem(itemID, catRow, isColl)
     local factionID, minRep, repName = _itemRepGate(catRow, HDG.StaticData.ItemAugment:Get(itemID))
     local iconTex, iconAtl = HDG.Format.CoerceIconPair(catRow.iconTexture, catRow.iconAtlas)
-    local questDone, achEarned = _gateStamps(catRow)
+    local questDone, achEarned, repMet = _gateStamps(catRow)
     return {
         questDone         = questDone,
         achEarned         = achEarned,
-        repMet            = _repMetForRow(catRow),
+        repMet            = repMet,
         kind              = "item",
         itemID            = itemID,
         name              = catRow.name,

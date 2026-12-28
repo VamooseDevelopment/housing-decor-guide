@@ -1816,7 +1816,7 @@ local function _onPickerDragStop(behavior)
         -- Source removed first; if it sat before the insert target,
         -- every subsequent index slides up by 1.
         if srcIdx < insertIdx then insertIdx = insertIdx - 1 end
-        local picks = HDG.Selectors:Call("house.pickerRows", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller method (not a row factory)
+        local picks = HDG.Selectors:Call("house.pickerRows", HDG.Store:GetState(), {})
         local ids = {}
         for _, p in ipairs(picks) do ids[#ids + 1] = p.id end
         HDG.Store:Dispatch({

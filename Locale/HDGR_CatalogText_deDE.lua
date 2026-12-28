@@ -5,11 +5,14 @@ if GetLocale() ~= "deDE" then return end
 HDGR_CatalogText = {
     labels = {
         ["Aktivität"] = "Activity",
+        ["Benötigte Quest"] = "Required Quest",
+        ["Benötigter Erfolg"] = "Required Achievement",
         ["Beute von"] = "Drop",
         ["Drop"] = "Drop",
         ["Ereignis"] = "Event",
         ["Erfolg"] = "Achievement",
         ["Fraktion"] = "Faction",
+        ["Gebäude"] = "Building",
         ["Kategorie"] = "Category",
         ["Kosten"] = "Cost",
         ["Kreatur"] = "Creature",
@@ -30,6 +33,9 @@ HDGR_CatalogText = {
         ["WoW-Shop"] = "In-Game Shop",
     },
     lines = {
+        ["Kann nur während des Braufests erworben werden"] = "Can only be acquired during Brewfest",
+        ["Kurz vor dem Winterhauchfest zum Kauf erhältlich"] = "Available to purchase just before Winter Veil",
+        ["Kurz vor den Schlotternächten zum Kauf erhältlich"] = "Available to purchase just before Hallow's End",
         ["Verkäufer: Selfira Bernhain, Sylvia Hirschhorn"] = "Vendors: Selfira Ambergrove, Sylvia Hartshorn",
     },
     vendors = {

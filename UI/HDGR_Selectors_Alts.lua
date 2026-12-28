@@ -88,7 +88,7 @@ Selectors:Register("alts.decorRecipeIndex", {
 -- shared and lazily-built once.
 local function getDecorBucket(profName, expDisplay)
     if not (profName and expDisplay) then return { recipeSet = {}, total = 0 } end
-    local state = HDG.Store:GetState()  -- exception(false-positive): selector-local cache helper, not a row factory; reads via Selectors:Call
+    local state = HDG.Store:GetState()
     local index = state and Selectors:Call("alts.decorRecipeIndex", state, {})
     local profBucket = index and index[profName]
     return (profBucket and profBucket[expDisplay]) or { recipeSet = {}, total = 0 }

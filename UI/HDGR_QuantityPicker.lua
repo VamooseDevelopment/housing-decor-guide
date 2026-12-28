@@ -779,7 +779,7 @@ end
 
 local function _open(itemID, src)
     if HDG.BuyQueue:IsRunning() then return end   -- a buy is mid-flight; keep its picker
-    local st    = HDG.Store:GetState()   -- exception(false-positive): top-level dialog open, not a row factory
+    local st    = HDG.Store:GetState()
     local stock = src.stock(itemID)
     if not stock then return end          -- exception(nullable): slot vanished (page change) between right-click and open
 

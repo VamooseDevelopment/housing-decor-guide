@@ -4,34 +4,6 @@
 
 local Selectors = HDG.Selectors
 
-Selectors:Register("catalog.loadingStatus", {
-    reads = { "session.catalog.status" },
-    fn = function(state)
-        return state.session.catalog.status
-    end,
-})
-
-Selectors:Register("catalog.refreshPending", {
-    reads = { "session.catalog.refreshPending" },
-    fn = function(state)
-        return state.session.catalog.refreshPending == true
-    end,
-})
-
-Selectors:Register("catalog.resolverTick", {
-    reads = { "session.resolvers.catalog.tick" },
-    fn = function(state)
-        return state.session.resolvers.catalog.tick
-    end,
-})
-
-Selectors:Register("catalog.variantsLoaded", {
-    reads = { "session.catalog.variantsLoaded" },
-    fn = function(state)
-        return state.session.catalog.variantsLoaded == true
-    end,
-})
-
 -- Boolean gates for layout-level loading/content panel split.
 -- `decorLoadingPanel.visible = "catalog.isLoading"` shows during idle/loading;
 -- `decorPanel.visible = "catalog.isReady"` reveals content once sweep completes.

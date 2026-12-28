@@ -26,7 +26,7 @@ end
 -- Active layout from projects.activeVersionID selector. Returns (layoutID, view)
 -- where view = the materialized placement map (LayoutView), or nil,nil.
 local function _activeVersion()
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state = HDG.Store:GetState()
     local lid   = HDG.Selectors:Call("projects.activeVersionID", state, {})
     if not lid then return nil, nil end
     return lid, HDG.StoreFurnishings.LayoutView(state, lid)
@@ -35,7 +35,7 @@ end
 -- ===== Version switcher: switch / branch / delete house versions ==============
 local function _branchWhatIf(houseID, basedOn)
     if not (houseID and basedOn) then return end
-    local tabs, n = HDG.Selectors:Call("projects.versionTabs", HDG.Store:GetState(), {}), 0  -- exception(false-positive): top-level controller helper, not a row factory
+    local tabs, n = HDG.Selectors:Call("projects.versionTabs", HDG.Store:GetState(), {}), 0
     for _, v in ipairs(tabs) do if not v.isCurrent then n = n + 1 end end
     HDG.Store:Dispatch({ type = A.PROJECTS_CREATE_VERSION, payload = {
         houseID = houseID,   -- versionID minted reducer-side from the counter
@@ -49,7 +49,7 @@ local function _deleteWhatIf(houseID, versionID, name)
 end
 -- Build + show the version menu: a radio per version (switch on pick), then New / Delete.
 local function _openVersionMenu(owner)
-    local tabs = HDG.Selectors:Call("projects.versionTabs", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller helper, not a row factory
+    local tabs = HDG.Selectors:Call("projects.versionTabs", HDG.Store:GetState(), {})
     if #tabs == 0 then return end   -- no house captured yet
     local houseID = tabs[1].houseID
     local activeVid, activeIsCurrent, activeName
@@ -72,7 +72,7 @@ local function _openVersionMenu(owner)
 end
 -- New what-if: branch from live version (designing never touches reality).
 local function _newWhatIfFromPicker()
-    local tabs = HDG.Selectors:Call("projects.versionTabs", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller helper, not a row factory
+    local tabs = HDG.Selectors:Call("projects.versionTabs", HDG.Store:GetState(), {})
     if #tabs == 0 then return end
     local houseID = tabs[1].houseID
     local liveVid
@@ -82,7 +82,7 @@ end
 
 -- What-if floor count: layout.numFloors if set, else scan placement floors.
 local function _whatIfFloorCount(lid, view)
-    local layout = lid and HDG.Store:GetState().account.projects.layouts[lid]  -- exception(false-positive): top-level controller read
+    local layout = lid and HDG.Store:GetState().account.projects.layouts[lid]
     if layout and layout.numFloors then return layout.numFloors end
     local maxFloor = 1
     for _, room in pairs(view or {}) do
@@ -107,7 +107,7 @@ end
 -- Returns houseID, displayName.
 local function _resolveDesignHouse()
     local state = HDG.Store:GetState()
-    local focusedID = HDG.Selectors:Call("projects.activeHouseID", state, {})  -- exception(false-positive): top-level controller helper, not a row factory
+    local focusedID = HDG.Selectors:Call("projects.activeHouseID", state, {})
     if focusedID then
         local h = state.account.projects.houses[focusedID]
         return focusedID, (h and h.name) or "My House"
@@ -137,7 +137,7 @@ local function _startNewDesign()
     local houseID, houseName = _resolveDesignHouse()
     HDG.Store:Dispatch({ type = A.PROJECTS_UPSERT_HOUSE, payload = { houseID = houseID, fields = { name = houseName } } })
     HDG.Store:Dispatch({ type = A.PROJECTS_FOCUS_HOUSE,  payload = { houseID = houseID } })
-    local tabs, n = HDG.Selectors:Call("projects.versionTabs", HDG.Store:GetState(), {}), 0  -- exception(false-positive): top-level controller helper, not a row factory
+    local tabs, n = HDG.Selectors:Call("projects.versionTabs", HDG.Store:GetState(), {}), 0
     for _, v in ipairs(tabs) do if not v.isCurrent then n = n + 1 end end
     HDG.Store:Dispatch({ type = A.PROJECTS_CREATE_VERSION, payload = {
         houseID = houseID,   -- versionID minted reducer-side from the counter
@@ -177,11 +177,11 @@ end
 local function _placePlannedRoom(shape)
     if shape == "entry" then return end   -- Entry is the anchor room; never placed
     -- What-if mode only: palette hidden on Live; this is defense-in-depth.
-    if not HDG.Selectors:Call("projects.isWhatIfMode", HDG.Store:GetState(), {}) then return end  -- exception(false-positive): top-level controller helper, not a row factory
+    if not HDG.Selectors:Call("projects.isWhatIfMode", HDG.Store:GetState(), {}) then return end
     local vid, version = _activeVersion()
     if not version then return end
     local SA    = HDG.Projects.ShapeAtlas
-    local floor = HDG.Store:GetState().session.ui.projects.selectedFloor  -- exception(false-positive): top-level controller read
+    local floor = HDG.Store:GetState().session.ui.projects.selectedFloor
     local span  = SA.GetPlannedSpan(shape)
     if floor + span - 1 > 3 then return end   -- the span would exceed the 3-floor cap
     local x, y = _findFreeCellSpanning(version, floor, shape, span)
@@ -223,7 +223,7 @@ end
 -- Plan <-> Section. Transient (per-view bucket), so it resets to plan on reload:
 -- the section view is for reading the house, the plan is for building it.
 local function _toggleCanvasMode()
-    local mode = HDG.Store:GetState().session.ui.projects.canvasMode  -- exception(false-positive): top-level controller read, not a row factory
+    local mode = HDG.Store:GetState().session.ui.projects.canvasMode
     HDG.Store:Dispatch({
         type    = HDG.Constants.ACTIONS.UI_SET_TRANSIENT,
         payload = { view = "projects", key = "canvasMode",
@@ -235,7 +235,7 @@ local function _captureHouse()
     -- Capture sweeps the house you're STANDING IN -- a mismatched focus would
     -- silently capture the wrong house (or nothing). Fail loud at the click.
     local current = HDG.HousingObserver:CurrentHouseID()
-    local focused = HDG.Selectors:Call("projects.activeHouseID", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller helper, not a row factory
+    local focused = HDG.Selectors:Call("projects.activeHouseID", HDG.Store:GetState(), {})
     if current and focused and current ~= focused then
         HDG.Log:Warn("projects_action",
             "Capture works on the house you're standing in -- switch the house dropdown back, or travel to the focused house first")
@@ -529,7 +529,7 @@ HDG.Rows:Register("projectsLedgerRow", {
 -- (Equip set / Add decor / Unequip / copy-here all silently no-opped on
 -- canvas selections until review 17's follow-up).
 local function _selectedDesignID()
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state = HDG.Store:GetState()
     local key = state.session.ui.projects.selectedRoomID
     if not key then return nil end
     local _, view = _activeVersion()
@@ -541,7 +541,7 @@ end
 
 -- ===== Equip-a-set menu (Architect detail + workspace) ======================
 local function _openEquipMenu(owner)
-    local state  = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state  = HDG.Store:GetState()
     local roomID = _selectedDesignID()
     local room   = roomID and state.account.rooms[roomID]   -- exception(nullable): resolver already vetted; belt for stale state
     if not room then return end
@@ -716,7 +716,7 @@ HDG.Rows:Register("projectsAssignRow", {
 -- implicitly on first use (the "+ Add Crate" ceremony is gone; this helper is
 -- the implicit-create seam used by the button AND the picker open).
 local function _ensureLocalSet(roomID)
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state = HDG.Store:GetState()
     local room  = roomID and state.account.rooms[roomID]   -- exception(nullable): slot keys / stale selection have no room
     if not room then return nil end
     for _, sid in ipairs(room.furnishingSetIDs) do
@@ -726,7 +726,7 @@ local function _ensureLocalSet(roomID)
     HDG.Store:Dispatch({ type = A.FURN_SET_CREATE, payload = {
         name = ((room.name and room.name ~= "" and room.name) or "Design") .. " furnishings",
         isLocal = true, ownerRoom = roomID, ts = HDG.ControllerHelpers.Mechanics.Now()} })  -- exception(boundary): time()
-    local sid = HDG.Store:GetState().session.furn.lastSetID  -- exception(false-positive): top-level controller read
+    local sid = HDG.Store:GetState().session.furn.lastSetID
     HDG.Store:Dispatch({ type = A.FURN_ROOM_EQUIP, payload = { roomID = roomID, setID = sid } })
     return sid
 end
@@ -735,7 +735,7 @@ end
 -- "+ New room here": create-in-place from the selected unassigned slot --
 -- the room mints with the slot's shape + placement, assigned immediately.
 local function _newRoomHere()
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state = HDG.Store:GetState()
     local key   = state.session.ui.projects.selectedRoomID
     local lid, view = _activeVersion()
     local slot  = key and view and view[key]
@@ -749,7 +749,7 @@ end
 -- multi-assign made wrong (both octagons flipped together). Library sets
 -- stay shared by reference; own pieces clone; only THIS spot retags.
 local function _forkSelectedSpot()
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller helper, not a row factory
+    local state = HDG.Store:GetState()
     local key   = state.session.ui.projects.selectedRoomID
     local lid, view = _activeVersion()
     local rec   = key and view and view[key]
@@ -757,11 +757,11 @@ local function _forkSelectedSpot()
     if not (srcID and lid) then return nil end
     HDG.Store:Dispatch({ type = A.FURN_ROOM_DUPLICATE,
         payload = { roomID = srcID, ts = HDG.ControllerHelpers.Mechanics.Now()} })  -- exception(boundary): time()
-    local copyID = HDG.Store:GetState().session.furn.lastRoomID  -- exception(false-positive): top-level controller read
+    local copyID = HDG.Store:GetState().session.furn.lastRoomID
     if not copyID then return nil end
     HDG.Store:Dispatch({ type = A.LAYOUT_ASSIGN,
         payload = { layoutID = lid, slotKey = key, roomID = copyID } })
-    local name = HDG.Store:GetState().account.rooms[copyID].name  -- exception(false-positive): top-level controller read
+    local name = HDG.Store:GetState().account.rooms[copyID].name
     HDG.Log:Success("projects_save",
         ('Forked -- this room is now "%s"; the original keeps its other rooms'):format(name))
     return copyID
@@ -778,7 +778,7 @@ end
 -- v7 "Save for Later": promote the room's local set to the library (it stays
 -- equipped; the room keeps its furnishings -- the set just becomes reusable).
 local function _detachCrate()
-    local cd = HDG.Selectors:Call("projects.crateDetail", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller helper, not a row factory
+    local cd = HDG.Selectors:Call("projects.crateDetail", HDG.Store:GetState(), {})
     if cd.hasCrate and cd.crateID then
         HDG.Store:Dispatch({ type = A.FURN_SET_PROMOTE,
             payload = { setID = cd.crateID } })
@@ -791,7 +791,7 @@ end
 -- left-click = +1; right-click = -1 (0 removes); shift-right-click = remove
 -- entirely. The planned-count badge is the only chrome on the card.
 local function _pickerCardAdjust(itemID, actionType, all)
-    local setID = HDG.Store:GetState().session.ui.projects.pickerCrateID  -- exception(false-positive): top-level handler read
+    local setID = HDG.Store:GetState().session.ui.projects.pickerCrateID
     if setID and itemID then
         HDG.Store:Dispatch({ type = actionType,
             payload = { setID = setID, itemID = itemID, all = all } })
@@ -832,7 +832,7 @@ HDG.CardGrid:RegisterCellKind("projectsPickerCard", {
         -- Fast scroll can reclaim a hovered cell WITHOUT OnLeave -- don't leave
         -- the info line + 3D preview pinned to a card that scrolled away.
         if cell._hdgrItemID
-           and HDG.Store:GetState().session.ui.projects.pickerSelectedItemID == cell._hdgrItemID then  -- exception(false-positive): pool reset callback, not a row factory
+           and HDG.Store:GetState().session.ui.projects.pickerSelectedItemID == cell._hdgrItemID then
             _dispatchTransient("pickerSelectedItemID", nil)
         end
         cell._hdgrItemID = nil
@@ -856,7 +856,7 @@ local function _roomRowTooltipDef(row)
         lines[#lines + 1] = { text = "Doors: " .. table.concat(doors, " "), r = 0.68, g = 0.68, b = 0.68 }
     end
     lines[#lines + 1] = { text = "Placement weight: " .. weight, r = 0.82, g = 0.82, b = 0.82 }
-    local bud = HDG.Selectors:Call("projects.roomBudget", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller helper, not a row factory
+    local bud = HDG.Selectors:Call("projects.roomBudget", HDG.Store:GetState(), {})
     if bud.max > 0 then
         local newCost, over = bud.cost + weight, (bud.cost + weight) > bud.max
         lines[#lines + 1] = { text = string.format("Rooms: %d -> %d / %d", bud.cost, newCost, bud.max),
@@ -953,7 +953,7 @@ local function _openDecorPicker()
 end
 local function _closeDecorPicker()
     _dispatchTransient("pickerCrateID", nil)
-    _setView(HDG.Store:GetState().session.ui.projects.pickerReturn)  -- exception(false-positive): top-level controller read
+    _setView(HDG.Store:GetState().session.ui.projects.pickerReturn)
 end
 
 -- ===== Auto-assign (v8 fast-follow; strategy unit 1) ========================
@@ -972,7 +972,7 @@ local function _designDecorCount(state, room)
     return n
 end
 local function _autoAssign()
-    local state = HDG.Store:GetState()  -- exception(false-positive): top-level controller handler
+    local state = HDG.Store:GetState()
     local lid, view = _activeVersion()
     if not (lid and view) then return end
     -- Best candidate per shape: most decor, then name (deterministic).
@@ -1027,9 +1027,9 @@ end
 
 -- ===== Crate import / export ===============================================
 local function _exportCrate()
-    local cd = HDG.Selectors:Call("projects.crateDetail", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller helper, not a row factory
+    local cd = HDG.Selectors:Call("projects.crateDetail", HDG.Store:GetState(), {})
     if not cd.hasCrate then return end
-    local set  = HDG.Store:GetState().account.furnishingSets[cd.crateID]  -- exception(false-positive): top-level controller read
+    local set  = HDG.Store:GetState().account.furnishingSets[cd.crateID]
     local code = HDG.Projects.CrateCodec.Encode({ name = set.name, decor = set.items })   -- HDGRCRATE: wire format unchanged
     if not code then return end
     local dialog = HDG.UI:CopyDialog()   -- exception(boundary): UI helper may be unbuilt pre-first-open
@@ -1057,14 +1057,14 @@ function PC:Wire(rootFrame)
     HDG.UI.OnClick(rootFrame, "projectsLandingPanel.help", _openHelp("projectsLanding"))
     HDG.UI.OnClick(rootFrame, "projectsNavPanel.help",     _openHelp("projectsArchitect"))
     HDG.UI.OnClick(rootFrame, "projectsHelpPanel.back", function()
-        _setView(HDG.Store:GetState().session.ui.projects.helpReturn)  -- exception(false-positive): top-level controller read
+        _setView(HDG.Store:GetState().session.ui.projects.helpReturn)
     end)
     HDG.UI.OnClick(rootFrame, "projectsLandingPanel.newRoom", function()
         _G.StaticPopup_Show("HDGR_PROJECTS_NEW_ROOM")
     end)
     -- Landing rails: act on the box's selected row (buttons gate on selection).
     local function _selLandingRoom()
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level handler read
+        local state = HDG.Store:GetState()
         local rid   = state.session.ui.projects.landingRoomID
         local room  = rid and state.account.rooms[rid]   -- exception(nullable): selection can go stale across deletes
         if not room then return nil end
@@ -1078,7 +1078,7 @@ function PC:Wire(rootFrame)
         return rid, name, spots, layouts
     end
     local function _selLandingSet()
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level handler read
+        local state = HDG.Store:GetState()
         local sid   = state.session.ui.projects.landingSetID
         local set   = sid and state.account.furnishingSets[sid]   -- exception(nullable): selection can go stale across deletes
         if not (set and not set.isLocal) then return nil end
@@ -1118,7 +1118,7 @@ function PC:Wire(rootFrame)
             if not (value and value ~= "") then return end
             HDG.Store:Dispatch({ type = A.FURN_SET_CREATE, payload = {
                 name = value, items = {}, ts = HDG.ControllerHelpers.Mechanics.Now()} })  -- exception(boundary): time absent in headless harness
-            local sid = HDG.Store:GetState().session.furn.lastSetID  -- exception(false-positive): top-level handler read
+            local sid = HDG.Store:GetState().session.furn.lastSetID
             _dispatchTransient("landingSetID", sid)
             HDG.Log:Success("projects_save", ("Set \"%s\" created -- pick its pieces"):format(value))
             _openPickerForSet(sid)   -- an empty set's next step is always "add pieces"
@@ -1200,7 +1200,7 @@ function PC:Wire(rootFrame)
     HDG.UI.OnClick(rootFrame, "projectsDetailPanel.newRoomHere",     _newRoomHere)
     HDG.UI.OnClick(rootFrame, "projectsDetailPanel.forkDesign", _forkSelectedSpot)
     HDG.UI.OnClick(rootFrame, "projectsDetailPanel.unassignRoom", function()
-        local state = HDG.Store:GetState()  -- exception(false-positive): top-level handler read
+        local state = HDG.Store:GetState()
         local key   = state.session.ui.projects.selectedRoomID
         local lid   = HDG.Selectors:Call("projects.activeVersionID", state, {})
         if key and lid then
@@ -1241,7 +1241,7 @@ function PC:Wire(rootFrame)
     -- Acquisition one-clicks for the hovered UNOWNED decor (strategy unit 2,
     -- per-item slice): craftable -> craft queue; anything -> shopping wishlist.
     HDG.UI.OnClick(rootFrame, "projectsPickerPreviewPanel.queueCraft", function()
-        local state  = HDG.Store:GetState()  -- exception(false-positive): top-level handler read
+        local state  = HDG.Store:GetState()
         local itemID = state.session.ui.projects.pickerSelectedItemID
         if not (itemID and HDG.StaticData.Recipes:Get(itemID)) then return end
         HDG.Store:Dispatch({ type = A.CRAFT_QUEUE_ADD,
@@ -1251,7 +1251,7 @@ function PC:Wire(rootFrame)
                 HDG.ItemNameResolver:ResolveName(itemID) or "Item"))
     end)
     HDG.UI.OnClick(rootFrame, "projectsPickerPreviewPanel.addShopping", function()
-        local itemID = HDG.Store:GetState().session.ui.projects.pickerSelectedItemID  -- exception(false-positive): top-level handler read
+        local itemID = HDG.Store:GetState().session.ui.projects.pickerSelectedItemID
         if not itemID then return end  -- exception(nullable): nothing picked yet
         HDG.ControllerHelpers.Mechanics.AddToShoppingList(itemID, nil, "Projects picker")
     end)
@@ -1260,7 +1260,7 @@ function PC:Wire(rootFrame)
         if copyID then _openPickerFor(copyID) end   -- retarget the picker to the copy's pieces
     end)
     HDG.UI.OnClick(rootFrame, "projectsPickerPreviewPanel.saveAsSet", function()
-        local cd = HDG.Selectors:Call("projects.crateDetail", HDG.Store:GetState(), {})  -- exception(false-positive): top-level handler read
+        local cd = HDG.Selectors:Call("projects.crateDetail", HDG.Store:GetState(), {})
         if cd.hasCrate and cd.crateID then
             _G.StaticPopup_Show("HDGR_PROJECTS_SAVE_AS_SET", nil, nil, { setID = cd.crateID })
         end

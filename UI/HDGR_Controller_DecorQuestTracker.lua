@@ -359,7 +359,7 @@ HDG.Rows:Register("decorQuestTrackerRow", {
 -- ===== Controller wiring ===================================================
 
 local function _onOpen()
-    local show = HDG.Selectors:Call("decorQuests.trackerOpen", HDG.Store:GetState(), {})  -- exception(false-positive): top-level controller click, not a row factory
+    local show = HDG.Selectors:Call("decorQuests.trackerOpen", HDG.Store:GetState(), {})
     CH.Mechanics.JumpToDecorQuests(show)
 end
 

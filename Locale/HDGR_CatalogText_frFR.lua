@@ -6,13 +6,16 @@ HDGR_CatalogText = {
     labels = {
         ["Activité"] = "Activity",
         ["Butin"] = "Drop",
+        ["Bâtiment"] = "Building",
         ["Catégorie"] = "Category",
         ["Coût"] = "Cost",
         ["Créature"] = "Creature",
         ["Faction"] = "Faction",
         ["Haut fait"] = "Achievement",
+        ["Haut fait requis"] = "Required Achievement",
         ["Mode de jeu"] = "Game Mode",
         ["Quête"] = "Quest",
+        ["Quête requise"] = "Required Quest",
         ["Renom"] = "Renown",
         ["Région"] = "Zone",
         ["Trésor"] = "Treasure",
@@ -33,6 +36,9 @@ HDGR_CatalogText = {
         ["Promotion"] = "Promotion",
     },
     lines = {
+        ["Disponible uniquement pendant la fête des Brasseurs"] = "Can only be acquired during Brewfest",
+        ["Disponible à l’achat juste avant la Sanssaint"] = "Available to purchase just before Hallow's End",
+        ["Disponible à l’achat juste avant le Voile d’hiver"] = "Available to purchase just before Winter Veil",
     },
     vendors = {
         ["Agratha, rivages de Tranchevent"] = "Agratha, Razorwind Shores",

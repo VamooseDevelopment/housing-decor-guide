@@ -35,7 +35,7 @@ local Selectors = HDG.Selectors
 
 local UI_PATH     = "session.ui.reputations"
 local UNKNOWN_EXP = "?"      -- a rep none of whose vendors VendorAugment places in an expansion
-local LEVEL_BASE  = 8        -- codes above it are a level or rank + 8; at or below, a standing
+local LEVEL_BASE  = HDG.Constants.REP_LEVEL_BASE   -- codes above it are a level or rank; at or below, a standing
 local SUB_JOIN    = " - "    -- an item's second line: its vendors, then its cost
 local SIDE_NAME   = { A = "RS_SIDE_ALLIANCE", H = "RS_SIDE_HORDE" }
 local GOT_KEY     = { decor = "REP_GOT_DECOR", recipe = "REP_GOT_RECIPES", mixed = "REP_GOT_MIXED" }
@@ -308,16 +308,6 @@ Selectors:Register("reputations.index", {
 -- The dynamic layer: where the player stands, each item's state
 -- ============================================================================
 
--- A gate against the player's progress: true met, false not yet, nil can't tell (no
--- progress, no level reported, an uncoded gate, or two scales -- see the header). The
--- top of any track meets every gate.
-local function _verdict(prog, code)
-    if prog == nil or code == nil then return nil end
-    if prog.atTop then return true end
-    if prog.code == nil or (code <= LEVEL_BASE) ~= (prog.type == "standard") then return nil end
-    return prog.code >= code
-end
-
 -- Collected (decor) or known by any character (recipe), account-wide.
 local function _isGot(item, env)
     if item.kind == "decor" then return env.collected(item.itemID) == true end
@@ -329,7 +319,7 @@ end
 local function _itemState(item, st, env)
     if _isGot(item, env) then return "got" end
     if st.other then return "other" end
-    local met = _verdict(st.prog, item.code)
+    local met = HDG.RepObserver.Meets(st.prog, item.code)
     if met == nil then return "unknown" end
     return met and "buy" or "locked"
 end
@@ -838,7 +828,7 @@ end
 
 local function _tierState(rep, st, tier)
     if st.other then return "other", _onlyText(rep.side) end
-    local met = _verdict(st.prog, tier.code)
+    local met = HDG.RepObserver.Meets(st.prog, tier.code)
     if met == true then return "reached", L("REP_REACHED") end
     if met == false then return "away", (_toGo(st.prog, tier.code, tier.label)) end
     return "unknown", _unknownText(st)

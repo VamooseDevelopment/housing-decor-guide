@@ -40,7 +40,7 @@ function ChromeController:Wire(rootFrame)
     end)
 
     -- Lumber glyph: toggles the floating Lumber Tracker. No `visible` payload --
-    -- the reducer flips windowVisible itself (HDGR_Store LUMBER_WINDOW_TOGGLE).
+    -- the reducer flips windowVisible itself (LUMBER_WINDOW_TOGGLE).
     HDG.UI.OnClick(rootFrame, "chromePanel.lumberToggle", function()
         HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.LUMBER_WINDOW_TOGGLE })
     end)
