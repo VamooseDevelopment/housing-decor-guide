@@ -46,7 +46,6 @@ local function _acquireTexture(canvas, drawLayer, sublayer)
     if tex then
         tex:SetDrawLayer(drawLayer, sublayer or 0)  -- exception(boundary): optional param
         tex:ClearAllPoints()
-        tex:SetTexCoord(0, 1, 0, 1)
         tex:Show()
     else
         tex = canvas:CreateTexture(nil, drawLayer, nil, sublayer or 0)  -- exception(optional): sublayer param defaults to 0
@@ -56,6 +55,7 @@ local function _acquireTexture(canvas, drawLayer, sublayer)
 end
 
 local function _resetTexturePool(canvas)
+    canvas._drawn = nil
     if not canvas._textures then return end
     for _, tex in ipairs(canvas._textures) do
         tex:Hide()
@@ -75,7 +75,6 @@ end
 -- ===== Render primitives =====================================================
 
 -- Resize/reuse the persistent canvas to fit the map layer (aspect-preserving).
--- Texture pool reset by caller before tiling.
 local function _resolveCanvas(host, layer, hostW, hostH)
     local canvas = host._mapCanvas
     if not canvas then
@@ -83,7 +82,6 @@ local function _resolveCanvas(host, layer, hostW, hostH)
         host._mapCanvas = canvas
     end
     local scale = math.min(hostW / layer.layerWidth, hostH / layer.layerHeight)
-    _resetTexturePool(canvas)
     canvas:Show()
     canvas:SetSize(layer.layerWidth, layer.layerHeight)
     canvas:SetScale(scale)
@@ -97,8 +95,17 @@ local function _resolveCanvas(host, layer, hostW, hostH)
     return canvas
 end
 
+-- How large the file of a revealed region's piece is, `px` of it drawn: the next power of two,
+-- from 16 (Blizzard's MapExplorationDataProvider:RefreshOverlays).
+local function _fileSide(px)
+    local side = 16
+    while side < px do side = side * 2 end
+    return side
+end
+
 -- Tile a textures array into a cols x rows grid. Used by both base + explored layers.
--- Right/bottom edge tiles clipped to residual size (texcoord crops proportionally).
+-- Right/bottom edge tiles are cut to what is left: the whole map's from a full tile, a
+-- region's (params.fitted) from a file of about that size.
 local function _tileGrid(canvas, drawLayer, sublayer, params)
     local tileW, tileH = params.tileW, params.tileH
     local regW,  regH  = params.regionW, params.regionH
@@ -115,26 +122,25 @@ local function _tileGrid(canvas, drawLayer, sublayer, params)
             local w = math.min(tileW, regW - c * tileW)
             local h = math.min(tileH, regH - r * tileH)
             tex:SetSize(w, h)
-            tex:SetTexture(textures[idx])
-            if w < tileW or h < tileH then
-                tex:SetTexCoord(0, w / tileW, 0, h / tileH)
-            end
+            tex:SetTexture(textures[idx], nil, nil, "TRILINEAR")
+            local fileW = params.fitted and _fileSide(w) or tileW
+            local fileH = params.fitted and _fileSide(h) or tileH
+            tex:SetTexCoord(0, w / fileW, 0, h / fileH)
             idx = idx + 1
         end
     end
 end
 
--- Tile explored overlays for a uiMap. Each info = one revealed region (multiple disjoint per zone).
--- Sparse fields coerced to 0; regW > 0 check skips empty regions.
-local function _renderExploredOverlay(canvas, artMapID, tileW, tileH)
-    if not (C_MapExplorationInfo and C_MapExplorationInfo.GetExploredMapTextures) then return end
-    local explored = C_MapExplorationInfo.GetExploredMapTextures(artMapID)
-    if not explored then return end
+-- Tile the revealed regions of a uiMap (several apart per zone).
+-- Sparse fields coerced to 0; regW > 0 check skips empty regions. One the game shows only
+-- under the mouse is left out.
+local function _renderExploredOverlay(canvas, explored, tileW, tileH)
     for _, info in ipairs(explored) do
         local fileIDs = info.fileDataIDs
         local regW, regH = info.textureWidth or 0, info.textureHeight or 0  -- exception(boundary): Blizzard struct field sparse
-        if fileIDs and regW > 0 and regH > 0 then
-            _tileGrid(canvas, "ARTWORK", 1, {
+        if fileIDs and regW > 0 and regH > 0 and not info.isShownByMouseOver then
+            _tileGrid(canvas, "ARTWORK", info.isDrawOnTopLayer and 2 or 1, {
+                fitted   = true,
                 tileW    = tileW, tileH = tileH,
                 regionW  = regW,  regionH = regH,
                 ofsX     = info.offsetX or 0,  -- exception(boundary): Blizzard struct field sparse
@@ -143,6 +149,40 @@ local function _renderExploredOverlay(canvas, artMapID, tileW, tileH)
             })
         end
     end
+end
+
+-- The map is not seen until its last tile has loaded, as on the game's own map: a zone's
+-- revealed regions can be 170 tiles, and they came up over it one black square at a time
+-- (owner 2026-12-30). By alpha, since a hidden frame gets no OnUpdate.
+local function _showWhenLoaded(canvas)
+    for i = 1, canvas._textureCount do
+        if not canvas._textures[i]:IsObjectLoaded() then return end
+    end
+    canvas:SetScript("OnUpdate", nil)
+    canvas:SetAlpha(1)
+end
+
+-- The whole map, dim, with what the player has revealed bright over it. A map already on the
+-- canvas stays there: laid again, the game loads every tile again, and picking the next vendor
+-- in a zone did that three times (owner 2026-12-30). Only a newly revealed region changes it.
+local function _drawTiles(canvas, artMapID, layer, textures)
+    local explored = C_MapExplorationInfo.GetExploredMapTextures(artMapID) or {}   -- exception(boundary): nil for a map with nothing to reveal
+    local drawn = artMapID .. ":" .. #explored
+    if canvas._drawn == drawn then return end
+    _resetTexturePool(canvas)
+    canvas._drawn = drawn
+    -- Tile size from the layer struct (typically 256x256), for both layers of tiles.
+    local tileW = layer.tileWidth  or 256  -- exception(boundary): Blizz struct
+    local tileH = layer.tileHeight or 256  -- exception(boundary): map-layer tile size (Blizz struct)
+    _tileGrid(canvas, "ARTWORK", 0, {
+        tileW    = tileW, tileH = tileH,
+        regionW  = layer.layerWidth,
+        regionH  = layer.layerHeight,
+        textures = textures,
+    })
+    _renderExploredOverlay(canvas, explored, tileW, tileH)
+    canvas:SetAlpha(0)
+    canvas:SetScript("OnUpdate", _showWhenLoaded)
 end
 
 function MR:Render(host, uiMapID)
@@ -158,22 +198,6 @@ function MR:Render(host, uiMapID)
     if hostW <= 0 or hostH <= 0 then return nil end
 
     local canvas = _resolveCanvas(host, layer, hostW, hostH)
-
-    -- Tile size from the layer struct (typically 256x256). Used by both
-    -- the base tile walk and each explored-region overlay.
-    local tileW = layer.tileWidth  or 256  -- exception(boundary): Blizz struct
-    local tileH = layer.tileHeight or 256  -- exception(boundary): map-layer tile size (Blizz struct)
-
-    -- BASE tiles (full map, dim/fogged).
-    _tileGrid(canvas, "ARTWORK", 0, {
-        tileW    = tileW, tileH = tileH,
-        regionW  = layer.layerWidth,
-        regionH  = layer.layerHeight,
-        textures = textures,
-    })
-
-    -- EXPLORED overlay (sublayer 1: bright for player-revealed regions).
-    _renderExploredOverlay(canvas, artMapID, tileW, tileH)
-
+    _drawTiles(canvas, artMapID, layer, textures)
     return canvas, artMapID
 end

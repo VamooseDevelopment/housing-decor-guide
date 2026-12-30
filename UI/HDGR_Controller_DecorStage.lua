@@ -151,7 +151,12 @@ local function _layoutNamed(cell, cfg)
     cell._headFs:SetPoint("LEFT", cell, "LEFT", 6, 0)
 end
 
-local function _layoutPicture(cell, cfg)
+-- How far in from a picture's side its corner marks and the decor stay: the frame's cut
+-- corners grow with it.
+local function _edge(width) return math.max(6, math.floor(width * 0.09)) end
+
+-- The same with a tick once collected and a count beside it (Shop by Vendor's goods too).
+local function _layoutPiece(cell, cfg)
     _layoutNamed(cell, cfg)
     cell._check = cell:CreateTexture(nil, "OVERLAY")
     cell._check:SetSize(12, 12)
@@ -159,6 +164,10 @@ local function _layoutPicture(cell, cfg)
     cell._check:SetAtlas(ATLAS_CHECK)
     cell._countFs = HDG.UI.RowText(cell, "small", "Text", "RIGHT")
     cell._countFs:SetPoint("RIGHT", cell._check, "LEFT", -2, 0)
+end
+
+local function _layoutPicture(cell, cfg)
+    _layoutPiece(cell, cfg)
     cell._fav = cell:CreateTexture(nil, "OVERLAY")
     cell._fav:SetSize(14, 14)
     cell._fav:SetPoint("TOPLEFT", cell.bg, "TOPLEFT", 5, -5)
@@ -283,9 +292,11 @@ local function _layoutStrip(cell, onClick)
     cell:SetScript("OnClick", onClick)
     HDG.TooltipEngine:Attach(cell, HDG.TooltipRecipes.DecorStripPicture)
 end
--- The Pets half draws its pictures with these (HDGR_Controller_Pets).
+-- The Pets half and Shop by Vendor draw their pictures with these.
 DecorStageController.Pictures = {
-    Layout = _layoutNamed, LayoutStrip = _layoutStrip, ShowParts = _showParts, PaintHeading = _paintHeading,
+    Layout = _layoutNamed, LayoutPiece = _layoutPiece, LayoutStrip = _layoutStrip, ShowParts = _showParts, PaintHeading = _paintHeading,
+    NAME_HEIGHT = NAME_H,
+    Edge = _edge,
 }
 
 local function _onStripClick(cell) CH.Mechanics.SelectDecor(cell._ed.itemID, cell._ed.variantKey) end

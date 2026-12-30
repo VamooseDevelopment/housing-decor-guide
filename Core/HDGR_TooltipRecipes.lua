@@ -21,44 +21,11 @@
 -- Adding a recipe:
 --   1. Add the entry below (alphabetical within its section)
 --   2. Reference it via { recipe = "YourRecipeName" } in LayoutConfig spec
---   3. Layout:Validate (tests/test_layout_validate.lua, run by deploy) catches name typos
+--   3. Layout:Validate (gate/addons/hdg/layout_validate.lua, run by deploy) catches name typos
 --
 -- TODO sections are placeholders; replace stubs as each call site migrates to recipe form.
 
 HDG = HDG or {}
-
--- ============================================================================
--- Interaction hints registry
--- ============================================================================
--- Centralised so every hint reads identically and L10n swapping happens in one place.
-
-HDG.TooltipHints = {
-    -- Click hints (single button)
-    click_expand_collapse  = "locale:HINT_CLICK_EXPAND_COLLAPSE",
-    click_navigate         = "locale:HINT_CLICK_NAVIGATE",
-    click_scan             = "locale:HINT_CLICK_SCAN",
-    click_confirm_craft    = "locale:HINT_CLICK_CONFIRM_CRAFT",
-    click_copy_url         = "locale:HINT_CLICK_COPY_URL",
-    click_cycle_sort       = "locale:HINT_CLICK_CYCLE_SORT",
-    click_ah_search        = "locale:HINT_CLICK_AH_SEARCH",
-    click_open_profession  = "locale:HINT_CLICK_OPEN_PROFESSION",
-    click_inspect          = "locale:HINT_CLICK_INSPECT",
-    left_apply             = "locale:HINT_LEFT_APPLY",
-
-    -- Shift+click
-    shift_shopping     = "locale:HINT_SHIFT_SHOPPING",
-    shift_waypoint     = "locale:HINT_SHIFT_WAYPOINT",
-    shift_auctionator  = "locale:HINT_SHIFT_AUCTIONATOR",
-    shift_remove_one   = "locale:HINT_SHIFT_REMOVE_ONE",
-    shift_remove_all   = "locale:HINT_SHIFT_REMOVE_ALL",
-
-    -- Ctrl+click
-    ctrl_queue = "locale:HINT_CTRL_QUEUE",
-
-    -- Right-click
-    right_remove       = "locale:HINT_RIGHT_REMOVE",
-    right_auctionator  = "locale:HINT_RIGHT_AUCTIONATOR",
-}
 
 -- ============================================================================
 -- Recipes
@@ -67,6 +34,7 @@ HDG.TooltipHints = {
 HDG.TooltipRecipes = HDG.TooltipRecipes or {}
 
 local R = HDG.TooltipRecipes
+local function _text(key) return HDG.Locale:Get(key) end
 
 -- ===== Window chrome ========================================================
 
@@ -82,6 +50,20 @@ R.BuyAll = {
     anchor = "ANCHOR_RIGHT",
 }
 
+-- The Shopping List window.
+local function _activeListName() return HDG.Selectors:Call("shopping.activeListName", HDG.Store:GetState(), {}) end
+R.ShopCopyLink    = { title = "locale:SHOP_COPY_LINK",   body = "locale:SHOP_COPY_LINK_BODY",   anchor = "ANCHOR_TOP" }
+R.ShopCraftQueue  = { title = "locale:SHOP_CRAFT_QUEUE", body = "locale:SHOP_CRAFT_QUEUE_BODY", anchor = "ANCHOR_TOP" }
+R.ShopAuctionator = { title = "locale:SHOP_AUCTIONATOR", body = "locale:SHOP_AUCTIONATOR_BODY", anchor = "ANCHOR_TOP" }
+
+function R.WishAddAll()
+    local text = "WISHLIST_ADD_ALL_BODY"
+    if not HDG.Selectors:Call("shopping.canAddWishes", HDG.Store:GetState(), {}) then
+        text = next(HDG.Store:GetState().account.wishlist) and "WISHLIST_ADD_ALL_DONE" or "WISHLIST_ADD_ALL_NONE"
+    end
+    return { title = HDG.Locale:Get("WISHLIST_ADD_ALL_TO"):format(_activeListName()), body = HDG.Locale:Get(text):format(_activeListName()), anchor = "ANCHOR_TOP" }
+end
+
 -- The windows' settings cogs: each opens HDG's settings at its own section.
 R.SettingsCogZone     = { title = "locale:TIP_COG_ZONE_TITLE",     body = "locale:TIP_COG_ZONE_BODY",     anchor = "ANCHOR_BOTTOM" }
 R.SettingsCogShopping = { title = "locale:TIP_COG_SHOPPING_TITLE", body = "locale:TIP_COG_SHOPPING_BODY", anchor = "ANCHOR_BOTTOM" }
@@ -95,6 +77,8 @@ R.VendorSidebarSettings = {
     body   = "locale:TIP_VSIDE_SETTINGS_BODY",
     anchor = "ANCHOR_BOTTOM",
 }
+
+R.VendorSidebarWholeList = { title = "locale:SHOP_WHOLE_LIST", body = "locale:TIP_VSIDE_WHOLE_BODY", anchor = "ANCHOR_BOTTOM" }
 
 -- Vendor sidebar title-bar X: hidden for this visit only.
 R.VendorSidebarClose = {
@@ -161,7 +145,7 @@ R.ShoppingToggle       = { title = "locale:TIP_SHOPPING_TOGGLE_TITLE",       bod
 -- is self-explaining. Computed at hover from the chrome.essenceBadge selector.
 R.EssenceBadge = function()
     local sel = HDG.Selectors:Call("chrome.essenceBadge", HDG.Store:GetState(), {})
-    local dim = HDG.Theme:ColorCode("text.dim")
+    local dim = HDG.Theme:ColorCode("ondark.dim")
     if not sel.owned then
         return { title = "Essence of Lumber", anchor = "ANCHOR_LEFT", extraLines = {
             { text = "None across your characters." },
@@ -252,7 +236,7 @@ R.BlueprintCopyReqs    = { title = "locale:TIP_BP_COPY_REQS_TITLE",   body = "lo
 -- short -- worse than a total that admits what it could not price.
 R.BlueprintCost = function()
     local cost = HDG.Selectors:Call("blueprints.acquisitionCost", HDG.Store:GetState(), {})
-    local dim  = HDG.Theme:ColorCode("text.dim")
+    local dim  = HDG.Theme:ColorCode("ondark.dim")
     local lines = {}
     for _, c in ipairs(cost.currencies) do
         local name = HDG.Format.CostName(c)
@@ -349,15 +333,6 @@ end
 -- Recipes title: guild recipe scan.
 R.RecipesScanGuild = { title = "locale:TIP_REC_SCAN_GUILD_TITLE", body = "locale:TIP_REC_SCAN_GUILD_BODY" }
 
--- ===== Mogul / Goblin TSM columns ==========================================
--- Registered unconditionally so Layout:Validate passes regardless of TSM load state.
-R.GoblinTsmServer  = { title = "locale:TIP_GOBLIN_TSM_SERVER_TITLE",   body = "locale:TIP_GOBLIN_TSM_SERVER_BODY" }
-R.GoblinTsmMarket  = { title = "locale:TIP_GOBLIN_TSM_MARKET_TITLE",   body = "locale:TIP_GOBLIN_TSM_MARKET_BODY" }
-R.GoblinTsmRegion  = { title = "locale:TIP_GOBLIN_TSM_REGION_TITLE",   body = "locale:TIP_GOBLIN_TSM_REGION_BODY" }
-R.GoblinSaleRate   = { title = "locale:TIP_GOBLIN_SALE_RATE_TITLE",    body = "locale:TIP_GOBLIN_SALE_RATE_BODY" }
-R.GoblinSoldPerDay = { title = "locale:TIP_GOBLIN_SOLD_PER_DAY_TITLE", body = "locale:TIP_GOBLIN_SOLD_PER_DAY_BODY" }
-R.GoblinAhQty      = { title = "locale:TIP_GOBLIN_AH_QTY_TITLE",       body = "locale:TIP_GOBLIN_AH_QTY_BODY" }
-
 -- ===== Styles ===============================================================
 -- Save Snapshot explains its disabled state; severity chips define the
 -- HDG-specific band vocabulary (UX review 2026-06-10 #4 + #5).
@@ -372,60 +347,54 @@ R.StylesSeverity_clashing  = { title = "locale:TIP_STY_SEV_CLASHING_TITLE",  bod
 R.StylesCategoryNew    = { title = "locale:TIP_STY_CAT_NEW_TITLE",    body = "locale:TIP_STY_CAT_NEW_BODY",    anchor = "ANCHOR_BOTTOM" }
 R.StylesCategoryAdd    = { title = "locale:TIP_STY_CAT_ADD_TITLE",    body = "locale:TIP_STY_CAT_ADD_BODY",    anchor = "ANCHOR_BOTTOM" }
 R.StylesCategoryFile   = { title = "locale:TIP_STY_CAT_FILE_TITLE",   body = "locale:TIP_STY_CAT_FILE_BODY",   anchor = "ANCHOR_BOTTOM" }
-R.StylesCategoryRename = { title = "locale:TIP_STY_CAT_RENAME_TITLE", body = "locale:TIP_STY_CAT_RENAME_BODY", anchor = "ANCHOR_BOTTOM" }
 R.StylesCategoryDelete = { title = "locale:TIP_STY_CAT_DELETE_TITLE", body = "locale:TIP_STY_CAT_DELETE_BODY", anchor = "ANCHOR_BOTTOM" }
 
--- ===== Acquisition filter strip (UX tooltip audit 2026-06-10) ==============
--- Preset chips are HDG vocabulary (source-axis filters); one recipe per chip,
--- names match the LayoutConfig loop key "AcqPreset_" .. p.value.
-R.AcqPreset_achievement = { title = "locale:TIP_ACQ_PRESET_ACH_TITLE",  body = "locale:TIP_ACQ_PRESET_ACH_BODY",  anchor = "ANCHOR_BOTTOM" }
-R.AcqPreset_reputation  = { title = "locale:TIP_ACQ_PRESET_REP_TITLE",  body = "locale:TIP_ACQ_PRESET_REP_BODY",  anchor = "ANCHOR_BOTTOM" }
-R.AcqPreset_endeavor    = { title = "locale:TIP_ACQ_PRESET_END_TITLE",  body = "locale:TIP_ACQ_PRESET_END_BODY",  anchor = "ANCHOR_BOTTOM" }
-R.AcqPreset_quest       = { title = "locale:TIP_ACQ_PRESET_QST_TITLE",  body = "locale:TIP_ACQ_PRESET_QST_BODY",  anchor = "ANCHOR_BOTTOM" }
-R.AcqPreset_recipes     = { title = "locale:TIP_ACQ_PRESET_REC_TITLE",  body = "locale:TIP_ACQ_PRESET_REC_BODY",  anchor = "ANCHOR_BOTTOM" }
--- Row 2: nothing to earn first.
-R.AcqPreset_neighborhood = { title = "locale:TIP_ACQ_PRESET_NBH_TITLE", body = "locale:TIP_ACQ_PRESET_NBH_BODY", anchor = "ANCHOR_BOTTOM" }
-R.AcqPreset_ungated      = { title = "locale:TIP_ACQ_PRESET_UNG_TITLE", body = "locale:TIP_ACQ_PRESET_UNG_BODY", anchor = "ANCHOR_BOTTOM" }
-R.AcqMissingToggle      = { title = "locale:TIP_ACQ_MISSING_TITLE",     body = "locale:TIP_ACQ_MISSING_BODY",     anchor = "ANCHOR_BOTTOM" }
-
--- ===== Decor Quests preset strip and tracker ===============================
--- One recipe per preset chip, named "DqPreset_" .. p.value (the LayoutConfig loop key).
-R.DqPreset_todo     = { title = "locale:TIP_DQ_PRESET_TODO_TITLE",     body = "locale:TIP_DQ_PRESET_TODO_BODY",     anchor = "ANCHOR_BOTTOM" }
-R.DqPreset_progress = { title = "locale:TIP_DQ_PRESET_PROGRESS_TITLE", body = "locale:TIP_DQ_PRESET_PROGRESS_BODY", anchor = "ANCHOR_BOTTOM" }
-R.DqPreset_here     = { title = "locale:TIP_DQ_PRESET_HERE_TITLE",     body = "locale:TIP_DQ_PRESET_HERE_BODY",     anchor = "ANCHOR_BOTTOM" }
-R.DqPreset_done     = { title = "locale:TIP_DQ_PRESET_DONE_TITLE",     body = "locale:TIP_DQ_PRESET_DONE_BODY",     anchor = "ANCHOR_BOTTOM" }
-R.DqPreset_all      = { title = "locale:TIP_DQ_PRESET_ALL_TITLE",      body = "locale:TIP_DQ_PRESET_ALL_BODY",      anchor = "ANCHOR_BOTTOM" }
-R.DqHideCollected   = { title = "locale:TIP_DQ_HIDE_COLLECTED_TITLE",  body = "locale:TIP_DQ_HIDE_COLLECTED_BODY",  anchor = "ANCHOR_BOTTOM" }
+-- ===== Decor Quests, and its tracker =======================================
+R.DqTodo            = { title = "locale:TIP_DQ_TODO_TITLE",            body = "locale:TIP_DQ_TODO_BODY",            anchor = "ANCHOR_BOTTOM" }
+R.DqMapAll          = { title = "locale:TIP_DQ_MAP_ALL_TITLE",         body = "locale:TIP_DQ_MAP_ALL_BODY",         anchor = "ANCHOR_TOP" }
+R.RepCanBuy         = { title = "locale:TIP_REP_CAN_BUY_TITLE",        body = "locale:TIP_REP_CAN_BUY_BODY",        anchor = "ANCHOR_BOTTOM" }
+R.RepNeedRep        = { title = "locale:TIP_REP_NEED_REP_TITLE",       body = "locale:TIP_REP_NEED_REP_BODY",       anchor = "ANCHOR_BOTTOM" }
+R.RepMyFaction      = { title = "locale:TIP_REP_MY_FACTION_TITLE",     body = "locale:TIP_REP_MY_FACTION_BODY",     anchor = "ANCHOR_BOTTOM" }
+R.RepMapAll         = { title = "locale:TIP_REP_MAP_ALL_TITLE",        body = "locale:TIP_REP_MAP_ALL_BODY",        anchor = "ANCHOR_TOP" }
 R.DqTrackerExpand   = { title = "locale:TIP_DQ_TRK_EXPAND_TITLE",      body = "locale:TIP_DQ_TRK_EXPAND_BODY",      anchor = "ANCHOR_BOTTOM" }
 R.DqTrackerClose    = { title = "locale:TIP_DQ_TRK_CLOSE_TITLE",       anchor = "ANCHOR_BOTTOM" }
 R.DqTrackerOpen     = { title = "locale:TIP_DQ_TRK_OPEN_TITLE",        anchor = "ANCHOR_TOP" }
 R.DqTrackerStop     = { title = "locale:TIP_DQ_TRK_STOP_TITLE",        anchor = "ANCHOR_TOP" }
 R.DqTrackerDone     = { title = "locale:TIP_DQ_TRK_DONE_TITLE",        anchor = "ANCHOR_TOP" }
--- Current zone: names the zones a click sets, or why the button is greyed.
-function R.AcqCurrentZone()
-    local state = HDG.Store:GetState()
-    local L     = HDG.Locale
-    local zones = HDG.Selectors:Call("acq.currentZones", state, {})
-    local names = {}
-    for zone in pairs(zones) do names[#names + 1] = zone end
-    if #names == 0 then
-        local here = state.session.zone.zoneLevelName
-        local body = (here ~= "") and L:Get("TIP_ACQ_CURRENT_ZONE_NONE"):format(here)
-            or L:Get("TIP_ACQ_CURRENT_ZONE_NOWHERE")   -- "" = the game names no zone here
-        return { title = L:Get("TIP_ACQ_CURRENT_ZONE_TITLE"), body = body, anchor = "ANCHOR_BOTTOM" }
-    end
+-- Shop by Vendor's Current zone tick: the zones it stands for, or that HDG knows none here.
+R.AcqGoodsList      = { title = "locale:DECOR_VIEW_NAMES",    body = "locale:TIP_ACQ_GOODS_LIST_BODY",     anchor = "ANCHOR_BOTTOM" }
+R.AcqGoodsPictures  = { title = "locale:DECOR_VIEW_PICTURES", body = "locale:TIP_ACQ_GOODS_PICTURES_BODY", anchor = "ANCHOR_BOTTOM" }
+-- What the Current zone tick leaves: `selector` names the listed zones the player stands in,
+-- `prefix` the words, which are the screen's own.
+local function _currentZoneTip(selector, prefix)
+    local state, names = HDG.Store:GetState(), {}
+    local function say(key) return HDG.Locale:Get(prefix .. key) end
+    for zone in pairs(HDG.Selectors:Call(selector, state, {})) do names[#names + 1] = zone end
     table.sort(names)
-    return { title = L:Get("TIP_ACQ_CURRENT_ZONE_TITLE"),
-             body  = L:Get("TIP_ACQ_CURRENT_ZONE_BODY"):format(table.concat(names, ", ")),
-             anchor = "ANCHOR_BOTTOM" }
+    local body
+    if #names > 0 then body = say("BODY"):format(table.concat(names, ", "))
+    elseif state.session.zone.zoneLevelName ~= "" then body = say("NONE"):format(state.session.zone.zoneLevelName)
+    else body = say("NOWHERE") end   -- "" = the game names no zone here
+    return { title = say("TITLE"), body = body, anchor = "ANCHOR_BOTTOM" }
 end
+function R.AcqCurrentZone() return _currentZoneTip("acq.currentZones", "TIP_ACQ_CURRENT_ZONE_") end
+function R.RsCurrentZone()  return _currentZoneTip("recipeSources.currentZones", "TIP_RS_CURRENT_ZONE_") end
+function R.DqCurrentZone()  return _currentZoneTip("decorQuests.currentZones", "TIP_DQ_CURRENT_ZONE_") end
 
 -- ===== + Shopping list (Decor, Shop by Item, Shop by Vendor) =========================
 -- One word on all three buttons: a player who met "+ Wish" in one tab and
 -- "+ Cart" (its name then) in another took them for different lists. The vendor one says where
 -- the item lands, because it keeps the vendor.
-R.CartAdd       = { title = "locale:TIP_CART_ADD_TITLE", body = "locale:TIP_CART_ADD_BODY",        anchor = "ANCHOR_TOP" }
-R.CartAddVendor = { title = "locale:TIP_CART_ADD_TITLE", body = "locale:TIP_CART_ADD_VENDOR_BODY", anchor = "ANCHOR_TOP" }
+-- Each names the list, since a player can have several.
+local function _cartTip(body)
+    return function()
+        return { title = "locale:TIP_CART_ADD_TITLE", body = body, anchor = "ANCHOR_TOP",
+                 extraLines = { HDG.Locale:Get("SHOP_ADDS_TO"):format(_activeListName()) } }
+    end
+end
+R.CartAdd       = _cartTip("locale:TIP_CART_ADD_BODY")
+R.CartAddVendor = _cartTip("locale:TIP_CART_ADD_VENDOR_BODY")
+R.WishlistAdd   = { title = "locale:WISHLIST_TITLE", body = "locale:WISHLIST_ADD_BODY", anchor = "ANCHOR_TOP" }
 
 -- ===== Decor browser controls ===============================================
 R.DecorDestroy      = { title = "locale:TIP_DECOR_DESTROY_TITLE",       body = "locale:TIP_DECOR_DESTROY_BODY",       anchor = "ANCHOR_TOP" }
@@ -437,28 +406,62 @@ R.DecorPictures     = { title = "locale:DECOR_VIEW_PICTURES",           body = "
 R.DecorClear        = { title = "locale:COMMON_CLEAR_ALL",              body = "locale:TIP_DECOR_CLEAR_BODY",         anchor = "ANCHOR_BOTTOM" }
 R.DecorFindSimilar  = { title = "locale:DECOR_FIND_SIMILAR",            body = "locale:TIP_DECOR_FIND_SIMILAR_BODY",  anchor = "ANCHOR_TOP" }
 R.DecorFavorite     = { title = "locale:DECOR_FAVORITE_BTN",            body = "locale:TIP_DECOR_FAVORITE_BODY",      anchor = "ANCHOR_TOP" }
+R.DecorOnlyFavorites = { title = "locale:DECOR_FV_FAVORITES",           body = "locale:TIP_DECOR_ONLY_FAVORITES_BODY", anchor = "ANCHOR_BOTTOM" }
 R.DecorSelectAll    = { title = "locale:DECOR_SELECT_ALL",              body = "locale:TIP_DECOR_SELECT_ALL_BODY",    anchor = "ANCHOR_BOTTOM" }
 R.DecorLink         = { title = "locale:COMMON_LINK_LONG",              body = "locale:TIP_DECOR_LINK_BODY",          anchor = "ANCHOR_TOP" }
 R.DecorDestroyOne   = { title = "locale:DECOR_DESTROY_ONE",             body = "locale:TIP_DECOR_DESTROY_ONE_BODY",   anchor = "ANCHOR_TOP" }
 R.DecorPicksQueue   = { title = "locale:DECOR_QUEUE_RECIPES",           body = "locale:TIP_DECOR_PICKS_QUEUE_BODY",   anchor = "ANCHOR_TOP" }
 R.DecorMyTags       = { title = "locale:DECOR_MY_TAGS_BTN",             body = "locale:TIP_DECOR_MY_TAGS_BODY",       anchor = "ANCHOR_TOP" }
 
--- ===== Goblin price-source + actions ========================================
-R.GoblinSrcAuto   = { title = "locale:TIP_GOBLIN_SRC_AUTO_TITLE",   body = "locale:TIP_GOBLIN_SRC_AUTO_BODY",   anchor = "ANCHOR_BOTTOMRIGHT" }
-R.GoblinSrcDirect = { title = "locale:TIP_GOBLIN_SRC_DIRECT_TITLE", body = "locale:TIP_GOBLIN_SRC_DIRECT_BODY", anchor = "ANCHOR_BOTTOMRIGHT" }
-R.GoblinTsmPct    = { title = "locale:TIP_GOBLIN_TSM_PCT_TITLE",    body = "locale:TIP_GOBLIN_TSM_PCT_BODY",    anchor = "ANCHOR_BOTTOMRIGHT" }
-R.MogulQueueAll   = { title = "locale:TIP_MOGUL_QUEUE_ALL_TITLE",   body = "locale:TIP_MOGUL_QUEUE_ALL_BODY",   anchor = "ANCHOR_BOTTOMRIGHT" }
-R.MogulSendToAH   = { title = "locale:TIP_MOGUL_SEND_AH_TITLE",     body = "locale:TIP_MOGUL_SEND_AH_BODY",     anchor = "ANCHOR_BOTTOMRIGHT" }
-R.GoblinExport    = { title = "locale:TIP_EXPORT_CSV",              body = "locale:TIP_EXPORT_CSV_DESC",        anchor = "ANCHOR_BOTTOMRIGHT" }
+-- ===== Goblin and the Optimizer =============================================
+-- The table's own head says what its columns are (UI/HDGR_Controller_GoblinRows.lua).
+for name, key in pairs({ SourceAuto = "GOB_TIP_AUTO", SourceAuctionator = "GOB_TIP_AUCTIONATOR", SourceTSM = "GOB_TIP_TSM",
+                         SourceDirect = "GOB_TIP_DIRECT", HaveLumber = "GOB_TIP_HAVE_LUMBER", Yours = "GOB_TIP_YOURS",
+                         Export = "GOB_TIP_EXPORT" }) do
+    R["Goblin" .. name] = { body = "locale:" .. key, anchor = "ANCHOR_BOTTOMRIGHT" }
+end
+function R.GoblinRefresh()
+    local isOpen = HDG.Store:GetState().session.prices.isAHOpen
+    return { body = isOpen and "locale:GOB_TIP_REFRESH" or "locale:GOB_TIP_REFRESH_SHUT", anchor = "ANCHOR_BOTTOMRIGHT" }
+end
+-- The Optimizer's settings. `gold`: what only a plan for gold goes by says so while it is greyed.
+local OPTIMIZER_TIPS = {
+    goal_gold = "OPT_TIP_GOLD", goal_new = "OPT_TIP_NEW", known_char = "OPT_TIP_CHAR", known_account = "OPT_TIP_ACCOUNT",
+    gold = { cost_count = "OPT_TIP_COUNT", cost_ignore = "OPT_TIP_IGNORE", copies_off = "OPT_TIP_ANY", copies_cap = "OPT_TIP_CAP",
+             copies_smooth = "OPT_TIP_SMOOTH", few = "OPT_TIP_FEW", save = "OPT_TIP_SAVE" },
+}
+for id, key in pairs(OPTIMIZER_TIPS) do
+    if id ~= "gold" then R["Optimizer_" .. id] = { body = "locale:" .. key, anchor = "ANCHOR_BOTTOMRIGHT" } end
+end
+for id, key in pairs(OPTIMIZER_TIPS.gold) do
+    R["Optimizer_" .. id] = function()
+        local isGold = HDG.Selectors:Call("optimizer.isGold", HDG.Store:GetState(), {})
+        return { title = not isGold and "locale:OPT_GOLD_ONLY" or nil, body = "locale:" .. (isGold and key or "OPT_TIP_GOLD_ONLY"), anchor = "ANCHOR_BOTTOMRIGHT" }
+    end
+end
+R.OptimizerAddAll     = { body = "locale:OPT_TIP_ADD_ALL", anchor = "ANCHOR_BOTTOMRIGHT" }
+R.OptimizerSend       = { body = "locale:OPT_TIP_SEND", anchor = "ANCHOR_BOTTOMRIGHT" }
+R.AltsShown           = { body = "locale:ALTS_TIP_SHOWN", anchor = "ANCHOR_BOTTOM" }
+R.AltsHidden          = { body = "locale:ALTS_TIP_HIDDEN", anchor = "ANCHOR_BOTTOM" }
+R.AltsHide            = { body = "locale:ALTS_TIP_HIDE", anchor = "ANCHOR_BOTTOMRIGHT" }
+R.AltsDelete          = { body = "locale:ALTS_TIP_DELETE", anchor = "ANCHOR_BOTTOMRIGHT" }
+R.AltsLearn           = { body = "locale:ALTS_TIP_LEARN", anchor = "ANCHOR_BOTTOMRIGHT" }
+R.WarehouseSearch     = { body = "locale:WARE_TIP_SEARCH_AH", anchor = "ANCHOR_BOTTOMRIGHT" }
+R.OptimizerOpenRecipe = { body = "locale:OPT_TIP_OPEN_RECIPE", anchor = "ANCHOR_TOP" }
 
--- ===== Recipes materials controls ===========================================
-R.RecipesGroupingToggle = { title = "locale:TIP_REC_GROUPING_TITLE", body = "locale:TIP_REC_GROUPING_BODY", anchor = "ANCHOR_BOTTOMRIGHT" }
-R.RecipesDepth          = { title = "locale:TIP_REC_DEPTH_TITLE",    body = "locale:TIP_REC_DEPTH_BODY",    anchor = "ANCHOR_BOTTOMRIGHT" }
-R.RecipesAddAllToAH     = { title = "locale:TIP_REC_ADD_ALL_TITLE",  body = "locale:TIP_REC_ADD_ALL_BODY",  anchor = "ANCHOR_BOTTOMRIGHT" }
+-- ===== Recipes: the materials ===============================================
+R.RecCount          = { title = "locale:REC_HOW_MANY", anchor = "ANCHOR_TOP" }
+R.RecByRecipe       = { title = "locale:REC_GROUP_BY_RECIPE", body = "locale:TIP_REC_BY_RECIPE_BODY", anchor = "ANCHOR_BOTTOMRIGHT" }
+-- With every crafted part on hand the box has nothing to do, and says so.
+function R.RecBrokenDown()
+    local canBreak = HDG.Selectors:Call("recipes.hasPartsShort", HDG.Store:GetState(), {})
+    return { title = "locale:REC_BREAK_DOWN", body = canBreak and "locale:TIP_REC_BREAK_DOWN_BODY" or "locale:TIP_REC_BREAK_DOWN_NONE",
+             anchor = "ANCHOR_BOTTOMRIGHT" }
+end
+R.RecipesAddAllToAH = { title = "locale:TIP_REC_ADD_ALL_TITLE",  body = "locale:TIP_REC_ADD_ALL_BODY",  anchor = "ANCHOR_BOTTOMRIGHT" }
 
 -- ===== Recipe Sources =========================================================
 R.RsMapAll         = { title = "locale:TIP_RS_MAP_ALL_TITLE",   body = "locale:TIP_RS_MAP_ALL_BODY",   anchor = "ANCHOR_BOTTOM" }
-R.RsHere           = { title = "locale:TIP_RS_HERE_TITLE",      body = "locale:TIP_RS_HERE_BODY",      anchor = "ANCHOR_BOTTOM" }
 R.RsOpenInRecipes  = { title = "locale:TIP_RS_OPEN_RECIPES_TITLE", body = "locale:TIP_RS_OPEN_RECIPES_BODY", anchor = "ANCHOR_LEFT" }
 
 -- ===== Config: collection cache reset (NOT WarnResetConfig -- that copy is
@@ -502,16 +505,6 @@ R.CuratorMove = { title = "locale:TIP_CUR_MOVE_TITLE", body = "locale:TIP_CUR_MO
 R.CuratorTag  = { title = "locale:STY_CURATOR_TAG", body = "locale:TIP_CURATOR_TAG_BODY", anchor = "ANCHOR_BOTTOM" }
 R.CuratorUndo = { title = "locale:TIP_CUR_UNDO_TITLE", body = "locale:TIP_CUR_UNDO_BODY", anchor = "ANCHOR_BOTTOM" }
 
--- ===== Mogul optimizer controls ============================================
--- Effect guidance (what the toggle does FOR you), not the mechanics. Kept short.
-R.MogulModeProfit     = { title = "locale:TIP_MOGUL_MODE_PROFIT_TITLE",      body = "locale:TIP_MOGUL_MODE_PROFIT_BODY",      anchor = "ANCHOR_BOTTOMRIGHT" }
-R.MogulModeCollection = { title = "locale:TIP_MOGUL_MODE_COLLECTION_TITLE", body = "locale:TIP_MOGUL_MODE_COLLECTION_BODY", anchor = "ANCHOR_BOTTOMRIGHT" }
-R.MogulViewChar       = { title = "locale:TIP_MOGUL_VIEW_CHAR_TITLE",       body = "locale:TIP_MOGUL_VIEW_CHAR_BODY",       anchor = "ANCHOR_BOTTOMRIGHT" }
-R.MogulViewAccount    = { title = "locale:TIP_MOGUL_VIEW_ACCOUNT_TITLE",    body = "locale:TIP_MOGUL_VIEW_ACCOUNT_BODY",    anchor = "ANCHOR_BOTTOMRIGHT" }
-R.MogulOptIgnore      = { title = "locale:TIP_MOGUL_OPT_IGNORE_TITLE",      body = "locale:TIP_MOGUL_OPT_IGNORE_BODY",      anchor = "ANCHOR_BOTTOMRIGHT" }
-R.MogulOptSubtract    = { title = "locale:TIP_MOGUL_OPT_SUBTRACT_TITLE",    body = "locale:TIP_MOGUL_OPT_SUBTRACT_BODY",    anchor = "ANCHOR_BOTTOMRIGHT" }
-R.MogulFrugal         = { title = "locale:TIP_MOGUL_FRUGAL_TITLE",          body = "locale:TIP_MOGUL_FRUGAL_BODY",          anchor = "ANCHOR_BOTTOMRIGHT" }
-R.MogulSupplyImpact   = { title = "locale:TIP_MOGUL_SUPPLY_IMPACT_TITLE",   body = "locale:TIP_MOGUL_SUPPLY_IMPACT_BODY",   anchor = "ANCHOR_BOTTOMRIGHT" }
 
 
 -- ===== House-editor companion: mode tabs ===================================
@@ -729,8 +722,8 @@ end
 
 -- Queue multiplier note + seller stock context (Deadi, Discord 2026-06-13):
 -- own-listings count from the AH-open ownedAuctions snapshot + bag count.
-local function _appendRecipeStockContext(extras, itemID, counts, mult)
-    if mult > 1 then
+local function _appendRecipeStockContext(extras, itemID, counts, mult, isPlanned)
+    if mult > 1 and not isPlanned then
         extras[#extras + 1] = { text = ("Queued: %dx -- materials below are for all %d"):format(mult, mult), r = 0.6, g = 0.78, b = 0.95 }
     end
     local mine = HDG.Store:GetState().account.prices.ownedAuctions[itemID]  -- top-level only: hover-time read
@@ -744,33 +737,41 @@ local function _appendRecipeStockContext(extras, itemID, counts, mult)
 end
 
 -- Materials (have / need x qty), colored by sufficiency. VisitReagents yields
--- the immediate reagents; bag counts come from the BagObserver fetch. Locale-
--- correct reagent name (resolver first); baked slot.name is the fallback.
-local function _buildRecipeRowMaterials(extras, recipe, counts, mult)
+-- the immediate reagents; bag counts come from the BagObserver fetch.
+local function _recipeMaterials(recipe, counts, mult)
     local mats = {}
     HDG.StaticData.Recipes:VisitReagents(recipe, function(slot)
         if slot.itemID and slot.qty then
-            local rn, resolved = HDG.ItemNameResolver:ResolveName(slot.itemID)
             mats[#mats + 1] = {
-                name = (resolved and rn) or slot.name or ("item " .. tostring(slot.itemID)),
+                itemID = slot.itemID, name = slot.name,
                 have = counts[slot.itemID] or 0,
                 need = slot.qty * mult,
             }
         end
     end)
+    return mats
+end
+-- Recipes' queue: what the crafts before this one leave (recipes.plan's lines).
+local function _queuedMaterials(itemID)
+    for _, entry in ipairs(HDG.Selectors:Call("recipes.plan", HDG.Store:GetState())) do
+        if entry.recipeID == itemID then return entry.lines end
+    end
+    return {}   -- exception(nullable): it left the queue under the mouse
+end
+-- A mat's own name is the seed's English one, and a scanned material the seed lacks has none.
+local function _appendMaterials(extras, mats, heading)
     if #mats == 0 then return end
-    extras[#extras + 1] = { text = "Materials:", r = 0.75, g = 0.75, b = 0.75 }
-    for i = 1, math.min(#mats, 8) do
-        local m  = mats[i]
+    extras[#extras + 1] = { text = heading or "Materials:", r = 0.75, g = 0.75, b = 0.75 }
+    for _, m in ipairs(mats) do
         local ok = m.have >= m.need
         extras[#extras + 1] = {
-            text = ("  %s  %d/%d"):format(m.name, m.have, m.need),
+            text = ("  %s  %d/%d"):format(HDG.Format.LocalItemName(m.itemID, m.name), m.have, m.need),
             r = ok and 0.45 or 0.85, g = ok and 0.82 or 0.45, b = 0.45,
         }
     end
-    if #mats > 8 then
-        extras[#extras + 1] = { text = ("  +%d more"):format(#mats - 8), r = 0.6, g = 0.6, b = 0.6 }
-    end
+end
+local function _buildRecipeRowMaterials(extras, recipe, counts, mult, heading)
+    _appendMaterials(extras, _recipeMaterials(recipe, counts, mult), heading)
 end
 
 -- Where the recipe itself comes from -- the profession book's own answer, via
@@ -814,7 +815,8 @@ local function _appendRecipeSource(extras, itemID)
 end
 
 -- R4: Recipe row -- Recipes tab, Mogul, Queue.
--- stamp: row._itemID, _recipeID, optional _qtyMult (queue rows), _clickHints (goblin)
+-- stamp: row._itemID, _recipeID, optional _qtyMult (queue rows), _clickHints, _isQueued (Recipes' queue),
+-- _expansion (the decor tiles), _isPlanned (the Optimizer's rows: _qtyMult is how many its plan makes)
 -- Materials computed at hover time from StaticData.Professions + BagObserver.
 function R.RecipeRow(self)
     if not self._itemID then return nil end
@@ -822,10 +824,11 @@ function R.RecipeRow(self)
     local counts = HDG.BagObserver:GetCounts() or {}
     local mult   = self._qtyMult or 1  -- queue rows stamp count; other rows leave nil (= 1)
 
+    if self._expansion then extras[1] = { text = HDG.Expansion.GetColorHex(self._expansion) .. self._expansion .. "|r" } end   -- exception(optional): the decor tiles alone stamp it
     _appendRecipeDecorStatus(extras, self._itemID)
     _appendRecipeKnowledge(extras, self._itemID)
     _appendRecipeSource(extras, self._recipeID)
-    _appendRecipeStockContext(extras, self._itemID, counts, mult)
+    _appendRecipeStockContext(extras, self._itemID, counts, mult, self._isPlanned)
     -- recipes.db, NOT StaticData.Recipes:Get -- the seed alone is what the panel
     -- stopped reading. The scan overlays 12.1's corrected reagents onto
     -- account.recipeCapture and `recipes.db` merges them, keyed by the same
@@ -835,9 +838,13 @@ function R.RecipeRow(self)
     -- so a hover costs a memo hit, not a rebuild.
     local rdb    = HDG.Selectors:Call("recipes.db", HDG.Store:GetState())
     local recipe = self._recipeID and rdb[self._recipeID]
-    if recipe then _buildRecipeRowMaterials(extras, recipe, counts, mult) end
+    if self._isQueued then _appendMaterials(extras, _queuedMaterials(self._itemID))
+    elseif recipe then _buildRecipeRowMaterials(extras, recipe, counts, mult, self._isPlanned and _text("OPT_MATERIALS_FOR"):format(mult) or nil) end
 
-    -- Goblin scanner rows stamp _clickHints; recipe-list / queue rows leave it nil (no hints).
+    if self._yoursListed then   -- exception(optional): Goblin's rows alone stamp it
+        extras[#extras + 1] = { text = _text("GOB_TIP_YOURS_LISTED"):format(self._yoursListed), r = 0.4, g = 0.9, b = 0.4 }
+    end
+    -- What its clicks do, for the lists that stamp _clickHints.
     HDG.TooltipEngine.AppendClickHints(extras, self._clickHints)
     return {
         title      = _buildIconQualityTitle(self._itemID, self._name),
@@ -881,7 +888,6 @@ end
 -- split -- a selector must not call a Blizzard API.
 --
 -- stamp: row._tipName, _tipItemID, _tipWarband, _tipNeed
-local STOCK_ROSTER_CAP = 5
 local WARBAND_ICON = "|A:warbands-icon:14:14|a "
 
 -- Roster rows for this item, unioned across quality-variant siblings: a recipe
@@ -890,9 +896,10 @@ local WARBAND_ICON = "|A:warbands-icon:14:14|a "
 -- rather than inside characters.reagentStock because the variant lookup reads
 -- account.reagentVariants, which a selector could not touch without declaring it.
 -- Returns rows sorted current-char-first then count-desc, plus their total.
-function R.CharacterRoster(itemID)
+-- `stock` is characters.reagentStock, for a selector that has read it.
+function R.CharacterRoster(itemID, stock)
     if not itemID then return {}, 0 end
-    local map = HDG.Selectors:Call("characters.reagentStock", HDG.Store:GetState(), {})
+    local map = stock or HDG.Selectors:Call("characters.reagentStock", HDG.Store:GetState(), {})   -- exception(optional): a hover reads its own
     -- Merged per character (the quality tiers of one reagent add up), keyed by
     -- charKey: keyed by name, an Alice on another realm folded into yours, and the
     -- Lumber hover, which lists alts only, lost her (test audit B1, 2026-10-31).
@@ -927,62 +934,49 @@ end
 -- One character line: class-coloured name, "(you)" on the logged-in character.
 local function _rosterLine(lines, row)
     local label = HDG.Format.ClassName(row.name, row.classFile)
-    if row.isCurrent then label = label .. " |cff808080(you)|r" end
+    if row.isCurrent then label = label .. " (you)" end
     lines[#lines + 1] = { text = "  " .. label, right = tostring(row.count),
                           r = 0.85, g = 0.85, b = 0.85 }   -- inline: GameTooltip is outside the theme registry
 end
 
 local function _appendRoster(lines, roster)
-    for i = 1, math.min(#roster, STOCK_ROSTER_CAP) do
-        _rosterLine(lines, roster[i])
-    end
-    if #roster > STOCK_ROSTER_CAP then
-        lines[#lines + 1] = { text = ("  +%d more"):format(#roster - STOCK_ROSTER_CAP),
-                              r = 0.6, g = 0.6, b = 0.6 }
-    end
+    for _, row in ipairs(roster) do _rosterLine(lines, row) end
 end
 
 -- Only alts carry a stale figure; with just your own row the note would lie.
 local function _appendStalenessNote(lines, roster)
     for _, row in ipairs(roster) do
         if not row.isCurrent then
-            lines[#lines + 1] = { text = "alt counts from their last login",
-                                  r = 0.5, g = 0.5, b = 0.5 }
+            lines[#lines + 1] = { text = _text("REC_TIP_LOGIN"), r = 0.75, g = 0.75, b = 0.75 }
             return
         end
     end
 end
 
--- Shown on both materials lists (Warehouse and the Recipes pane share this
--- recipe). The gesture has no row affordance -- nothing on the row says it is
--- clickable -- so the hover is the only place a player can find it.
-local MATERIAL_ROW_HINTS = { shiftText = "locale:HINT_SHIFT_AH_SEARCH" }
+local function _goldLine(lines, text, right)
+    lines[#lines + 1] = { text = text, right = right, r = 1, g = 0.82, b = 0, rr = 1, rg = 1, rb = 1 }
+end
 
-function R.MaterialStock(self)
-    local name = self._tipName
-    if not name then return nil end
-    local roster, charTotal = R.CharacterRoster(self._tipItemID)
-    local warband = self._tipWarband
-    local total   = charTotal + warband
-
-    local lines = { { text = "Your stock", right = total > 0 and tostring(total) or nil,
-                      r = 1, g = 0.82, b = 0 } }   -- gold header + summed total
+-- Who has how much of it, with the total on top. Returns the lines and the roster.
+local function _stockLines(itemID, warband)
+    local roster, charTotal = R.CharacterRoster(itemID)
+    local total, lines = charTotal + warband, {}
+    _goldLine(lines, _text("REC_TIP_STOCK"), total > 0 and tostring(total) or nil)
     _appendRoster(lines, roster)
     if warband > 0 then
-        lines[#lines + 1] = { text = "  " .. WARBAND_ICON .. "Warband Bank",
+        lines[#lines + 1] = { text = "  " .. WARBAND_ICON .. _text("REC_TIP_WARBAND"),
                               right = tostring(warband), r = 0.85, g = 0.85, b = 0.85 }
     end
     if #lines == 1 then   -- header only -> nothing on hand anywhere
-        lines[#lines + 1] = { text = "None on hand", r = 0.6, g = 0.6, b = 0.6 }
+        lines[#lines + 1] = { text = _text("REC_TIP_NO_STOCK"), r = 0.85, g = 0.85, b = 0.85 }
     end
-    if self._tipNeed > 0 then
-        lines[#lines + 1] = { text = "Needed by queue", right = tostring(self._tipNeed),
-                              r = 0.75, g = 0.75, b = 0.75, rr = 0.95, rg = 0.55, rb = 0.45 }
-    end
-    _appendStalenessNote(lines, roster)
-    HDG.TooltipEngine.AppendClickHints(lines, MATERIAL_ROW_HINTS)
+    return lines, roster
+end
+
+local function _materialTip(self, lines, hints)
+    HDG.TooltipEngine.AppendClickHints(lines, hints)
     return {
-        title      = name,
+        title      = self._tipName,
         -- Opt-in: SetItemByID pulls in Blizzard's whole item block plus every
         -- other addon's TooltipDataProcessor lines. Off by default.
         itemID     = HDG.Config:Get("MATERIAL_TOOLTIP_ITEM_DATA") and self._tipItemID or nil,
@@ -990,33 +984,56 @@ function R.MaterialStock(self)
     }
 end
 
--- R10: Lumber stock -- the 7-column lumber table on the Warehouse pane. Two
--- blocks: the expansion's mounted-harvesting milestone, then the OTHER characters
--- holding this lumber.
---
--- The current character and the warband bank are deliberately absent. The row
--- already carries Bag / Bnk / Wband columns, so restating them in the hover would
--- be the same numbers twice; what the row cannot show is the characters you are
--- not currently playing. Lumber IS warband-bankable, which is exactly why the
--- shared stash stays a column and never enters a per-character roster.
---
--- stamp: row._tipItemID, _tipAchieveID
-local function _appendLumberAchievement(lines, achieveID)
-    if not achieveID then return end   -- exception(nullable): a lumber with no milestone achievement
-    lines[#lines + 1] = { text = HDG.AchievementObserver:GetName(achieveID) or "Lumber Milestone",
-                          r = 1, g = 0.82, b = 0 }   -- achievement gold
-    local prog = HDG.AchievementObserver:GetCriteria(achieveID)
-    if prog then
-        lines[#lines + 1] = { text = ("Progress: %d / %d"):format(prog.qty, prog.reqQty) }
+-- Which queued recipes ask for it, and how much each. In a list broken down to raw materials
+-- (`isTotal`: the whole queue's) by that same plan.
+local function _appendQueueUsers(lines, itemID, isTotal)
+    local state = HDG.Store:GetState()   -- top-level only: hover-time read
+    local byItem, users, total = HDG.Selectors:Call("recipes.byItem", state), {}, 0
+    for _, entry in ipairs(HDG.Selectors:Call(isTotal and "recipes.shownPlan" or "recipes.plan", state)) do
+        for _, line in ipairs(entry.lines) do
+            if line.itemID == itemID then
+                users[#users + 1] = { name = byItem[entry.recipeID].name, need = line.need }
+                total = total + line.need
+            end
+        end
     end
+    if #users == 0 then return end
+    _goldLine(lines, _text("REC_TIP_QUEUE"), tostring(total))
+    if #users == 1 then lines[#lines + 1] = { text = "  " .. _text("REC_TIP_FOR"):format(users[1].name) }; return end
+    for _, user in ipairs(users) do lines[#lines + 1] = { text = "  " .. user.name, right = tostring(user.need) } end
 end
 
--- Alts only: drop the current character, whose figures are already two columns
--- away on the same row.
+-- A material on Recipes: the stock, what is needed here, and what the queue needs it for.
+-- stamp: _tipName, _tipItemID, _tipNeed (0 = the row says it), _tipIsTotal, _tipHints
+function R.CraftMaterial(self)
+    local _, _, warband = HDG.BagObserver:GetSplitWithVariants(self._tipItemID)
+    local lines, roster = _stockLines(self._tipItemID, warband)
+    _appendStalenessNote(lines, roster)
+    if self._tipNeed > 0 then _goldLine(lines, _text("REC_TIP_NEEDED"), tostring(self._tipNeed)) end
+    _appendQueueUsers(lines, self._tipItemID, self._tipIsTotal)
+    return _materialTip(self, lines, self._tipHints)
+end
+
+-- One lumber on the Optimizer: what its plan uses, what that leaves, then who has it.
+-- stamp: _tipName, _tipItemID, _tipUsed, _tipLeft
+function R.OptimizerLumber(self)
+    local _, _, warband = HDG.BagObserver:GetSplitWithVariants(self._tipItemID)
+    local lines = {}
+    _goldLine(lines, _text("OPT_TIP_USES"), tostring(self._tipUsed))
+    _goldLine(lines, _text("OPT_TIP_LEFT"), tostring(self._tipLeft))
+    local stock, roster = _stockLines(self._tipItemID, warband)
+    for _, line in ipairs(stock) do lines[#lines + 1] = line end
+    _appendStalenessNote(lines, roster)
+    return { title = self._tipName, extraLines = lines }
+end
+
+-- A lumber in the Warehouse's table: the milestone that lets you harvest it while mounted, then
+-- the OTHER characters who hold it. This character and the Warband bank are the row's own
+-- columns, so the hover leaves them out.
+-- stamp: _tipItemID, _tipName, _tipAchieveID
 local function _otherCharacters(itemID)
-    local roster = R.CharacterRoster(itemID)
     local others, total = {}, 0
-    for _, row in ipairs(roster) do
+    for _, row in ipairs((R.CharacterRoster(itemID))) do
         if not row.isCurrent then
             others[#others + 1] = row
             total = total + row.count
@@ -1025,19 +1042,19 @@ local function _otherCharacters(itemID)
     return others, total
 end
 
+local LUMBER_HINT = { leftText = "locale:WARE_HINT_LUMBER" }
 function R.LumberStock(self)
-    local lines = {}
-    _appendLumberAchievement(lines, self._tipAchieveID)
+    local lines, progress = {}, HDG.AchievementObserver:GetCriteria(self._tipAchieveID)
+    _goldLine(lines, HDG.AchievementObserver:GetName(self._tipAchieveID) or _text("WARE_MILESTONE"),   -- exception(boundary): the game doesn't know it yet
+              progress and ("%d / %d"):format(progress.qty, progress.reqQty) or nil)
     local others, total = _otherCharacters(self._tipItemID)
     if #others > 0 then
-        if #lines > 0 then lines[#lines + 1] = " " end   -- blank spacer below the achievement block
-        lines[#lines + 1] = { text = "Other characters", right = tostring(total),
-                              r = 1, g = 0.82, b = 0 }
+        _goldLine(lines, _text("WARE_COL_OTHERS"), tostring(total))
         _appendRoster(lines, others)
         _appendStalenessNote(lines, others)
     end
-    if #lines == 0 then return nil end   -- no milestone and nobody else holding: nothing to say
-    return { extraLines = lines }
+    HDG.TooltipEngine.AppendClickHints(lines, LUMBER_HINT)
+    return { title = self._tipName, extraLines = lines }
 end
 
 -- ============================================================================
@@ -1076,15 +1093,22 @@ local function _vendorNavTip(vendor, effectKey)
 end
 R.VendorNavTip = _vendorNavTip   -- row buttons (Acquire item view, Zone) build theirs from their own row
 
-local function _decorMapVendor()
-    -- strict: the button only shows with a vendor-sold item selected
-    return HDG.Selectors:Call("decor.selectedItem", HDG.Store:GetState(), {}).vendor
-end
 local function _acqVendor()
     return HDG.Selectors:Call("acq.selectedVendor", HDG.Store:GetState(), {})
 end
 
-function R.DecorVendorMap() return _vendorNavTip(_decorMapVendor(), "VENDOR_MAP_TIP") end
-function R.DecorVendorWay() return _vendorNavTip(_decorMapVendor(), "VENDOR_WAY_TIP") end
+-- Recipe Sources: the picked place of a recipe, and the picked teacher.
+local function _rsNav(selector, effectKey)
+    return function() return _vendorNavTip(HDG.Selectors:Call(selector, HDG.Store:GetState(), {}), effectKey) end
+end
+R.RsPlaceWay, R.RsPlaceMap     = _rsNav("recipeSources.spot.nav", "VENDOR_WAY_TIP"),    _rsNav("recipeSources.spot.nav", "VENDOR_MAP_TIP")
+R.RsTeacherWay, R.RsTeacherMap = _rsNav("recipeSources.teacher.nav", "VENDOR_WAY_TIP"), _rsNav("recipeSources.teacher.nav", "VENDOR_MAP_TIP")
+-- What each Send to Auctionator button sends, by name.
+for _, key in ipairs({ "none", "mine", "all" }) do
+    R["RsSend_" .. key] = function()
+        return { title = HDG.Locale:Get("RS_SEND_TO_AUCTIONATOR"), anchor = "ANCHOR_TOP",
+                 body = HDG.Selectors:Call("recipeSources.teacher.sendScopes", HDG.Store:GetState(), {})[key].tipBody }
+    end
+end
 function R.AcqVendorMap()   return _vendorNavTip(_acqVendor(), "VENDOR_MAP_TIP") end
 function R.AcqVendorWay()   return _vendorNavTip(_acqVendor(), "VENDOR_WAY_TIP") end

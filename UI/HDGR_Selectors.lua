@@ -22,6 +22,9 @@ HDG.Selectors = HDG.Selectors or {}
 
 local Selectors = HDG.Selectors
 local _registry = {}   -- [name] = { fn, reads, calls, memoized, _readsClosure?, _cached? }
+-- The memoized defs, and which of them a changed path drops (Paths.NewReaderIndex). Made by
+-- the first dispatch after a Register: a closure needs every selector it calls registered.
+local _memoDefs, _memoReaders
 
 -- Normalise the registration argument into a def table.
 local function normaliseDef(defOrFn)
@@ -129,6 +132,7 @@ function Selectors:Register(name, defOrFn)
         })
     end
     _registry[name] = def
+    _memoReaders = nil
 end
 
 -- Recursive closure compute. Visiting set guards against cycles -- any cycle
@@ -253,9 +257,8 @@ end
 
 -- Same shape as DefineEnum but DELEGATES to another selector (`source`)
 -- instead of reading state directly. Used when the source selector applies
--- a default (e.g. recipes.listFilter returns "all" when the state
--- slot is nil) -- the enum equalities have to see the defaulted value, not
--- the raw nil.
+-- a default or a rule of its own -- the enum equalities have to see what the
+-- source says, not the raw state.
 function Selectors:DefineEnumOver(prefix, source, values)
     for _, value in ipairs(values) do
         local v = value
@@ -302,36 +305,43 @@ end
 
 -- Memo invalidation. Called synchronously from Store:_RawDispatch
 -- right before _Notify so subscribers (BindingEngine) read fresh values.
--- Walks memoized selectors; clears any whose read-closure intersects the
--- invalidation set. Wildcard invalidation wipes all caches.
+-- Clears the memoized selectors whose read-closure intersects the invalidation
+-- set. Wildcard invalidation wipes all caches.
 local function _dropMemo(def)
     def._cached = nil
     if def._memo and def._memo.Clear then def._memo:Clear() end
 end
 
-function Selectors:InvalidateMemos(invalidation)
-    _dispatchSeq = _dispatchSeq + 1
-    if invalidation == "*" then
-        for _, def in pairs(_registry) do
-            if def.memoized then _dropMemo(def) end
-        end
-        return
-    end
-    if type(invalidation) ~= "table" then return end
-    local idleLimit = HDG.Constants.MEMO_IDLE_DISPATCHES
+local function _indexMemos()
+    _memoDefs, _memoReaders = {}, HDG.Paths.NewReaderIndex()
     for name, def in pairs(_registry) do
         if def.memoized then
-            local closure = computeReadsClosure(name)
-            if HDG.Paths.MatchesAny(closure, invalidation)
-               or (not _agingHeld and def._usedAt and _dispatchSeq - def._usedAt > idleLimit) then
-                _dropMemo(def)
-            end
+            _memoDefs[#_memoDefs + 1] = def
+            _memoReaders:Add(def, computeReadsClosure(name))
         end
     end
+end
+
+local function _dropIdleMemos()
+    local idleLimit = HDG.Constants.MEMO_IDLE_DISPATCHES
+    for _, def in ipairs(_memoDefs) do
+        if def._usedAt and _dispatchSeq - def._usedAt > idleLimit then
+            _dropMemo(def)
+            def._usedAt = nil   -- nothing to age until its next call
+        end
+    end
+end
+
+function Selectors:InvalidateMemos(invalidation)
+    _dispatchSeq = _dispatchSeq + 1
+    if not _memoReaders then _indexMemos() end
+    for _, def in ipairs(_memoReaders:ReadersOf(invalidation)) do _dropMemo(def) end
+    if not _agingHeld then _dropIdleMemos() end
 end
 
 -- Test helper -- wipe registry between cases. Production code never calls.
 function Selectors:_Reset()
     _registry = {}
+    _memoReaders = nil
 end
 

@@ -14,7 +14,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Classic Alchemy",
-        expansionID = 2485,
         reagents = {
             [3371] = { name = "Crystal Vial", qty = 6 },
             [12360] = { name = "Arcanite Bar", qty = 2 },
@@ -31,7 +30,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Classic Alchemy",
-        expansionID = 2485,
         reagents = {
             [2325] = { name = "Black Dye", qty = 2 },
             [3371] = { name = "Crystal Vial", qty = 1 },
@@ -48,7 +46,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Outland Alchemy",
-        expansionID = 2484,
         reagents = {
             [3371] = { name = "Crystal Vial", qty = 1 },
             [23449] = { name = "Khorium Bar", qty = 1 },
@@ -64,7 +61,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Outland Alchemy",
-        expansionID = 2484,
         reagents = {
             [21884] = { name = "Primal Fire", qty = 2 },
             [22861] = { name = "Flask of Blinding Light", qty = 2 },
@@ -80,7 +76,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Outland Alchemy",
-        expansionID = 2484,
         reagents = {
             [3820] = { name = "Stranglekelp", qty = 6 },
             [21840] = { name = "Bolt of Netherweave", qty = 3 },
@@ -95,7 +90,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Outland Alchemy",
-        expansionID = 2484,
         reagents = {
             [3371] = { name = "Crystal Vial", qty = 1 },
             [22785] = { name = "Felweed", qty = 3 },
@@ -111,7 +105,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Outland Alchemy",
-        expansionID = 2484,
         reagents = {
             [3371] = { name = "Crystal Vial", qty = 1 },
             [22791] = { name = "Netherbloom", qty = 3 },
@@ -129,7 +122,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Northrend Alchemy",
-        expansionID = 2483,
         reagents = {
             [33447] = { name = "Runic Healing Potion", qty = 4 },
             [35625] = { name = "Eternal Life", qty = 1 },
@@ -147,7 +139,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Northrend Alchemy",
-        expansionID = 2483,
         reagents = {
             [3371] = { name = "Crystal Vial", qty = 1 },
             [35627] = { name = "Eternal Shadow", qty = 3 },
@@ -165,7 +156,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Cataclysm Alchemy",
-        expansionID = 2482,
         reagents = {
             [52326] = { name = "Volatile Water", qty = 15 },
             [54849] = { name = "Obsidium Bar", qty = 10 },
@@ -182,7 +172,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Cataclysm Alchemy",
-        expansionID = 2482,
         reagents = {
             [3371] = { name = "Crystal Vial", qty = 1 },
             [52329] = { name = "Volatile Life", qty = 2 },
@@ -200,7 +189,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Pandaria Alchemy",
-        expansionID = 2481,
         reagents = {
             [3371] = { name = "Crystal Vial", qty = 1 },
             [72234] = { name = "Green Tea Leaf", qty = 8 },
@@ -217,7 +205,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Pandaria Alchemy",
-        expansionID = 2481,
         reagents = {
             [72096] = { name = "Ghost Iron Bar", qty = 4 },
             [72237] = { name = "Rain Poppy", qty = 4 },
@@ -234,7 +221,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Draenor Alchemy",
-        expansionID = 2480,
         reagents = {
             [108996] = { name = "Alchemical Catalyst", qty = 8 },
             [109119] = { name = "True Iron Ore", qty = 6 },
@@ -250,7 +236,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Draenor Alchemy",
-        expansionID = 2480,
         reagents = {
             [108996] = { name = "Alchemical Catalyst", qty = 4 },
             [113262] = { name = "Sorcerous Water", qty = 4 },
@@ -267,7 +252,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Legion Alchemy",
-        expansionID = 2479,
         reagents = {
             [124106] = { name = "Felwort", qty = 4 },
             [124461] = { name = "Demonsteel Bar", qty = 8 },
@@ -284,7 +268,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Legion Alchemy",
-        expansionID = 2479,
         reagents = {
             [124105] = { name = "Starlight Rose", qty = 2 },
             [124440] = { name = "Arkhana", qty = 8 },
@@ -301,7 +284,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Kul Tiran Alchemy / Zandalari Alchemy",
-        expansionID = 2478,
         reagents = {
             [3371] = { name = "Crystal Vial", qty = 1 },
             [152511] = { name = "Sea Stalk", qty = 6 },
@@ -317,7 +299,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Kul Tiran Alchemy / Zandalari Alchemy",
-        expansionID = 2478,
         reagents = {
             [3371] = { name = "Crystal Vial", qty = 3 },
             [152510] = { name = "Anchor Weed", qty = 1 },
@@ -333,7 +314,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Shadowlands Alchemy",
-        expansionID = 2750,
         reagents = {
             [171289] = { name = "Ground Widowbloom", qty = 3 },
             [173202] = { name = "Shrouded Cloth", qty = 2 },
@@ -349,7 +329,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Shadowlands Alchemy",
-        expansionID = 2750,
         reagents = {
             [171292] = { name = "Ground Nightshade", qty = 2 },
             [173170] = { name = "Essence of Rebirth", qty = 1 },
@@ -365,7 +344,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Shadowlands Alchemy",
-        expansionID = 2750,
         reagents = {
             [171289] = { name = "Ground Widowbloom", qty = 5 },
             [171292] = { name = "Ground Nightshade", qty = 5 },
@@ -382,7 +360,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Dragon Isles Alchemy",
-        expansionID = 2823,
         reagents = {
             [191384] = { name = "Aerated Mana Potion", qty = 3 },
             [191474] = { name = "Draconic Vial", qty = 1 },
@@ -398,7 +375,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Dragon Isles Alchemy",
-        expansionID = 2823,
         reagents = {
             [190312] = { name = "Khaz'gorite Ore", qty = 1 },
             [190316] = { name = "Awakened Earth", qty = 1 },
@@ -416,7 +392,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Khaz Algar Alchemy",
-        expansionID = 2871,
         reagents = {
             [212563] = { name = "Harmonious Horticulture", qty = 1 },
             [213610] = { name = "Crystalline Powder", qty = 2 },
@@ -433,7 +408,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Khaz Algar Alchemy",
-        expansionID = 2871,
         reagents = {
             [211806] = { name = "Gilded Vial", qty = 1 },
             [212245] = { name = "Slumbering Soul Serum", qty = 2 },
@@ -450,7 +424,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Midnight Alchemy",
-        expansionID = 2906,
         reagents = {
             [236952] = { name = "Mote of Pure Void", qty = 2 },
             [241281] = { name = "Composite Flora", qty = 4 },
@@ -465,7 +438,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Midnight Alchemy",
-        expansionID = 2906,
         reagents = {
             [236952] = { name = "Mote of Pure Void", qty = 2 },
             [241281] = { name = "Composite Flora", qty = 4 },
@@ -481,7 +453,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Midnight Alchemy",
-        expansionID = 2906,
         reagents = {
             [236950] = { name = "Mote of Primal Energy", qty = 1 },
             [241281] = { name = "Composite Flora", qty = 4 },
@@ -496,7 +467,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Midnight Alchemy",
-        expansionID = 2906,
         reagents = {
             [236950] = { name = "Mote of Primal Energy", qty = 6 },
             [241281] = { name = "Composite Flora", qty = 4 },
@@ -512,7 +482,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Midnight Alchemy",
-        expansionID = 2906,
         reagents = {
             [236949] = { name = "Mote of Light", qty = 1 },
             [241281] = { name = "Composite Flora", qty = 4 },
@@ -527,7 +496,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Midnight Alchemy",
-        expansionID = 2906,
         reagents = {
             [236950] = { name = "Mote of Primal Energy", qty = 6 },
             [236951] = { name = "Mote of Wild Magic", qty = 6 },
@@ -544,7 +512,6 @@ HDGR_DecorDB = {
         profession = "Alchemy",
         category = "House Decor",
         expansion = "Midnight Alchemy",
-        expansionID = 2906,
         reagents = {
             [236950] = { name = "Mote of Primal Energy", qty = 6 },
             [241281] = { name = "Composite Flora", qty = 4 },
@@ -565,7 +532,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Classic Blacksmithing",
-        expansionID = 2477,
         reagents = {
             [11371] = { name = "Dark Iron Bar", qty = 6 },
             [245586] = { name = "Ironwood Lumber", qty = 5 },
@@ -581,7 +547,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Classic Blacksmithing",
-        expansionID = 2477,
         reagents = {
             [11371] = { name = "Dark Iron Bar", qty = 10 },
             [245586] = { name = "Ironwood Lumber", qty = 10 },
@@ -598,7 +563,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Outland Blacksmithing",
-        expansionID = 2476,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 8 },
             [22452] = { name = "Primal Earth", qty = 2 },
@@ -614,7 +578,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Outland Blacksmithing",
-        expansionID = 2476,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 25 },
             [23573] = { name = "Hardened Adamantite Bar", qty = 5 },
@@ -631,7 +594,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Outland Blacksmithing",
-        expansionID = 2476,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 14 },
             [22452] = { name = "Primal Earth", qty = 2 },
@@ -648,7 +610,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Northrend Blacksmithing",
-        expansionID = 2475,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 8 },
             [37663] = { name = "Titansteel Bar", qty = 5 },
@@ -664,7 +625,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Northrend Blacksmithing",
-        expansionID = 2475,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 15 },
             [37663] = { name = "Titansteel Bar", qty = 4 },
@@ -680,7 +640,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Northrend Blacksmithing",
-        expansionID = 2475,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 5 },
             [36860] = { name = "Eternal Fire", qty = 2 },
@@ -696,7 +655,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Cataclysm Blacksmithing",
-        expansionID = 2474,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 6 },
             [52186] = { name = "Elementium Bar", qty = 5 },
@@ -711,7 +669,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Cataclysm Blacksmithing",
-        expansionID = 2474,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 8 },
             [54849] = { name = "Obsidium Bar", qty = 7 },
@@ -728,7 +685,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Pandaria Blacksmithing",
-        expansionID = 2473,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 25 },
             [72095] = { name = "Trillium Bar", qty = 18 },
@@ -743,7 +699,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Pandaria Blacksmithing",
-        expansionID = 2473,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 13 },
             [3857] = { name = "Coal", qty = 4 },
@@ -760,7 +715,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Draenor Blacksmithing",
-        expansionID = 2472,
         reagents = {
             [109118] = { name = "Blackrock Ore", qty = 20 },
             [251766] = { name = "Shadowmoon Lumber", qty = 16 },
@@ -776,7 +730,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Draenor Blacksmithing",
-        expansionID = 2472,
         reagents = {
             [109119] = { name = "True Iron Ore", qty = 20 },
             [251766] = { name = "Shadowmoon Lumber", qty = 20 },
@@ -794,7 +747,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Legion Blacksmithing",
-        expansionID = 2454,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 8 },
             [124461] = { name = "Demonsteel Bar", qty = 4 },
@@ -809,7 +761,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Legion Blacksmithing",
-        expansionID = 2454,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 7 },
             [124461] = { name = "Demonsteel Bar", qty = 3 },
@@ -824,7 +775,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Legion Blacksmithing",
-        expansionID = 2454,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 14 },
             [124461] = { name = "Demonsteel Bar", qty = 8 },
@@ -842,7 +792,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Legion Blacksmithing",
-        expansionID = 2454,
         reagents = {
             [124461] = { name = "Demonsteel Bar", qty = 3 },
             [151564] = { name = "Empyrium", qty = 50 },
@@ -858,7 +807,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Kul Tiran Blacksmithing / Zandalari Blacksmithing",
-        expansionID = 2437,
         reagents = {
             [152579] = { name = "Storm Silver Ore", qty = 10 },
             [154898] = { name = "Meaty Haunch", qty = 7 },
@@ -873,7 +821,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Kul Tiran Blacksmithing / Zandalari Blacksmithing",
-        expansionID = 2437,
         reagents = {
             [152579] = { name = "Storm Silver Ore", qty = 12 },
             [160298] = { name = "Durable Flux", qty = 8 },
@@ -888,7 +835,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Kul Tiran Blacksmithing / Zandalari Blacksmithing",
-        expansionID = 2437,
         reagents = {
             [152512] = { name = "Monelite Ore", qty = 10 },
             [152579] = { name = "Storm Silver Ore", qty = 5 },
@@ -905,7 +851,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Shadowlands Blacksmithing",
-        expansionID = 2751,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 25 },
             [173060] = { name = "Aerated Water", qty = 20 },
@@ -922,7 +867,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Shadowlands Blacksmithing",
-        expansionID = 2751,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 4 },
             [171832] = { name = "Sinvyr Ore", qty = 3 },
@@ -939,7 +883,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Shadowlands Blacksmithing",
-        expansionID = 2751,
         reagents = {
             [171831] = { name = "Phaedrum Ore", qty = 20 },
             [171833] = { name = "Elethium Ore", qty = 6 },
@@ -956,7 +899,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Dragon Isles Blacksmithing",
-        expansionID = 2822,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 16 },
             [190312] = { name = "Khaz'gorite Ore", qty = 5 },
@@ -973,7 +915,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Dragon Isles Blacksmithing",
-        expansionID = 2822,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 18 },
             [189541] = { name = "Primal Molten Alloy", qty = 5 },
@@ -993,7 +934,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Khaz Algar Blacksmithing",
-        expansionID = 2872,
         reagents = {
             [248012] = { name = "Dornic Fir Lumber", qty = 10 },
             [221853] = { name = "Handful of Bismuth Bolts", qty = 4 },
@@ -1008,7 +948,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Khaz Algar Blacksmithing",
-        expansionID = 2872,
         reagents = {
             [248012] = { name = "Dornic Fir Lumber", qty = 13 },
             [222417] = { name = "Core Alloy", qty = 2 },
@@ -1026,7 +965,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Midnight Blacksmithing",
-        expansionID = 2907,
         reagents = {
             [238197] = { name = "Refulgent Copper Ingot", qty = 18 },
             [238202] = { name = "Gloaming Alloy", qty = 5 },
@@ -1042,7 +980,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Midnight Blacksmithing",
-        expansionID = 2907,
         reagents = {
             [238197] = { name = "Refulgent Copper Ingot", qty = 8 },
             [238202] = { name = "Gloaming Alloy", qty = 2 },
@@ -1058,7 +995,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Midnight Blacksmithing",
-        expansionID = 2907,
         reagents = {
             [238197] = { name = "Refulgent Copper Ingot", qty = 12 },
             [238202] = { name = "Gloaming Alloy", qty = 3 },
@@ -1074,7 +1010,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Midnight Blacksmithing",
-        expansionID = 2907,
         reagents = {
             [238197] = { name = "Refulgent Copper Ingot", qty = 12 },
             [238202] = { name = "Gloaming Alloy", qty = 3 },
@@ -1090,7 +1025,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Midnight Blacksmithing",
-        expansionID = 2907,
         reagents = {
             [238197] = { name = "Refulgent Copper Ingot", qty = 18 },
             [238202] = { name = "Gloaming Alloy", qty = 5 },
@@ -1106,7 +1040,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Midnight Blacksmithing",
-        expansionID = 2907,
         reagents = {
             [238197] = { name = "Refulgent Copper Ingot", qty = 18 },
             [238202] = { name = "Gloaming Alloy", qty = 5 },
@@ -1122,7 +1055,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Midnight Blacksmithing",
-        expansionID = 2907,
         reagents = {
             [238197] = { name = "Refulgent Copper Ingot", qty = 8 },
             [238202] = { name = "Gloaming Alloy", qty = 5 },
@@ -1138,7 +1070,6 @@ HDGR_DecorDB = {
         profession = "Blacksmithing",
         category = "House Decor",
         expansion = "Midnight Blacksmithing",
-        expansionID = 2907,
         reagents = {
             [238197] = { name = "Refulgent Copper Ingot", qty = 18 },
             [238202] = { name = "Gloaming Alloy", qty = 5 },
@@ -1159,7 +1090,6 @@ HDGR_DecorDB = {
         profession = "Cooking",
         category = "House Decor",
         expansion = "Pandaria Cooking",
-        expansionID = 2544,
         reagents = {
             [74843] = { name = "Scallions", qty = 35 },
             [251763] = { name = "Bamboo Lumber", qty = 10 },
@@ -1179,7 +1109,6 @@ HDGR_DecorDB = {
         profession = "Cooking",
         category = "House Decor",
         expansion = "Draenor Cooking",
-        expansionID = 2543,
         reagents = {
             [109119] = { name = "True Iron Ore", qty = 7 },
             [115352] = { name = "Telmor-Aruuna Hard Cheese", qty = 5 },
@@ -1197,7 +1126,6 @@ HDGR_DecorDB = {
         profession = "Cooking",
         category = "House Decor",
         expansion = "Kul Tiran Cooking / Zandalari Cooking",
-        expansionID = 2541,
         reagents = {
             [251768] = { name = "Darkpine Lumber", qty = 6 },
             [154886] = { name = "Spiced Snapper", qty = 5 },
@@ -1215,7 +1143,6 @@ HDGR_DecorDB = {
         profession = "Cooking",
         category = "House Decor",
         expansion = "Shadowlands Cooking",
-        expansionID = 2752,
         reagents = {
             [259894] = { name = "Perfect Preservatives", qty = 5 },
             [172055] = { name = "Phantasmal Haunch", qty = 4 },
@@ -1233,7 +1160,6 @@ HDGR_DecorDB = {
         profession = "Cooking",
         category = "House Decor",
         expansion = "Dragon Isles Cooking",
-        expansionID = 2824,
         reagents = {
             [259894] = { name = "Perfect Preservatives", qty = 15 },
             [251773] = { name = "Dragonpine Lumber", qty = 8 },
@@ -1251,7 +1177,6 @@ HDGR_DecorDB = {
         profession = "Cooking",
         category = "House Decor",
         expansion = "Dragon Isles Cooking",
-        expansionID = 2824,
         reagents = {
             [259894] = { name = "Perfect Preservatives", qty = 15 },
             [251773] = { name = "Dragonpine Lumber", qty = 8 },
@@ -1268,7 +1193,6 @@ HDGR_DecorDB = {
         profession = "Cooking",
         category = "House Decor",
         expansion = "Dragon Isles Cooking",
-        expansionID = 2824,
         reagents = {
             [259894] = { name = "Perfect Preservatives", qty = 15 },
             [251773] = { name = "Dragonpine Lumber", qty = 7 },
@@ -1286,7 +1210,6 @@ HDGR_DecorDB = {
         profession = "Cooking",
         category = "House Decor",
         expansion = "Khaz Algar Cooking",
-        expansionID = 2873,
         reagents = {
             [222737] = { name = "Chopped Mycobloom", qty = 20 },
             [210930] = { name = "Bismuth", qty = 10 },
@@ -1305,7 +1228,6 @@ HDGR_DecorDB = {
         profession = "Cooking",
         category = "House Decor",
         expansion = "Khaz Algar Cooking",
-        expansionID = 2873,
         reagents = {
             [222739] = { name = "Spiced Meat Stock", qty = 10 },
             [259894] = { name = "Perfect Preservatives", qty = 10 },
@@ -1322,7 +1244,6 @@ HDGR_DecorDB = {
         profession = "Cooking",
         category = "House Decor",
         expansion = "Khaz Algar Cooking",
-        expansionID = 2873,
         reagents = {
             [222737] = { name = "Chopped Mycobloom", qty = 10 },
             [210930] = { name = "Bismuth", qty = 5 },
@@ -1338,7 +1259,6 @@ HDGR_DecorDB = {
         profession = "Cooking",
         category = "House Decor",
         expansion = "Khaz Algar Cooking",
-        expansionID = 2873,
         reagents = {
             [259894] = { name = "Perfect Preservatives", qty = 15 },
             [248012] = { name = "Dornic Fir Lumber", qty = 9 },
@@ -1361,7 +1281,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Classic Enchanting",
-        expansionID = 2494,
         reagents = {
             [245586] = { name = "Ironwood Lumber", qty = 12 },
             [14344] = { name = "Large Brilliant Shard", qty = 6 },
@@ -1378,7 +1297,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Classic Enchanting",
-        expansionID = 2494,
         reagents = {
             [12365] = { name = "Dense Stone", qty = 10 },
             [245586] = { name = "Ironwood Lumber", qty = 8 },
@@ -1395,7 +1313,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Outland Enchanting",
-        expansionID = 2493,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 25 },
             [22445] = { name = "Arcane Dust", qty = 10 },
@@ -1412,7 +1329,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Outland Enchanting",
-        expansionID = 2493,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 9 },
             [22445] = { name = "Arcane Dust", qty = 8 },
@@ -1428,7 +1344,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Outland Enchanting",
-        expansionID = 2493,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 9 },
             [22445] = { name = "Arcane Dust", qty = 8 },
@@ -1444,7 +1359,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Outland Enchanting",
-        expansionID = 2493,
         reagents = {
             [22445] = { name = "Arcane Dust", qty = 8 },
             [22446] = { name = "Greater Planar Essence", qty = 2 },
@@ -1461,7 +1375,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Northrend Enchanting",
-        expansionID = 2492,
         reagents = {
             [34054] = { name = "Infinite Dust", qty = 5 },
             [251762] = { name = "Coldwind Lumber", qty = 5 },
@@ -1477,7 +1390,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Northrend Enchanting",
-        expansionID = 2492,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 12 },
             [41510] = { name = "Bolt of Frostweave", qty = 4 },
@@ -1495,7 +1407,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Cataclysm Enchanting",
-        expansionID = 2491,
         reagents = {
             [52555] = { name = "Hypnotic Dust", qty = 4 },
             [251764] = { name = "Ashwood Lumber", qty = 4 },
@@ -1511,7 +1422,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Cataclysm Enchanting",
-        expansionID = 2491,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 9 },
             [52328] = { name = "Volatile Air", qty = 8 },
@@ -1529,7 +1439,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Pandaria Enchanting",
-        expansionID = 2489,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 12 },
             [74248] = { name = "Sha Crystal", qty = 10 },
@@ -1545,7 +1454,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Pandaria Enchanting",
-        expansionID = 2489,
         reagents = {
             [74247] = { name = "Ethereal Shard", qty = 6 },
             [251763] = { name = "Bamboo Lumber", qty = 6 },
@@ -1562,7 +1470,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Draenor Enchanting",
-        expansionID = 2488,
         reagents = {
             [251766] = { name = "Shadowmoon Lumber", qty = 14 },
             [113588] = { name = "Temporal Crystal", qty = 4 },
@@ -1578,7 +1485,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Draenor Enchanting",
-        expansionID = 2488,
         reagents = {
             [251766] = { name = "Shadowmoon Lumber", qty = 5 },
             [109118] = { name = "Blackrock Ore", qty = 4 },
@@ -1595,7 +1501,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Legion Enchanting",
-        expansionID = 2487,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 20 },
             [124441] = { name = "Leylight Shard", qty = 12 },
@@ -1612,7 +1517,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Legion Enchanting",
-        expansionID = 2487,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 15 },
             [124442] = { name = "Chaos Crystal", qty = 7 },
@@ -1628,7 +1532,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Legion Enchanting",
-        expansionID = 2487,
         reagents = {
             [124461] = { name = "Demonsteel Bar", qty = 2 },
             [151564] = { name = "Empyrium", qty = 40 },
@@ -1645,7 +1548,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Kul Tiran Enchanting / Zandalari Enchanting",
-        expansionID = 2486,
         reagents = {
             [251768] = { name = "Darkpine Lumber", qty = 4 },
             [152876] = { name = "Umbra Shard", qty = 3 },
@@ -1661,7 +1563,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Kul Tiran Enchanting / Zandalari Enchanting",
-        expansionID = 2486,
         reagents = {
             [168185] = { name = "Osmenite Ore", qty = 12 },
             [152875] = { name = "Gloom Dust", qty = 10 },
@@ -1679,7 +1580,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Shadowlands Enchanting",
-        expansionID = 2753,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 16 },
             [172230] = { name = "Soul Dust", qty = 10 },
@@ -1695,7 +1595,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Shadowlands Enchanting",
-        expansionID = 2753,
         reagents = {
             [172230] = { name = "Soul Dust", qty = 3 },
             [251772] = { name = "Arden Lumber", qty = 3 },
@@ -1711,7 +1610,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Dragon Isles Enchanting",
-        expansionID = 2825,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 20 },
             [194784] = { name = "Glittering Parchment", qty = 9 },
@@ -1728,7 +1626,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Dragon Isles Enchanting",
-        expansionID = 2825,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 10 },
             [194124] = { name = "Vibrant Shard", qty = 5 },
@@ -1746,7 +1643,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Khaz Algar Enchanting",
-        expansionID = 2874,
         reagents = {
             [248012] = { name = "Dornic Fir Lumber", qty = 6 },
             [219949] = { name = "Gleaming Shard", qty = 2 },
@@ -1762,7 +1658,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Khaz Algar Enchanting",
-        expansionID = 2874,
         reagents = {
             [248012] = { name = "Dornic Fir Lumber", qty = 20 },
             [219952] = { name = "Refulgent Crystal", qty = 6 },
@@ -1780,7 +1675,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [243599] = { name = "Eversinging Dust", qty = 30 },
             [243602] = { name = "Radiant Shard", qty = 5 },
@@ -1797,7 +1691,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [236951] = { name = "Mote of Wild Magic", qty = 10 },
             [242788] = { name = "Duskshrouded Stone", qty = 5 },
@@ -1816,7 +1709,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [238204] = { name = "Sterling Alloy", qty = 6 },
             [243060] = { name = "Luminant Flux", qty = 10 },
@@ -1833,7 +1725,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [238204] = { name = "Sterling Alloy", qty = 6 },
             [243060] = { name = "Luminant Flux", qty = 10 },
@@ -1850,7 +1741,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [236774] = { name = "Azeroot", qty = 10 },
             [236950] = { name = "Mote of Primal Energy", qty = 10 },
@@ -1867,7 +1757,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [236952] = { name = "Mote of Pure Void", qty = 10 },
             [242788] = { name = "Duskshrouded Stone", qty = 5 },
@@ -1885,7 +1774,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [236949] = { name = "Mote of Light", qty = 10 },
             [243599] = { name = "Eversinging Dust", qty = 20 },
@@ -1903,7 +1791,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [236949] = { name = "Mote of Light", qty = 20 },
             [243599] = { name = "Eversinging Dust", qty = 50 },
@@ -1922,7 +1809,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [236951] = { name = "Mote of Wild Magic", qty = 20 },
             [243599] = { name = "Eversinging Dust", qty = 50 },
@@ -1941,7 +1827,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [236952] = { name = "Mote of Pure Void", qty = 20 },
             [243599] = { name = "Eversinging Dust", qty = 50 },
@@ -1960,7 +1845,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [242787] = { name = "Crystalline Glass", qty = 5 },
             [243602] = { name = "Radiant Shard", qty = 10 },
@@ -1976,7 +1860,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [243599] = { name = "Eversinging Dust", qty = 12 },
             [243602] = { name = "Radiant Shard", qty = 6 },
@@ -1992,7 +1875,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [238383] = { name = "Eversong Trout", qty = 1 },
             [243599] = { name = "Eversinging Dust", qty = 25 },
@@ -2008,7 +1890,6 @@ HDGR_DecorDB = {
         profession = "Enchanting",
         category = "House Decor",
         expansion = "Midnight Enchanting",
-        expansionID = 2909,
         reagents = {
             [243599] = { name = "Eversinging Dust", qty = 12 },
             [243602] = { name = "Radiant Shard", qty = 6 },
@@ -2029,7 +1910,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Classic Engineering",
-        expansionID = 2506,
         reagents = {
             [245586] = { name = "Ironwood Lumber", qty = 12 },
             [11371] = { name = "Dark Iron Bar", qty = 8 },
@@ -2046,7 +1926,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Classic Engineering",
-        expansionID = 2506,
         reagents = {
             [245586] = { name = "Ironwood Lumber", qty = 10 },
             [14048] = { name = "Bolt of Runecloth", qty = 5 },
@@ -2064,7 +1943,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Outland Engineering",
-        expansionID = 2505,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 10 },
             [23787] = { name = "Felsteel Stabilizer", qty = 3 },
@@ -2079,7 +1957,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Outland Engineering",
-        expansionID = 2505,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 7 },
             [23783] = { name = "Handful of Fel Iron Bolts", qty = 4 },
@@ -2094,7 +1971,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Outland Engineering",
-        expansionID = 2505,
         reagents = {
             [32423] = { name = "Icy Blasting Primers", qty = 30 },
             [242691] = { name = "Olemba Lumber", qty = 20 },
@@ -2112,7 +1988,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Northrend Engineering",
-        expansionID = 2504,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 10 },
             [39681] = { name = "Handful of Cobalt Bolts", qty = 5 },
@@ -2128,7 +2003,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Northrend Engineering",
-        expansionID = 2504,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 18 },
             [41163] = { name = "Titanium Bar", qty = 8 },
@@ -2145,7 +2019,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Northrend Engineering",
-        expansionID = 2504,
         reagents = {
             [41163] = { name = "Titanium Bar", qty = 8 },
             [251762] = { name = "Coldwind Lumber", qty = 7 },
@@ -2161,7 +2034,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Cataclysm Engineering",
-        expansionID = 2503,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 20 },
             [53010] = { name = "Embersilk Cloth", qty = 6 },
@@ -2177,7 +2049,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Cataclysm Engineering",
-        expansionID = 2503,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 25 },
             [54849] = { name = "Obsidium Bar", qty = 8 },
@@ -2195,7 +2066,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Pandaria Engineering",
-        expansionID = 2502,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 12 },
             [77467] = { name = "Ghost Iron Bolts", qty = 10 },
@@ -2212,7 +2082,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Pandaria Engineering",
-        expansionID = 2502,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 28 },
             [77468] = { name = "High-Explosive Gunpowder", qty = 20 },
@@ -2230,7 +2099,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Draenor Engineering",
-        expansionID = 2501,
         reagents = {
             [251766] = { name = "Shadowmoon Lumber", qty = 12 },
             [109118] = { name = "Blackrock Ore", qty = 10 },
@@ -2246,7 +2114,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Draenor Engineering",
-        expansionID = 2501,
         reagents = {
             [251766] = { name = "Shadowmoon Lumber", qty = 12 },
             [109119] = { name = "True Iron Ore", qty = 10 },
@@ -2264,7 +2131,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Legion Engineering",
-        expansionID = 2500,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 14 },
             [124461] = { name = "Demonsteel Bar", qty = 7 },
@@ -2279,7 +2145,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Legion Engineering",
-        expansionID = 2500,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 16 },
             [124461] = { name = "Demonsteel Bar", qty = 8 },
@@ -2296,7 +2161,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Legion Engineering",
-        expansionID = 2500,
         reagents = {
             [124461] = { name = "Demonsteel Bar", qty = 5 },
             [151564] = { name = "Empyrium", qty = 20 },
@@ -2313,7 +2177,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Kul Tiran Engineering / Zandalari Engineering",
-        expansionID = 2499,
         reagents = {
             [152512] = { name = "Monelite Ore", qty = 16 },
             [251768] = { name = "Darkpine Lumber", qty = 16 },
@@ -2330,7 +2193,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Kul Tiran Engineering / Zandalari Engineering",
-        expansionID = 2499,
         reagents = {
             [251768] = { name = "Darkpine Lumber", qty = 20 },
             [152512] = { name = "Monelite Ore", qty = 15 },
@@ -2348,7 +2210,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Kul Tiran Engineering / Zandalari Engineering",
-        expansionID = 2499,
         reagents = {
             [251768] = { name = "Darkpine Lumber", qty = 8 },
             [152512] = { name = "Monelite Ore", qty = 5 },
@@ -2365,7 +2226,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Kul Tiran Engineering / Zandalari Engineering",
-        expansionID = 2499,
         reagents = {
             [152512] = { name = "Monelite Ore", qty = 8 },
             [152579] = { name = "Storm Silver Ore", qty = 8 },
@@ -2382,7 +2242,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Shadowlands Engineering",
-        expansionID = 2755,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 28 },
             [172934] = { name = "Handful of Laestrite Bolts", qty = 6 },
@@ -2400,7 +2259,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Shadowlands Engineering",
-        expansionID = 2755,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 9 },
             [171829] = { name = "Solenium Ore", qty = 5 },
@@ -2418,7 +2276,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Dragon Isles Engineering",
-        expansionID = 2827,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 13 },
             [198183] = { name = "Handful of Serevite Bolts", qty = 4 },
@@ -2435,7 +2292,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Dragon Isles Engineering",
-        expansionID = 2827,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 25 },
             [198487] = { name = "Iridescent Water", qty = 20 },
@@ -2455,7 +2311,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Khaz Algar Engineering",
-        expansionID = 2875,
         reagents = {
             [248012] = { name = "Dornic Fir Lumber", qty = 22 },
             [221853] = { name = "Handful of Bismuth Bolts", qty = 9 },
@@ -2474,7 +2329,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Khaz Algar Engineering",
-        expansionID = 2875,
         reagents = {
             [248012] = { name = "Dornic Fir Lumber", qty = 7 },
             [213399] = { name = "Glittering Glass", qty = 6 },
@@ -2491,7 +2345,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Midnight Engineering",
-        expansionID = 2910,
         reagents = {
             [243574] = { name = "Song Gear", qty = 10 },
             [243576] = { name = "Soul Sprocket", qty = 6 },
@@ -2508,7 +2361,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Midnight Engineering",
-        expansionID = 2910,
         reagents = {
             [243574] = { name = "Song Gear", qty = 10 },
             [243576] = { name = "Soul Sprocket", qty = 2 },
@@ -2525,7 +2377,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Midnight Engineering",
-        expansionID = 2910,
         reagents = {
             [243574] = { name = "Song Gear", qty = 10 },
             [243576] = { name = "Soul Sprocket", qty = 6 },
@@ -2542,7 +2393,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Midnight Engineering",
-        expansionID = 2910,
         reagents = {
             [243574] = { name = "Song Gear", qty = 10 },
             [243576] = { name = "Soul Sprocket", qty = 10 },
@@ -2559,7 +2409,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Midnight Engineering",
-        expansionID = 2910,
         reagents = {
             [243574] = { name = "Song Gear", qty = 10 },
             [243576] = { name = "Soul Sprocket", qty = 5 },
@@ -2576,7 +2425,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Midnight Engineering",
-        expansionID = 2910,
         reagents = {
             [243574] = { name = "Song Gear", qty = 10 },
             [243576] = { name = "Soul Sprocket", qty = 10 },
@@ -2593,7 +2441,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Midnight Engineering",
-        expansionID = 2910,
         reagents = {
             [243574] = { name = "Song Gear", qty = 10 },
             [243576] = { name = "Soul Sprocket", qty = 4 },
@@ -2610,7 +2457,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Midnight Engineering",
-        expansionID = 2910,
         reagents = {
             [243574] = { name = "Song Gear", qty = 10 },
             [243576] = { name = "Soul Sprocket", qty = 5 },
@@ -2627,7 +2473,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Midnight Engineering",
-        expansionID = 2910,
         reagents = {
             [243574] = { name = "Song Gear", qty = 5 },
             [243576] = { name = "Soul Sprocket", qty = 5 },
@@ -2644,7 +2489,6 @@ HDGR_DecorDB = {
         profession = "Engineering",
         category = "House Decor",
         expansion = "Midnight Engineering",
-        expansionID = 2910,
         reagents = {
             [243574] = { name = "Song Gear", qty = 3 },
             [243576] = { name = "Soul Sprocket", qty = 3 },
@@ -2666,7 +2510,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Classic Inscription",
-        expansionID = 2514,
         reagents = {
             [245586] = { name = "Ironwood Lumber", qty = 10 },
             [7076] = { name = "Essence of Earth", qty = 5 },
@@ -2682,7 +2525,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Classic Inscription",
-        expansionID = 2514,
         reagents = {
             [245586] = { name = "Ironwood Lumber", qty = 8 },
             [7076] = { name = "Essence of Earth", qty = 2 },
@@ -2698,7 +2540,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Classic Inscription",
-        expansionID = 2514,
         reagents = {
             [12365] = { name = "Dense Stone", qty = 16 },
             [245586] = { name = "Ironwood Lumber", qty = 15 },
@@ -2714,7 +2555,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Classic Inscription",
-        expansionID = 2514,
         reagents = {
             [245586] = { name = "Ironwood Lumber", qty = 14 },
             [7076] = { name = "Essence of Earth", qty = 3 },
@@ -2729,7 +2569,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Classic Inscription",
-        expansionID = 2514,
         reagents = {
             [245586] = { name = "Ironwood Lumber", qty = 15 },
             [6037] = { name = "Truesilver Bar", qty = 5 },
@@ -2747,7 +2586,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Outland Inscription",
-        expansionID = 2513,
         reagents = {
             [33458] = { name = "Scroll of Intellect VI", qty = 30 },
             [242691] = { name = "Olemba Lumber", qty = 12 },
@@ -2763,7 +2601,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Outland Inscription",
-        expansionID = 2513,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 8 },
             [22446] = { name = "Greater Planar Essence", qty = 2 },
@@ -2779,7 +2616,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Outland Inscription",
-        expansionID = 2513,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 10 },
             [23793] = { name = "Heavy Knothide Leather", qty = 2 },
@@ -2794,7 +2630,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Outland Inscription",
-        expansionID = 2513,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 9 },
             [23793] = { name = "Heavy Knothide Leather", qty = 2 },
@@ -2809,7 +2644,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Outland Inscription",
-        expansionID = 2513,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 9 },
             [43124] = { name = "Ethereal Ink", qty = 2 },
@@ -2825,7 +2659,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Northrend Inscription",
-        expansionID = 2512,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 8 },
             [36916] = { name = "Cobalt Bar", qty = 5 },
@@ -2840,7 +2673,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Northrend Inscription",
-        expansionID = 2512,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 16 },
             [37663] = { name = "Titansteel Bar", qty = 5 },
@@ -2857,7 +2689,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Northrend Inscription",
-        expansionID = 2512,
         reagents = {
             [39354] = { name = "Light Parchment", qty = 6 },
             [251762] = { name = "Coldwind Lumber", qty = 5 },
@@ -2873,7 +2704,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Northrend Inscription",
-        expansionID = 2512,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 5 },
             [36931] = { name = "Ametrine", qty = 2 },
@@ -2888,7 +2718,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Northrend Inscription",
-        expansionID = 2512,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 10 },
             [43127] = { name = "Snowfall Ink", qty = 4 },
@@ -2904,7 +2733,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Cataclysm Inscription",
-        expansionID = 2511,
         reagents = {
             [61978] = { name = "Blackfallow Ink", qty = 5 },
             [251764] = { name = "Ashwood Lumber", qty = 3 },
@@ -2920,7 +2748,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Cataclysm Inscription",
-        expansionID = 2511,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 12 },
             [52186] = { name = "Elementium Bar", qty = 7 },
@@ -2936,7 +2763,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Cataclysm Inscription",
-        expansionID = 2511,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 10 },
             [52328] = { name = "Volatile Air", qty = 5 },
@@ -2952,7 +2778,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Cataclysm Inscription",
-        expansionID = 2511,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 7 },
             [61978] = { name = "Blackfallow Ink", qty = 3 },
@@ -2967,7 +2792,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Cataclysm Inscription",
-        expansionID = 2511,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 16 },
             [61981] = { name = "Inferno Ink", qty = 5 },
@@ -2984,7 +2808,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Pandaria Inscription",
-        expansionID = 2510,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 7 },
             [79255] = { name = "Starlight Ink", qty = 4 },
@@ -2999,7 +2822,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Pandaria Inscription",
-        expansionID = 2510,
         reagents = {
             [39354] = { name = "Light Parchment", qty = 15 },
             [251763] = { name = "Bamboo Lumber", qty = 15 },
@@ -3016,7 +2838,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Pandaria Inscription",
-        expansionID = 2510,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 8 },
             [79254] = { name = "Ink of Dreams", qty = 4 },
@@ -3031,7 +2852,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Pandaria Inscription",
-        expansionID = 2510,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 12 },
             [79254] = { name = "Ink of Dreams", qty = 4 },
@@ -3047,7 +2867,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Pandaria Inscription",
-        expansionID = 2510,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 12 },
             [79254] = { name = "Ink of Dreams", qty = 4 },
@@ -3063,7 +2882,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Draenor Inscription",
-        expansionID = 2509,
         reagents = {
             [251766] = { name = "Shadowmoon Lumber", qty = 14 },
             [109119] = { name = "True Iron Ore", qty = 10 },
@@ -3079,7 +2897,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Draenor Inscription",
-        expansionID = 2509,
         reagents = {
             [109118] = { name = "Blackrock Ore", qty = 6 },
             [251766] = { name = "Shadowmoon Lumber", qty = 5 },
@@ -3095,7 +2912,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Draenor Inscription",
-        expansionID = 2509,
         reagents = {
             [109119] = { name = "True Iron Ore", qty = 10 },
             [251766] = { name = "Shadowmoon Lumber", qty = 6 },
@@ -3111,7 +2927,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Draenor Inscription",
-        expansionID = 2509,
         reagents = {
             [109119] = { name = "True Iron Ore", qty = 6 },
             [251766] = { name = "Shadowmoon Lumber", qty = 4 },
@@ -3126,7 +2941,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Draenor Inscription",
-        expansionID = 2509,
         reagents = {
             [114931] = { name = "Cerulean Pigment", qty = 6 },
             [109118] = { name = "Blackrock Ore", qty = 5 },
@@ -3143,7 +2957,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Legion Inscription",
-        expansionID = 2508,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 18 },
             [129032] = { name = "Roseate Pigment", qty = 15 },
@@ -3159,7 +2972,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Legion Inscription",
-        expansionID = 2508,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 14 },
             [129032] = { name = "Roseate Pigment", qty = 8 },
@@ -3175,7 +2987,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Legion Inscription",
-        expansionID = 2508,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 15 },
             [129034] = { name = "Sallow Pigment", qty = 12 },
@@ -3193,7 +3004,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Legion Inscription",
-        expansionID = 2508,
         reagents = {
             [129034] = { name = "Sallow Pigment", qty = 14 },
             [251767] = { name = "Fel-Touched Lumber", qty = 13 },
@@ -3210,7 +3020,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Legion Inscription",
-        expansionID = 2508,
         reagents = {
             [129034] = { name = "Sallow Pigment", qty = 12 },
             [251767] = { name = "Fel-Touched Lumber", qty = 7 },
@@ -3225,7 +3034,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Legion Inscription",
-        expansionID = 2508,
         reagents = {
             [129034] = { name = "Sallow Pigment", qty = 9 },
             [251767] = { name = "Fel-Touched Lumber", qty = 7 },
@@ -3241,7 +3049,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Legion Inscription",
-        expansionID = 2508,
         reagents = {
             [123918] = { name = "Leystone Ore", qty = 10 },
             [151565] = { name = "Astral Glory", qty = 15 },
@@ -3257,7 +3064,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Legion Inscription",
-        expansionID = 2508,
         reagents = {
             [123918] = { name = "Leystone Ore", qty = 1 },
             [127037] = { name = "Runic Catgut", qty = 5 },
@@ -3275,7 +3081,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Kul Tiran Inscription / Zandalari Inscription",
-        expansionID = 2507,
         reagents = {
             [152576] = { name = "Tidespray Linen", qty = 6 },
             [251768] = { name = "Darkpine Lumber", qty = 5 },
@@ -3290,7 +3095,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Kul Tiran Inscription / Zandalari Inscription",
-        expansionID = 2507,
         reagents = {
             [152512] = { name = "Monelite Ore", qty = 6 },
             [152576] = { name = "Tidespray Linen", qty = 6 },
@@ -3306,7 +3110,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Kul Tiran Inscription / Zandalari Inscription",
-        expansionID = 2507,
         reagents = {
             [251768] = { name = "Darkpine Lumber", qty = 16 },
             [152512] = { name = "Monelite Ore", qty = 12 },
@@ -3321,7 +3124,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Kul Tiran Inscription / Zandalari Inscription",
-        expansionID = 2507,
         reagents = {
             [251768] = { name = "Darkpine Lumber", qty = 4 },
             [158187] = { name = "Ultramarine Ink", qty = 3 },
@@ -3336,7 +3138,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Kul Tiran Inscription / Zandalari Inscription",
-        expansionID = 2507,
         reagents = {
             [251768] = { name = "Darkpine Lumber", qty = 8 },
             [152512] = { name = "Monelite Ore", qty = 6 },
@@ -3351,7 +3152,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Kul Tiran Inscription / Zandalari Inscription",
-        expansionID = 2507,
         reagents = {
             [251768] = { name = "Darkpine Lumber", qty = 6 },
             [152512] = { name = "Monelite Ore", qty = 5 },
@@ -3366,7 +3166,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Kul Tiran Inscription / Zandalari Inscription",
-        expansionID = 2507,
         reagents = {
             [39354] = { name = "Light Parchment", qty = 25 },
             [152576] = { name = "Tidespray Linen", qty = 3 },
@@ -3383,7 +3182,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Shadowlands Inscription",
-        expansionID = 2756,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 8 },
             [173202] = { name = "Shrouded Cloth", qty = 4 },
@@ -3398,7 +3196,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Shadowlands Inscription",
-        expansionID = 2756,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 9 },
             [173059] = { name = "Luminous Ink", qty = 6 },
@@ -3413,7 +3210,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Shadowlands Inscription",
-        expansionID = 2756,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 16 },
             [171828] = { name = "Laestrite Ore", qty = 5 },
@@ -3429,7 +3225,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Shadowlands Inscription",
-        expansionID = 2756,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 13 },
             [173059] = { name = "Luminous Ink", qty = 8 },
@@ -3445,7 +3240,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Shadowlands Inscription",
-        expansionID = 2756,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 22 },
             [172230] = { name = "Soul Dust", qty = 10 },
@@ -3463,7 +3257,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Shadowlands Inscription",
-        expansionID = 2756,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 9 },
             [173058] = { name = "Umbral Ink", qty = 6 },
@@ -3478,7 +3271,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Shadowlands Inscription",
-        expansionID = 2756,
         reagents = {
             [175886] = { name = "Dark Parchment", qty = 10 },
             [172092] = { name = "Pallid Bone", qty = 6 },
@@ -3496,7 +3288,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Shadowlands Inscription",
-        expansionID = 2756,
         reagents = {
             [168589] = { name = "Marrowroot (SL herb)", qty = 15 },
             [171315] = { name = "Nightshade (SL herb)", qty = 3 },
@@ -3513,7 +3304,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Shadowlands Inscription",
-        expansionID = 2756,
         reagents = {
             [173059] = { name = "Luminous Ink", qty = 5 },
             [173204] = { name = "Lightless Silk", qty = 3 },
@@ -3530,7 +3320,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Dragon Isles Inscription",
-        expansionID = 2828,
         reagents = {
             [194784] = { name = "Glittering Parchment", qty = 16 },
             [251773] = { name = "Dragonpine Lumber", qty = 7 },
@@ -3547,7 +3336,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Dragon Isles Inscription",
-        expansionID = 2828,
         reagents = {
             [194784] = { name = "Glittering Parchment", qty = 16 },
             [251773] = { name = "Dragonpine Lumber", qty = 7 },
@@ -3564,7 +3352,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Dragon Isles Inscription",
-        expansionID = 2828,
         reagents = {
             [194784] = { name = "Glittering Parchment", qty = 16 },
             [194751] = { name = "Blazing Ink", qty = 7 },
@@ -3580,7 +3367,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Dragon Isles Inscription",
-        expansionID = 2828,
         reagents = {
             [190395] = { name = "Serevite Ore", qty = 7 },
             [251773] = { name = "Dragonpine Lumber", qty = 7 },
@@ -3595,7 +3381,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Dragon Isles Inscription",
-        expansionID = 2828,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 6 },
             [190395] = { name = "Serevite Ore", qty = 5 },
@@ -3610,7 +3395,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Dragon Isles Inscription",
-        expansionID = 2828,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 12 },
             [190395] = { name = "Serevite Ore", qty = 8 },
@@ -3625,7 +3409,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Dragon Isles Inscription",
-        expansionID = 2828,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 8 },
             [190312] = { name = "Khaz'gorite Ore", qty = 2 },
@@ -3642,7 +3425,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Khaz Algar Inscription",
-        expansionID = 2878,
         reagents = {
             [248012] = { name = "Dornic Fir Lumber", qty = 8 },
             [222609] = { name = "Shadow Ink", qty = 2 },
@@ -3657,7 +3439,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Khaz Algar Inscription",
-        expansionID = 2878,
         reagents = {
             [248012] = { name = "Dornic Fir Lumber", qty = 6 },
             [222417] = { name = "Core Alloy", qty = 1 },
@@ -3672,7 +3453,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Khaz Algar Inscription",
-        expansionID = 2878,
         reagents = {
             [226204] = { name = "Fresh Parchment", qty = 30 },
             [248012] = { name = "Dornic Fir Lumber", qty = 18 },
@@ -3689,7 +3469,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Khaz Algar Inscription",
-        expansionID = 2878,
         reagents = {
             [248012] = { name = "Dornic Fir Lumber", qty = 12 },
             [222417] = { name = "Core Alloy", qty = 2 },
@@ -3704,7 +3483,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Khaz Algar Inscription",
-        expansionID = 2878,
         reagents = {
             [248012] = { name = "Dornic Fir Lumber", qty = 15 },
             [222555] = { name = "Codified Greenwood", qty = 4 },
@@ -3720,7 +3498,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Khaz Algar Inscription",
-        expansionID = 2878,
         reagents = {
             [248012] = { name = "Dornic Fir Lumber", qty = 10 },
             [222417] = { name = "Core Alloy", qty = 3 },
@@ -3738,7 +3515,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [245764] = { name = "Codified Azeroot", qty = 4 },
             [245766] = { name = "Soul Cipher", qty = 2 },
@@ -3753,7 +3529,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [245764] = { name = "Codified Azeroot", qty = 4 },
             [245766] = { name = "Soul Cipher", qty = 6 },
@@ -3768,7 +3543,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [245764] = { name = "Codified Azeroot", qty = 2 },
             [245766] = { name = "Soul Cipher", qty = 2 },
@@ -3783,7 +3557,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [256963] = { name = "Thalassian Lumber", qty = 6 },
             [245764] = { name = "Codified Azeroot", qty = 1 },
@@ -3798,7 +3571,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [245764] = { name = "Codified Azeroot", qty = 1 },
             [245766] = { name = "Soul Cipher", qty = 2 },
@@ -3813,7 +3585,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [245764] = { name = "Codified Azeroot", qty = 3 },
             [245766] = { name = "Soul Cipher", qty = 2 },
@@ -3828,7 +3599,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [245764] = { name = "Codified Azeroot", qty = 2 },
             [245766] = { name = "Soul Cipher", qty = 4 },
@@ -3843,7 +3613,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [245764] = { name = "Codified Azeroot", qty = 10 },
             [245766] = { name = "Soul Cipher", qty = 8 },
@@ -3858,7 +3627,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [245764] = { name = "Codified Azeroot", qty = 4 },
             [245766] = { name = "Soul Cipher", qty = 4 },
@@ -3873,7 +3641,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [245764] = { name = "Codified Azeroot", qty = 2 },
             [245766] = { name = "Soul Cipher", qty = 4 },
@@ -3888,7 +3655,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [256963] = { name = "Thalassian Lumber", qty = 4 },
             [245764] = { name = "Codified Azeroot", qty = 1 },
@@ -3903,7 +3669,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [245764] = { name = "Codified Azeroot", qty = 3 },
             [245766] = { name = "Soul Cipher", qty = 1 },
@@ -3918,7 +3683,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [245764] = { name = "Codified Azeroot", qty = 1 },
             [245766] = { name = "Soul Cipher", qty = 2 },
@@ -3933,7 +3697,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [245764] = { name = "Codified Azeroot", qty = 1 },
             [245766] = { name = "Soul Cipher", qty = 2 },
@@ -3948,7 +3711,6 @@ HDGR_DecorDB = {
         profession = "Inscription",
         category = "House Decor",
         expansion = "Midnight Inscription",
-        expansionID = 2913,
         reagents = {
             [33226] = { name = "Tricky Treat", qty = 15 },
             [245882] = { name = "Thalassian Songwater", qty = 20 },
@@ -3969,7 +3731,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Classic Jewelcrafting",
-        expansionID = 2524,
         reagents = {
             [245586] = { name = "Ironwood Lumber", qty = 10 },
             [11371] = { name = "Dark Iron Bar", qty = 6 },
@@ -3985,7 +3746,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Classic Jewelcrafting",
-        expansionID = 2524,
         reagents = {
             [245586] = { name = "Ironwood Lumber", qty = 12 },
             [6037] = { name = "Truesilver Bar", qty = 8 },
@@ -4002,7 +3762,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Outland Jewelcrafting",
-        expansionID = 2523,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 12 },
             [23573] = { name = "Hardened Adamantite Bar", qty = 3 },
@@ -4017,7 +3776,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Outland Jewelcrafting",
-        expansionID = 2523,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 10 },
             [31079] = { name = "Mercurial Adamantite", qty = 2 },
@@ -4032,7 +3790,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Outland Jewelcrafting",
-        expansionID = 2523,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 6 },
             [23441] = { name = "Nightseye", qty = 1 },
@@ -4048,7 +3805,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Northrend Jewelcrafting",
-        expansionID = 2522,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 10 },
             [36916] = { name = "Cobalt Bar", qty = 6 },
@@ -4063,7 +3819,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Northrend Jewelcrafting",
-        expansionID = 2522,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 8 },
             [36916] = { name = "Cobalt Bar", qty = 4 },
@@ -4079,7 +3834,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Cataclysm Jewelcrafting",
-        expansionID = 2521,
         reagents = {
             [54849] = { name = "Obsidium Bar", qty = 3 },
             [251764] = { name = "Ashwood Lumber", qty = 3 },
@@ -4095,7 +3849,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Cataclysm Jewelcrafting",
-        expansionID = 2521,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 6 },
             [54849] = { name = "Obsidium Bar", qty = 4 },
@@ -4113,7 +3866,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Pandaria Jewelcrafting",
-        expansionID = 2520,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 25 },
             [72095] = { name = "Trillium Bar", qty = 15 },
@@ -4130,7 +3882,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Pandaria Jewelcrafting",
-        expansionID = 2520,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 6 },
             [72096] = { name = "Ghost Iron Bar", qty = 4 },
@@ -4145,7 +3896,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Pandaria Jewelcrafting",
-        expansionID = 2520,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 8 },
             [72096] = { name = "Ghost Iron Bar", qty = 6 },
@@ -4161,7 +3911,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Draenor Jewelcrafting",
-        expansionID = 2519,
         reagents = {
             [109118] = { name = "Blackrock Ore", qty = 6 },
             [251766] = { name = "Shadowmoon Lumber", qty = 6 },
@@ -4178,7 +3927,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Draenor Jewelcrafting",
-        expansionID = 2519,
         reagents = {
             [109118] = { name = "Blackrock Ore", qty = 14 },
             [251766] = { name = "Shadowmoon Lumber", qty = 12 },
@@ -4195,7 +3943,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Legion Jewelcrafting",
-        expansionID = 2518,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 14 },
             [129100] = { name = "Gem Chip", qty = 10 },
@@ -4211,7 +3958,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Legion Jewelcrafting",
-        expansionID = 2518,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 8 },
             [130176] = { name = "Skystone", qty = 4 },
@@ -4230,7 +3976,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Legion Jewelcrafting",
-        expansionID = 2518,
         reagents = {
             [130245] = { name = "Saber's Eye", qty = 1 },
             [151564] = { name = "Empyrium", qty = 10 },
@@ -4247,7 +3992,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Kul Tiran Jewelcrafting / Zandalari Jewelcrafting",
-        expansionID = 2517,
         reagents = {
             [251768] = { name = "Darkpine Lumber", qty = 8 },
             [152513] = { name = "Platinum Ore", qty = 5 },
@@ -4263,7 +4007,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Kul Tiran Jewelcrafting / Zandalari Jewelcrafting",
-        expansionID = 2517,
         reagents = {
             [152512] = { name = "Monelite Ore", qty = 15 },
             [251768] = { name = "Darkpine Lumber", qty = 12 },
@@ -4280,7 +4023,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Shadowlands Jewelcrafting",
-        expansionID = 2757,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 8 },
             [171829] = { name = "Solenium Ore", qty = 5 },
@@ -4296,7 +4038,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Shadowlands Jewelcrafting",
-        expansionID = 2757,
         reagents = {
             [171828] = { name = "Laestrite Ore", qty = 12 },
             [251772] = { name = "Arden Lumber", qty = 8 },
@@ -4313,7 +4054,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Dragon Isles Jewelcrafting",
-        expansionID = 2829,
         reagents = {
             [190395] = { name = "Serevite Ore", qty = 7 },
             [251773] = { name = "Dragonpine Lumber", qty = 7 },
@@ -4329,7 +4069,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Dragon Isles Jewelcrafting",
-        expansionID = 2829,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 8 },
             [190395] = { name = "Serevite Ore", qty = 5 },
@@ -4344,7 +4083,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Dragon Isles Jewelcrafting",
-        expansionID = 2829,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 18 },
             [192883] = { name = "Glossy Stone", qty = 8 },
@@ -4361,7 +4099,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Khaz Algar Jewelcrafting",
-        expansionID = 2879,
         reagents = {
             [213219] = { name = "Crushed Gemstones", qty = 14 },
             [248012] = { name = "Dornic Fir Lumber", qty = 13 },
@@ -4378,7 +4115,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Khaz Algar Jewelcrafting",
-        expansionID = 2879,
         reagents = {
             [248012] = { name = "Dornic Fir Lumber", qty = 8 },
             [212498] = { name = "Ambivalent Amber", qty = 4 },
@@ -4395,7 +4131,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Midnight Jewelcrafting",
-        expansionID = 2914,
         reagents = {
             [242620] = { name = "Glimmering Gemdust", qty = 20 },
             [242788] = { name = "Duskshrouded Stone", qty = 20 },
@@ -4411,7 +4146,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Midnight Jewelcrafting",
-        expansionID = 2914,
         reagents = {
             [240974] = { name = "Kaleidoscopic Prism", qty = 1 },
             [242620] = { name = "Glimmering Gemdust", qty = 15 },
@@ -4427,7 +4161,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Midnight Jewelcrafting",
-        expansionID = 2914,
         reagents = {
             [240974] = { name = "Kaleidoscopic Prism", qty = 1 },
             [242620] = { name = "Glimmering Gemdust", qty = 5 },
@@ -4443,7 +4176,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Midnight Jewelcrafting",
-        expansionID = 2914,
         reagents = {
             [242620] = { name = "Glimmering Gemdust", qty = 8 },
             [242787] = { name = "Crystalline Glass", qty = 50 },
@@ -4458,7 +4190,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Midnight Jewelcrafting",
-        expansionID = 2914,
         reagents = {
             [240974] = { name = "Kaleidoscopic Prism", qty = 1 },
             [242620] = { name = "Glimmering Gemdust", qty = 5 },
@@ -4474,7 +4205,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Midnight Jewelcrafting",
-        expansionID = 2914,
         reagents = {
             [242620] = { name = "Glimmering Gemdust", qty = 15 },
             [242788] = { name = "Duskshrouded Stone", qty = 25 },
@@ -4489,7 +4219,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Midnight Jewelcrafting",
-        expansionID = 2914,
         reagents = {
             [242553] = { name = "Sanguine Garnet", qty = 4 },
             [242620] = { name = "Glimmering Gemdust", qty = 6 },
@@ -4505,7 +4234,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Midnight Jewelcrafting",
-        expansionID = 2914,
         reagents = {
             [242607] = { name = "Harandar Peridot", qty = 4 },
             [242620] = { name = "Glimmering Gemdust", qty = 6 },
@@ -4521,7 +4249,6 @@ HDGR_DecorDB = {
         profession = "Jewelcrafting",
         category = "House Decor",
         expansion = "Midnight Jewelcrafting",
-        expansionID = 2914,
         reagents = {
             [242554] = { name = "Amani Lapis", qty = 4 },
             [242620] = { name = "Glimmering Gemdust", qty = 6 },
@@ -4542,7 +4269,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Classic Leatherworking",
-        expansionID = 2532,
         reagents = {
             [245586] = { name = "Ironwood Lumber", qty = 6 },
             [15417] = { name = "Devilsaur Leather", qty = 3 },
@@ -4559,7 +4285,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Classic Leatherworking",
-        expansionID = 2532,
         reagents = {
             [8170] = { name = "Rugged Leather", qty = 8 },
             [245586] = { name = "Ironwood Lumber", qty = 6 },
@@ -4576,7 +4301,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Outland Leatherworking",
-        expansionID = 2531,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 12 },
             [14341] = { name = "Rune Thread", qty = 3 },
@@ -4592,7 +4316,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Outland Leatherworking",
-        expansionID = 2531,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 7 },
             [25708] = { name = "Thick Clefthoof Leather", qty = 4 },
@@ -4609,7 +4332,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Northrend Leatherworking",
-        expansionID = 2530,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 7 },
             [38425] = { name = "Heavy Borean Leather", qty = 5 },
@@ -4625,7 +4347,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Northrend Leatherworking",
-        expansionID = 2530,
         reagents = {
             [38425] = { name = "Heavy Borean Leather", qty = 8 },
             [251762] = { name = "Coldwind Lumber", qty = 8 },
@@ -4642,7 +4363,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Cataclysm Leatherworking",
-        expansionID = 2529,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 7 },
             [38426] = { name = "Eternium Thread", qty = 5 },
@@ -4658,7 +4378,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Cataclysm Leatherworking",
-        expansionID = 2529,
         reagents = {
             [38426] = { name = "Eternium Thread", qty = 6 },
             [56516] = { name = "Heavy Savage Leather", qty = 6 },
@@ -4674,7 +4393,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Cataclysm Leatherworking",
-        expansionID = 2529,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 15 },
             [52979] = { name = "Blackened Dragonscale", qty = 10 },
@@ -4692,7 +4410,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Pandaria Leatherworking",
-        expansionID = 2528,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 15 },
             [72163] = { name = "Magnificent Hide", qty = 3 },
@@ -4708,7 +4425,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Pandaria Leatherworking",
-        expansionID = 2528,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 16 },
             [72163] = { name = "Magnificent Hide", qty = 4 },
@@ -4725,7 +4441,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Draenor Leatherworking",
-        expansionID = 2527,
         reagents = {
             [110609] = { name = "Raw Beast Hide", qty = 20 },
             [251766] = { name = "Shadowmoon Lumber", qty = 12 },
@@ -4742,7 +4457,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Draenor Leatherworking",
-        expansionID = 2527,
         reagents = {
             [251766] = { name = "Shadowmoon Lumber", qty = 14 },
             [109119] = { name = "True Iron Ore", qty = 10 },
@@ -4758,7 +4472,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Legion Leatherworking",
-        expansionID = 2526,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 16 },
             [124113] = { name = "Stonehide Leather", qty = 12 },
@@ -4774,7 +4487,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Legion Leatherworking",
-        expansionID = 2526,
         reagents = {
             [124113] = { name = "Stonehide Leather", qty = 7 },
             [251767] = { name = "Fel-Touched Lumber", qty = 7 },
@@ -4789,7 +4501,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Legion Leatherworking",
-        expansionID = 2526,
         reagents = {
             [124113] = { name = "Stonehide Leather", qty = 12 },
             [251767] = { name = "Fel-Touched Lumber", qty = 9 },
@@ -4805,7 +4516,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Kul Tiran Leatherworking / Zandalari Leatherworking",
-        expansionID = 2525,
         reagents = {
             [152541] = { name = "Coarse Leather", qty = 16 },
             [251768] = { name = "Darkpine Lumber", qty = 16 },
@@ -4821,7 +4531,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Kul Tiran Leatherworking / Zandalari Leatherworking",
-        expansionID = 2525,
         reagents = {
             [251768] = { name = "Darkpine Lumber", qty = 15 },
             [154722] = { name = "Tempest Hide", qty = 10 },
@@ -4838,7 +4547,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Shadowlands Leatherworking",
-        expansionID = 2758,
         reagents = {
             [172089] = { name = "Desolate Leather", qty = 10 },
             [172092] = { name = "Pallid Bone", qty = 10 },
@@ -4854,7 +4562,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Shadowlands Leatherworking",
-        expansionID = 2758,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 10 },
             [172089] = { name = "Desolate Leather", qty = 8 },
@@ -4871,7 +4578,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Dragon Isles Leatherworking",
-        expansionID = 2830,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 17 },
             [193216] = { name = "Dense Hide", qty = 6 },
@@ -4888,7 +4594,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Dragon Isles Leatherworking",
-        expansionID = 2830,
         reagents = {
             [193208] = { name = "Resilient Leather", qty = 40 },
             [251773] = { name = "Dragonpine Lumber", qty = 18 },
@@ -4904,7 +4609,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Dragon Isles Leatherworking",
-        expansionID = 2830,
         reagents = {
             [192095] = { name = "Spool of Wilderthread", qty = 7 },
             [193208] = { name = "Resilient Leather", qty = 30 },
@@ -4920,7 +4624,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Dragon Isles Leatherworking",
-        expansionID = 2830,
         reagents = {
             [192095] = { name = "Spool of Wilderthread", qty = 5 },
             [193208] = { name = "Resilient Leather", qty = 20 },
@@ -4937,7 +4640,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Khaz Algar Leatherworking",
-        expansionID = 2880,
         reagents = {
             [248012] = { name = "Dornic Fir Lumber", qty = 14 },
             [224764] = { name = "Mosswool Thread", qty = 10 },
@@ -4954,7 +4656,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Khaz Algar Leatherworking",
-        expansionID = 2880,
         reagents = {
             [224764] = { name = "Mosswool Thread", qty = 10 },
             [248012] = { name = "Dornic Fir Lumber", qty = 9 },
@@ -4971,7 +4672,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Midnight Leatherworking",
-        expansionID = 2915,
         reagents = {
             [238518] = { name = "Void-Tempered Hide", qty = 4 },
             [238525] = { name = "Fantastic Fur", qty = 5 },
@@ -4987,7 +4687,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Midnight Leatherworking",
-        expansionID = 2915,
         reagents = {
             [238525] = { name = "Fantastic Fur", qty = 5 },
             [244631] = { name = "Scalewoven Hide", qty = 2 },
@@ -5003,7 +4702,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Midnight Leatherworking",
-        expansionID = 2915,
         reagents = {
             [238518] = { name = "Void-Tempered Hide", qty = 4 },
             [238525] = { name = "Fantastic Fur", qty = 5 },
@@ -5019,7 +4717,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Midnight Leatherworking",
-        expansionID = 2915,
         reagents = {
             [236950] = { name = "Mote of Primal Energy", qty = 20 },
             [238522] = { name = "Peerless Plumage", qty = 5 },
@@ -5037,7 +4734,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Midnight Leatherworking",
-        expansionID = 2915,
         reagents = {
             [238525] = { name = "Fantastic Fur", qty = 2 },
             [238528] = { name = "Majestic Claw", qty = 1 },
@@ -5053,7 +4749,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Midnight Leatherworking",
-        expansionID = 2915,
         reagents = {
             [238523] = { name = "Carving Canine", qty = 5 },
             [238525] = { name = "Fantastic Fur", qty = 5 },
@@ -5069,7 +4764,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Midnight Leatherworking",
-        expansionID = 2915,
         reagents = {
             [236950] = { name = "Mote of Primal Energy", qty = 20 },
             [238525] = { name = "Fantastic Fur", qty = 5 },
@@ -5086,7 +4780,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Midnight Leatherworking",
-        expansionID = 2915,
         reagents = {
             [244631] = { name = "Scalewoven Hide", qty = 6 },
             [256963] = { name = "Thalassian Lumber", qty = 8 },
@@ -5101,7 +4794,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Midnight Leatherworking",
-        expansionID = 2915,
         reagents = {
             [238525] = { name = "Fantastic Fur", qty = 5 },
             [244631] = { name = "Scalewoven Hide", qty = 2 },
@@ -5117,7 +4809,6 @@ HDGR_DecorDB = {
         profession = "Leatherworking",
         category = "House Decor",
         expansion = "Midnight Leatherworking",
-        expansionID = 2915,
         reagents = {
             [244631] = { name = "Scalewoven Hide", qty = 8 },
             [251665] = { name = "Silverleaf Thread", qty = 20 },
@@ -5138,7 +4829,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Classic Tailoring",
-        expansionID = 2540,
         reagents = {
             [4341] = { name = "Yellow Dye", qty = 10 },
             [245586] = { name = "Ironwood Lumber", qty = 6 },
@@ -5155,7 +4845,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Classic Tailoring",
-        expansionID = 2540,
         reagents = {
             [245586] = { name = "Ironwood Lumber", qty = 12 },
             [14048] = { name = "Bolt of Runecloth", qty = 6 },
@@ -5171,7 +4860,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Classic Tailoring",
-        expansionID = 2540,
         reagents = {
             [4305] = { name = "Bolt of Silk Cloth", qty = 3 },
             [4339] = { name = "Bolt of Mageweave", qty = 3 },
@@ -5190,7 +4878,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Outland Tailoring",
-        expansionID = 2539,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 18 },
             [21845] = { name = "Primal Mooncloth", qty = 2 },
@@ -5206,7 +4893,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Outland Tailoring",
-        expansionID = 2539,
         reagents = {
             [242691] = { name = "Olemba Lumber", qty = 8 },
             [14341] = { name = "Rune Thread", qty = 3 },
@@ -5223,7 +4909,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Northrend Tailoring",
-        expansionID = 2538,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 8 },
             [41595] = { name = "Spellweave", qty = 3 },
@@ -5240,7 +4925,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Northrend Tailoring",
-        expansionID = 2538,
         reagents = {
             [251762] = { name = "Coldwind Lumber", qty = 15 },
             [2604] = { name = "Red Dye", qty = 4 },
@@ -5258,7 +4942,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Cataclysm Tailoring",
-        expansionID = 2537,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 10 },
             [38426] = { name = "Eternium Thread", qty = 6 },
@@ -5275,7 +4958,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Cataclysm Tailoring",
-        expansionID = 2537,
         reagents = {
             [251764] = { name = "Ashwood Lumber", qty = 14 },
             [53643] = { name = "Bolt of Embersilk Cloth", qty = 8 },
@@ -5292,7 +4974,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Pandaria Tailoring",
-        expansionID = 2536,
         reagents = {
             [74866] = { name = "Golden Carp", qty = 8 },
             [251763] = { name = "Bamboo Lumber", qty = 5 },
@@ -5307,7 +4988,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Pandaria Tailoring",
-        expansionID = 2536,
         reagents = {
             [251763] = { name = "Bamboo Lumber", qty = 10 },
             [82441] = { name = "Bolt of Windwool Cloth", qty = 8 },
@@ -5323,7 +5003,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Draenor Tailoring",
-        expansionID = 2535,
         reagents = {
             [111557] = { name = "Sumptuous Fur", qty = 20 },
             [114931] = { name = "Cerulean Pigment", qty = 10 },
@@ -5340,7 +5019,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Draenor Tailoring",
-        expansionID = 2535,
         reagents = {
             [111557] = { name = "Sumptuous Fur", qty = 10 },
             [251766] = { name = "Shadowmoon Lumber", qty = 5 },
@@ -5356,7 +5034,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Draenor Tailoring",
-        expansionID = 2535,
         reagents = {
             [111557] = { name = "Sumptuous Fur", qty = 25 },
             [251766] = { name = "Shadowmoon Lumber", qty = 15 },
@@ -5371,7 +5048,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Draenor Tailoring",
-        expansionID = 2535,
         reagents = {
             [111557] = { name = "Sumptuous Fur", qty = 6 },
             [113588] = { name = "Temporal Crystal", qty = 1 },
@@ -5388,7 +5064,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Legion Tailoring",
-        expansionID = 2534,
         reagents = {
             [124437] = { name = "Shal'dorei Silk", qty = 10 },
             [251767] = { name = "Fel-Touched Lumber", qty = 7 },
@@ -5405,7 +5080,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Legion Tailoring",
-        expansionID = 2534,
         reagents = {
             [124437] = { name = "Shal'dorei Silk", qty = 20 },
             [251767] = { name = "Fel-Touched Lumber", qty = 14 },
@@ -5421,7 +5095,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Legion Tailoring",
-        expansionID = 2534,
         reagents = {
             [251767] = { name = "Fel-Touched Lumber", qty = 18 },
             [127004] = { name = "Imbued Silkweave", qty = 10 },
@@ -5437,7 +5110,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Legion Tailoring",
-        expansionID = 2534,
         reagents = {
             [127037] = { name = "Runic Catgut", qty = 10 },
             [151567] = { name = "Lightweave Cloth", qty = 35 },
@@ -5453,7 +5125,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Kul Tiran Tailoring / Zandalari Tailoring",
-        expansionID = 2533,
         reagents = {
             [152576] = { name = "Tidespray Linen", qty = 10 },
             [159959] = { name = "Nylon Thread", qty = 10 },
@@ -5469,7 +5140,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Kul Tiran Tailoring / Zandalari Tailoring",
-        expansionID = 2533,
         reagents = {
             [159959] = { name = "Nylon Thread", qty = 12 },
             [251768] = { name = "Darkpine Lumber", qty = 10 },
@@ -5485,7 +5155,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Kul Tiran Tailoring / Zandalari Tailoring",
-        expansionID = 2533,
         reagents = {
             [158378] = { name = "Embroidered Deep Sea Satin", qty = 5 },
             [159959] = { name = "Nylon Thread", qty = 10 },
@@ -5502,7 +5171,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Shadowlands Tailoring",
-        expansionID = 2759,
         reagents = {
             [173202] = { name = "Shrouded Cloth", qty = 10 },
             [251772] = { name = "Arden Lumber", qty = 7 },
@@ -5519,7 +5187,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Shadowlands Tailoring",
-        expansionID = 2759,
         reagents = {
             [251772] = { name = "Arden Lumber", qty = 24 },
             [172439] = { name = "Enchanted Lightless Silk", qty = 15 },
@@ -5536,7 +5203,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Shadowlands Tailoring",
-        expansionID = 2759,
         reagents = {
             [173202] = { name = "Shrouded Cloth", qty = 8 },
             [251772] = { name = "Arden Lumber", qty = 5 },
@@ -5552,7 +5218,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Dragon Isles Tailoring",
-        expansionID = 2831,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 9 },
             [193926] = { name = "Wildercloth Bolt", qty = 8 },
@@ -5569,7 +5234,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Dragon Isles Tailoring",
-        expansionID = 2831,
         reagents = {
             [251773] = { name = "Dragonpine Lumber", qty = 12 },
             [190395] = { name = "Serevite Ore", qty = 3 },
@@ -5587,7 +5251,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Dragon Isles Tailoring",
-        expansionID = 2831,
         reagents = {
             [192095] = { name = "Spool of Wilderthread", qty = 5 },
             [193053] = { name = "Contoured Fowlfeather", qty = 20 },
@@ -5605,7 +5268,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Khaz Algar Tailoring",
-        expansionID = 2883,
         reagents = {
             [224764] = { name = "Mosswool Thread", qty = 12 },
             [248012] = { name = "Dornic Fir Lumber", qty = 9 },
@@ -5621,7 +5283,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Khaz Algar Tailoring",
-        expansionID = 2883,
         reagents = {
             [224764] = { name = "Mosswool Thread", qty = 20 },
             [248012] = { name = "Dornic Fir Lumber", qty = 10 },
@@ -5638,7 +5299,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Midnight Tailoring",
-        expansionID = 2918,
         reagents = {
             [239198] = { name = "Arcanoweave Bolt", qty = 4 },
             [239201] = { name = "Sunfire Silk Bolt", qty = 4 },
@@ -5654,7 +5314,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Midnight Tailoring",
-        expansionID = 2918,
         reagents = {
             [239201] = { name = "Sunfire Silk Bolt", qty = 4 },
             [251665] = { name = "Silverleaf Thread", qty = 3 },
@@ -5669,7 +5328,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Midnight Tailoring",
-        expansionID = 2918,
         reagents = {
             [239198] = { name = "Arcanoweave Bolt", qty = 8 },
             [239201] = { name = "Sunfire Silk Bolt", qty = 8 },
@@ -5685,7 +5343,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Midnight Tailoring",
-        expansionID = 2918,
         reagents = {
             [239198] = { name = "Arcanoweave Bolt", qty = 4 },
             [251665] = { name = "Silverleaf Thread", qty = 3 },
@@ -5700,7 +5357,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Midnight Tailoring",
-        expansionID = 2918,
         reagents = {
             [239702] = { name = "Imbued Bright Linen Bolt", qty = 4 },
             [251665] = { name = "Silverleaf Thread", qty = 3 },
@@ -5715,7 +5371,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Midnight Tailoring",
-        expansionID = 2918,
         reagents = {
             [239702] = { name = "Imbued Bright Linen Bolt", qty = 4 },
             [251665] = { name = "Silverleaf Thread", qty = 3 },
@@ -5730,7 +5385,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Midnight Tailoring",
-        expansionID = 2918,
         reagents = {
             [239702] = { name = "Imbued Bright Linen Bolt", qty = 4 },
             [251665] = { name = "Silverleaf Thread", qty = 3 },
@@ -5745,7 +5399,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Midnight Tailoring",
-        expansionID = 2918,
         reagents = {
             [239702] = { name = "Imbued Bright Linen Bolt", qty = 8 },
             [251665] = { name = "Silverleaf Thread", qty = 3 },
@@ -5760,7 +5413,6 @@ HDGR_DecorDB = {
         profession = "Tailoring",
         category = "House Decor",
         expansion = "Midnight Tailoring",
-        expansionID = 2918,
         reagents = {
             [33226] = { name = "Tricky Treat", qty = 20 },
             [239198] = { name = "Arcanoweave Bolt", qty = 2 },

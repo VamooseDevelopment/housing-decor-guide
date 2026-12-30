@@ -111,12 +111,3 @@ function M.shortUUID(len)
     return table.concat(out)
 end
 
-local NAMESPACE_PATTERN = "^[a-z]+$"
-local NAMESPACE_DEFAULT_LEN = 8
-
--- For lib_/ship_/plan_/orphan_ UUID-keyed records (faction- and room-agnostic).
-function M.namespacedID(prefix, len)
-    if type(prefix) ~= "string" or prefix == "" then return nil end
-    if not prefix:match(NAMESPACE_PATTERN) then return nil end
-    return prefix .. "_" .. M.shortUUID(len or NAMESPACE_DEFAULT_LEN)
-end

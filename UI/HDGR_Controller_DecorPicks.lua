@@ -100,6 +100,11 @@ local function _toggleFavorites()
     HDG.Log:Info("decor_action", (on and "Favorited: " or "Unfavorited: ") .. #itemIDs .. " decor")
 end
 
+-- All of them onto the Wishlist, or off when every one already is.
+local function _toggleWishlist()
+    CH.Mechanics.SetOnWishlist(_read("decor.pickedItemIDs"), not _read("decor.isOnWishlist"))
+end
+
 local function _queuePicks()
     local itemIDs = _read("decor.pickedCraftIDs")
     HDG.Store:Dispatch({ type = A.CRAFT_QUEUE_ADD_ALL, payload = { itemIDs = itemIDs } })
@@ -112,6 +117,7 @@ function DecorPicks.Wire(rootFrame)
     onClick(rootFrame, "decorDetailPanel.picksClearBtn", function() CH.Mechanics.SelectDecor(nil, nil) end)
     onClick(rootFrame, "decorDetailPanel.cartBtn", _addToShoppingList)
     onClick(rootFrame, "decorNamePanel.cartBtn", _addToShoppingList)
+    onClick(rootFrame, "decorDetailPanel.wishBtn", _toggleWishlist)
     onClick(rootFrame, "decorDetailPanel.favoriteBtn", _toggleFavorites)
     onClick(rootFrame, "decorDetailPanel.myTagsBtn", function(btn)
         HDG.UI.ShowMyTagsMenu(btn, _read("decor.pickedItemIDs"))

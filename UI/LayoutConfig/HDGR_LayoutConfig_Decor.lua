@@ -45,12 +45,16 @@ LC.window.views.decor = {
 
 -- ===== Panels ================================================================
 
-local function _panel(id, cell, level, visible)
-    LC.panels[id] = {
-        kind = "panel", skin = "Bare", level = level,
-        cell = { decor = cell }, visibleInViews = { "decor" }, visible = visible,
-    }
+-- The panel maker of one view (Shop by Vendor lays its own with it).
+local function _panelsOf(view)
+    return function(id, cell, level, visible)
+        LC.panels[id] = {
+            kind = "panel", skin = "Bare", level = level,
+            cell = { [view] = cell }, visibleInViews = { view }, visible = visible,
+        }
+    end
 end
+local _panel = _panelsOf("decor")
 _panel("decorDetailPanel",     "stage", 1,  "decor.showDecorDetail")
 _panel("decorPanel",           "side",  4,  "decor.showSide")
 _panel("decorNamePanel",       "stage", 14, "decor.showDecorDetail")
@@ -83,6 +87,8 @@ _section("decor.sets",      "decor.sideBody", 10, { layout = "horizontal", heigh
 _section("decor.finder",    "decor.sideBody", 20, { layout = "fill", height = "content" })
 _section("decor.finderBody", "decor.finder",  10, { layout = "vertical", height = "content", padding = 5, gap = "sm" })
 _section("decor.quick",     "decor.finderBody", 20, { layout = "horizontal", height = 22, gap = 6 })
+-- A line of its own: the list is too narrow for three switches in the longer languages.
+_section("decor.quickNew",  "decor.finderBody", 25, { layout = "horizontal", height = 22, gap = 6, visible = "decor.showNewIn" })
 _section("decor.listHead",  "decor.sideBody", 30, { layout = "horizontal", height = 24, gap = 5 })
 _section("decor.list",      "decor.sideBody", 40, { layout = "fill", chrome = "inset" })
 _section("decor.sideFoot",  "decor.sideBody", 50, { layout = "horizontal", height = 24, gap = 5 })
@@ -156,6 +162,11 @@ local function _listViews(panel, section)
         }
     end
 end
+local function _clearAll(panel, section, order, spec)
+    spec.tooltip, spec.text = { recipe = "DecorClear" }, "locale:COMMON_CLEAR_ALL"
+    spec.font, spec.height, spec.variant = "small", 20, "primary"
+    _button(panel .. ".resetFilters", section, order, spec)
+end
 -- What the filters hold, on a line of its own: one chip per tick, a click removes it, and
 -- Clear all at the end. Only while there is something to clear.
 local function _filterChips(panel, view, chips)
@@ -168,15 +179,12 @@ local function _filterChips(panel, view, chips)
         width = "fill", height = "auto", order = 10,
         binding = chips.binding,
     }
-    _button(panel .. ".resetFilters", view .. ".picked", 20, {
-        tooltip = { recipe = "DecorClear" }, font = "small", height = 20, variant = "primary",
-        text = "locale:COMMON_CLEAR_ALL",
-    })
+    _clearAll(panel, view .. ".picked", 20, {})
 end
 HDG.StageLayout = {
-    Panel = _panel, Overlay = _overlay, Section = _section,
+    PanelsOf = _panelsOf, Panel = _panel, Overlay = _overlay, Section = _section,
     Button = _button, Label = _label, Spacer = _spacer,
-    ModeSwitch = _modeSwitch, ListViews = _listViews, FilterChips = _filterChips,
+    ModeSwitch = _modeSwitch, ListViews = _listViews, FilterChips = _filterChips, ClearAll = _clearAll,
 }
 
 -- ===== The side: filters =====================================================
@@ -209,7 +217,7 @@ LC.widgets["decorPanel.search"] = {
     -- state so a jump from another window (UI_FILTER_RESET) clears the box it can't reach.
     binding = { text = "decor.filterQuery" },
 }
--- The two ticks with a box of their own (Constants.DECOR_QUICK_TICKS). Wired in Controller_Decor.
+-- The ticks with a switch of their own (Constants.DECOR_QUICK_TICKS). Wired in Controller_Decor.
 LC.widgets["decorPanel.onlyUncollectedToggle"] = {
     tooltip = false,
     kind = "checkbox", ["in"] = "decor.quick", font = "small", checkSize = 20,
@@ -218,10 +226,17 @@ LC.widgets["decorPanel.onlyUncollectedToggle"] = {
 }
 LC.widgets["decorPanel.newInToggle"] = {
     tooltip = false,
-    kind = "checkbox", ["in"] = "decor.quick", font = "small", checkSize = 20,
-    text = "", width = "auto", height = 20, order = 20,
+    kind = "checkbox", ["in"] = "decor.quickNew", font = "small", checkSize = 20,
+    text = "", width = "auto", height = 20, order = 10,
     binding = { text = "decor.newInText", checked = "decor.onlyNew" },
-    visible = "decor.showNewIn",
+}
+-- The heart the list marks a favorite with: red while only favorites are listed, gray while not.
+LC.widgets["decorPanel.onlyFavoritesToggle"] = {
+    tooltip = { recipe = "DecorOnlyFavorites" },
+    kind = "iconToggle", ["in"] = "decor.quick", font = "small",
+    glyph = C.FAVORITE_ATLAS, size = 18, dimWhenInactive = false, grayWhenInactive = true,
+    text = "locale:DECOR_FV_FAVORITES", width = "auto", height = 20, order = 20,
+    binding = { active = "decor.onlyFavorites" },
 }
 _filterChips("decorPanel", "decor", { cellKind = "decorFilterChip", binding = "decor.filterChips" })
 
@@ -379,12 +394,25 @@ LC.widgets["decorDetailPanel.itemPreview"] = {
 }
 
 _label("decorNamePanel.title", "decor.nameRow", 10, {
-    font = "title", role = "TextHeading", width = "fill", height = 26, wrap = false, shrink = 12,
+    font = "title", role = "HeadingOnPicture", width = "fill", height = 26, wrap = false, shrink = 12,
     binding = "decor.stage.title",
 })
 _button("decorNamePanel.cartBtn", "decor.nameRow", 20, {
     tooltip = { recipe = "CartAdd" }, binding = { text = "decor.stage.cartText", active = "decor.isOnShoppingList" },
-    visible = "decor.isFullView",
+    visible = "decor.showNameCart",
+})
+-- Find similar: the piece's own words become the filters, the closest fits first
+-- (DECOR_FIND_SIMILAR).
+_button("decorDetailPanel.findSimilarBtn", "decor.nameRow", 25, {
+    tooltip = { recipe = "DecorFindSimilar" }, text = "locale:DECOR_FIND_SIMILAR", visible = "decor.showPiecePlaque",
+})
+-- Up here because the plaque's row is full once its buttons carry a count.
+_button("decorDetailPanel.picksQueueBtn", "decor.nameRow", 24, {
+    tooltip = { recipe = "DecorPicksQueue" }, binding = { text = "decor.picksQueueText" },
+    visible = "decor.showPicksQueue",
+})
+_button("decorDetailPanel.picksClearBtn", "decor.nameRow", 25, {
+    tooltip = false, text = "locale:DECOR_CLEAR_SELECTION", visible = "decor.showWall",
 })
 _button("decorNamePanel.backgroundBtn", "decor.nameRow", 30, {
     tooltip = false, text = "locale:DECOR_BACKGROUND_BTN", binding = { active = "decor.isBackgroundOpen" },
@@ -394,7 +422,7 @@ _button("decorNamePanel.fullViewBtn", "decor.nameRow", 40, {
     visible = "decor.showFacts",
 })
 _label("decorNamePanel.facts", "decor.factsRow", 10, {
-    font = "body", justifyV = "TOP", wrap = true, width = "fill", height = STAGE.FACTS_HEIGHT,
+    font = "body", role = "TextOnPicture", justifyV = "TOP", wrap = true, width = "fill", height = STAGE.FACTS_HEIGHT,
     binding = "decor.stage.facts",
 })
 _button("decorNamePanel.previousBtn", "decor.arrowsRow", 10, { tooltip = false, font = "heading", text = "<", width = 34, height = 60 })
@@ -466,6 +494,10 @@ _button("decorDetailPanel.cartBtn", "decor.actions", 10, {
     tooltip = { recipe = "CartAdd" }, font = "small", variant = "primary",
     binding = { text = "decor.stage.cartText", active = "decor.isOnShoppingList" },
 })
+_button("decorDetailPanel.wishBtn", "decor.actions", 15, {
+    tooltip = { recipe = "WishlistAdd" }, font = "small",
+    binding = { text = "decor.stage.wishText", active = "decor.isOnWishlist" },
+})
 _button("decorDetailPanel.favoriteBtn", "decor.actions", 20, {
     tooltip = { recipe = "DecorFavorite" }, font = "small",
     binding = { text = "decor.stage.favoriteText", active = "decor.picksAllFavorite" },
@@ -478,19 +510,6 @@ _button("decorDetailPanel.noteBtn", "decor.actions", 40, {
     visible = "decor.showPiecePlaque",
 })
 _spacer("decorPlaquePanel.actionSpacer", "decor.actions", 50, "fill")
-_button("decorDetailPanel.picksQueueBtn", "decor.actions", 60, {
-    tooltip = { recipe = "DecorPicksQueue" }, font = "small", binding = { text = "decor.picksQueueText" },
-    visible = "decor.showPicksQueue",
-})
-_button("decorDetailPanel.picksClearBtn", "decor.actions", 70, {
-    tooltip = false, font = "small", text = "locale:DECOR_CLEAR_SELECTION", visible = "decor.showWall",
-})
--- Find similar: the piece's own words become the filters, the closest fits first
--- (DECOR_FIND_SIMILAR).
-_button("decorDetailPanel.findSimilarBtn", "decor.actions", 80, {
-    tooltip = { recipe = "DecorFindSimilar" }, font = "small", text = "locale:DECOR_FIND_SIMILAR",
-    visible = "decor.showPiecePlaque",
-})
 _button("decorDetailPanel.linkBtn", "decor.actions", 90, {
     tooltip = { recipe = "DecorLink" }, font = "small", text = "locale:COMMON_LINK", visible = "decor.showPiecePlaque",
 })

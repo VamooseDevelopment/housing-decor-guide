@@ -142,24 +142,6 @@ local function _layoutCraftHistRow(row, ed, cc)
     row:SetHeight(24)
 end
 
-local function _layoutFarmHistRow(row, ed, cc)
-    HDG.UI.applyFontRole(row._labelFs, "body")
-    row._labelFs:ClearAllPoints()
-    row._labelFs:SetPoint("LEFT", row, "LEFT", 10, 0)
-    local exHex = HDG.Expansion.GetColorHex(ed.expansion)   -- lumber expansion brand color
-    local lname = (exHex or cc.accent) .. (ed.lumberName or "?") .. "|r"
-    local qty   = ed.sessionTotal > 0 and (" +" .. ed.sessionTotal) or ""
-    row._labelFs:SetText(lname .. cc.dim .. qty .. "|r")
-    local detail = {}
-    if ed.duration and ed.duration ~= "" then detail[#detail + 1] = ed.duration end
-    if ed.zone     and ed.zone     ~= "" then detail[#detail + 1] = ed.zone     end
-    if ed.character and ed.character ~= "" then detail[#detail + 1] = ed.character end
-    row._subFs:SetText(cc.dim .. table.concat(detail, "  ") .. "|r")
-    row._rightFs:SetText(cc.dim .. (ed.dateStr or "") .. "|r")
-    HDG.Theme:Register(row, "RowChrome", { selected = false })
-    row:SetHeight(24)
-end
-
 local function _layoutEmptyRow(row, ed, cc)
     HDG.UI.applyFontRole(row._labelFs, "small")
     row._labelFs:ClearAllPoints()
@@ -187,7 +169,6 @@ local _CONFIGURE_BY_KIND = {
     achieveRow           = _layoutAchieveRow,
     lumberAchieveRow     = _layoutLumberAchieveRow,
     craftHistRow         = _layoutCraftHistRow,
-    farmHistRow          = _layoutFarmHistRow,
     emptyRow             = _layoutEmptyRow,
 }
 
@@ -224,7 +205,6 @@ HDG.Rows:Register("dataRow", {
         if k == "lumberAchieveRow"    then return "la:" .. tostring(ed.id or "?") end
         -- craftHistRow: per-item-instance after qty expansion; idx disambiguates same-entry duplicates.
         if k == "craftHistRow"        then return "ch:" .. tostring(ed.idx or "?") end   -- idx disambiguates qty-expanded duplicates
-        if k == "farmHistRow"         then return "fh:" .. tostring(ed.id or "?") end   -- unique entry id (name+minute collides)
         if k == "emptyRow"            then return "er:" .. tostring(ed.label or "?") end
         return "?"
     end,

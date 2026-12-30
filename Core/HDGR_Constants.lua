@@ -39,7 +39,7 @@ HDG.Constants = {
     -- badge shares a 22px band with the fit verdict, and a real build priced in
     -- 11 currencies ran off the panel's right edge; the hover tooltip carries
     -- the full list, so the badge only needs enough to read as "a price".
-    BLUEPRINT_COST_BADGE_MAX = 3,
+    BLUEPRINT_COST_BADGE_MAX = 3,   -- currencies beside the verdict; with more they have a line of their own
     -- Library (design 2026-09-11): one table drives the chip widgets, the chip
     -- selectors and the controller clicks; likewise for the sortable columns.
     -- Column widths are the header-button widths AND the row anchors.
@@ -96,23 +96,12 @@ HDG.Constants = {
     -- Shopping tab header) instead of the red "?" placeholder.
     SHOPPING_LIST_ICON_ATLAS = "Perks-ShoppingCart",
 
+    -- What the Shopping List window's switcher calls the Wishlist, beside its "L1", "L2", ...
+    WISHLIST_ID = "wishlist",
+
     -- Default scheme name. SchemeConstants registers it; Theme:Initialize
     -- consumes it on first load. Config.scheme overrides at runtime.
     DEFAULT_SCHEME = "ColorblindSafe",
-
-    -- Professions that produce decor recipes. Alphabetical -- order drives chip visual order.
-    -- New professions appear in DecorDB -> append here.
-    DECOR_PROFESSIONS = {
-        "Alchemy",
-        "Blacksmithing",
-        "Cooking",
-        "Enchanting",
-        "Engineering",
-        "Inscription",
-        "Jewelcrafting",
-        "Leatherworking",
-        "Tailoring",
-    },
 
     -- ========================================================================
     -- Expansion / Profession / Lumber master tables. DATA ONLY -- consumers
@@ -720,9 +709,9 @@ HDG.Constants = {
     },
     DECOR_FILTER_BAR_COLUMNS = 6,   -- menu buttons to a row of the bar
 
-    -- The two ticks with a box of their own under the search: no menu lists "new", and
-    -- neither shows a chip, because the box says it.
-    DECOR_QUICK_TICKS = { "status:uncollected", "status:new" },
+    -- The ticks with a switch of their own under the search: no menu lists "new", and none
+    -- of them shows a chip, because the switch says it.
+    DECOR_QUICK_TICKS = { "status:uncollected", "status:new", "status:favorites" },
 
     -- The Color menu's squares: one RGB per FacetDB `color` value.
     DECOR_FILTER_SWATCHES = {
@@ -739,16 +728,42 @@ HDG.Constants = {
 
     -- The size every screen of the main window shares, so the window never changes
     -- under the player (sidebar, title and status bar come on top of it). A view
-    -- gives its spare room to a "fill" track. Goblin with TSM's six extra columns is
-    -- the one wider screen: its panel is GOBLIN_GRID.TSM_WIDTH.
+    -- gives its spare room to a "fill" track.
     SCREEN = { WIDTH = 972, HEIGHT = 701, PANEL_WIDTH = 964 },   -- PANEL_WIDTH: one panel across, inside the window's padding
-    -- Goblin rows hang off the % cell, its right edge this far from the row's left,
-    -- so they sit under the headers (whose Item Name column takes the spare width).
-    GOBLIN_GRID = { TSM_WIDTH = 1175, PCT_RIGHT = 900, PCT_RIGHT_TSM = 727 },
 
     -- The Decor screen's sizes: the list's column, the bar of filter menus over the
     -- picture, the plaque under it, and what stands in for them in Full view and in Pets
     -- (HDGR_Selectors_DecorStage.lua adds them up; LayoutConfig_Decor lays them out).
+    MAP_FAR = 3,   -- HDG.ZoneNameResolver:Closeness: on another continent, or not known
+
+    -- The Shopping List window: a box per vendor, drawn as rows of one list.
+    SHOP_TRIP = {
+        ROW_WIDTH = 463,                     -- a row beside the scrollbar, what words wrap to
+        HEAD = 46, ITEM = 44, GAP = 7,
+        BUY = 48, LISTS = 31, LIST_LINE = 25, LISTS_ACROSS = 2,
+        NOTE_LINE = 14, NOTE_PAD = 12, NOTE_SIDES = 24,
+        PIC_WIDTH = 35, PIC_HEIGHT = 33, PIC_GAP = 4, PIC_LEFT = 28, PIC_RIGHT = 8, PIC_PAD = 11,
+        EMPTY = 210,
+        PAYS_ACROSS = 3, PAY = 34,           -- the foot box: payments to a line, a line of them
+        FOOT = 59, FOOT_RULE = 9, FOOT_LINE = 16,   -- its frame and heading; the line above its words; one line of them
+        MIN_HEIGHT = 480,
+    },
+
+    -- The vendor sidebar: what stands over the items is one widget, in parts one under the
+    -- other; the items take what they need of the rest, and scroll past it.
+    VENDOR_SIDE = {
+        WIDTH = 344, TITLE = 28,
+        BODY = 404,                 -- the most under the title bar: 444 in all, as Blizzard's vendor window
+        SIDES = 10, HEAD = 46, ITEM = 48,
+        TOP = 9, FOOT = 8,          -- over a block's first part and under its last
+        BUTTON = 32,
+        PAY = 19, PAY_GAP = 7,      -- a payment's line, and the gap over the first
+        WORDS = 16, WORDS_GAP = 5,  -- a line of words under the button, and the gap over it
+        CHIP_LINE = 26, CHIP_GAP = 6, CHIP_PAD = 16,
+        SAID = 17, SAID_GAP = 8,    -- with nothing here: a line of words, and the gap under them
+        PICK = 30, PICK_GAP = 6,
+    },
+
     DECOR_STAGE = {
         LIST_WIDTH = 306,
         MODES_HEIGHT = 28,                   -- Decor | Pets, and room under it for the open filter's gold line
@@ -832,87 +847,314 @@ HDG.Constants = {
         recipe_exists = "auctionhouse-icon-favorite-off",
     },
 
-    -- Acquire-tab preset chips. SSoT for Selectors, LayoutConfig, Controller, and the reducer.
-    -- Single-select source axis; missingOnly is an orthogonal toggle that ANDs with any preset.
-    -- Row 1 is HOW you earn it; row 2 is WHAT YOU CAN JUST GO AND BUY. The two
-    -- rows are deliberately different questions -- the second exists because a
-    -- new player asking "what can I decorate with today" got no useful answer
-    -- from a list of achievement and reputation rewards (ReganB, 2026-08-14).
-    -- `row = 2` is read by the LayoutConfig chip generator; see acq.presetStrip2.
-    ACQ_PRESETS = {
-        { value = "achievement",  label = "Achieve"          },
-        { value = "reputation",   label = "Rep"              },
-        { value = "endeavor",     label = "Endeavor"         },
-        { value = "quest",        label = "Quest"            },
-        { value = "recipes",      label = "Recipes"          },  -- vendor-level: sells >=1 recipe
-        { value = "neighborhood", label = "Neighborhood",     row = 2 },
-        { value = "ungated",      label = "Gold, no unlocks", row = 2 },
+    -- The Shop by Vendor filter menus, in the bar's order; `id` is a VendorFilters group.
+    -- `wide` is for names that run long, `find` the words in a box that narrows the rows.
+    VENDOR_FILTER_MENUS = {
+        { id = "zone",   label = "DECOR_FG_ZONE",    wide = true, find = "DECOR_FM_FIND_ZONE" },
+        { id = "exp",    label = "DECOR_FG_EXP" },
+        { id = "side",   label = "DECOR_FG_FACTION" },
+        { id = "source", label = "DECOR_FG_SOURCE" },
+        { id = "rep",    label = "DECOR_FG_REP",     wide = true },
+        { id = "price",  label = "DECOR_FG_PRICE",   wide = true },
     },
 
-    -- Recipe Sources preset chips: single-select (UI_SET_TRANSIENT preset). The tab
-    -- opens on "all", no filter on (Vamoose, 2026-10-26; the mockup opened on Not
-    -- learned). `key` names the label's Locale string.
-    RS_PRESETS = {
-        { value = "all",       key = "RS_PRESET_ALL"       },
-        { value = "unlearned", key = "RS_PRESET_UNLEARNED" },
-        { value = "trainer",   key = "RS_PRESET_TRAINER"   },
-        { value = "vendor",    key = "RS_PRESET_VENDOR"    },
-        { value = "other",     key = "RS_PRESET_OTHER"     },
-        { value = "rep",       key = "RS_PRESET_REP"       },
+    -- The Shop by Vendor screen's own sizes; the list's column, the bar and the headings are
+    -- DECOR_STAGE's.
+    VENDOR_STAGE = {
+        PICK = 190, PICK_FOLDED = 64,    -- the box along the foot, its frame included; folded to one line
+        MAP_WIDTH = 213, PICTURE = 142,  -- in it: the zone map, the picked piece
+        CELL = 115, CELL_HEIGHT = 134,   -- a picture of the goods with its name, five across
+        ROW = 27,                        -- a line of the goods' list; a recipe among the pictures
+        PRICE_WIDTH = 270,               -- the longest price a line gives
+        ZONE_WIDTH = 140,                -- the longest zone beside a vendor's name
+        NOTE_BOX = 52,                   -- the box a note is written in
+        UNLOCKS = 2,                     -- unlock lines beside the picked piece
     },
-    -- Decor Quests presets, in strip order (the mockup's); each shows its count.
-    -- "done" is the warband's (any character finished the decor quest); "here" is
-    -- the one chip that reads only this character.
-    DQ_PRESETS = {
-        { value = "todo",     key = "DQ_PRESET_TODO"     },
-        { value = "progress", key = "DQ_PRESET_PROGRESS" },
-        { value = "here",     key = "DQ_PRESET_HERE"     },
-        { value = "done",     key = "DQ_PRESET_DONE"     },
-        { value = "all",      key = "DQ_PRESET_ALL"      },
+
+    -- The Styles tab's browse page and an opened set.
+    STYLE_TABS = { "all", "mine", "concept", "collection" },
+    STYLE_SHELVES = {
+        PAD = 10, GAP = 8,               -- round the shelves; between two cards
+        HEADING = 34, SUBHEADING = 30,   -- a shelf's name; one of the player's own categories
+        EMPTY = 54,                      -- the line that stands in for an empty shelf
+        ROOM = 176, SMALL = 140,         -- a Room Concept's card; every other
+        ROOMS = 4, SMALLS = 6,           -- of each across
+        CAPTION = 40, DAY_CAPTION = 100,
+        PICTURE = 100,                   -- of a small card, over its caption
+        YOURS = 5,                       -- of the player's own on the All tab, before "Show all"
+        PICTURES = 4,                    -- of the decor in a set, on its card
+        FIND = 3,                        -- letters typed before the search looks at the decor too
     },
-    -- Reputations presets, in strip order (the mockup's); each shows its count.
-    -- buy: something behind the rep is buyable now and not had; earn: a gate this
-    -- character can still reach; done: everything behind it collected or known.
-    REP_PRESETS = {
-        { value = "all",  key = "REP_PRESET_ALL"  },
-        { value = "buy",  key = "REP_PRESET_BUY"  },
-        { value = "earn", key = "REP_PRESET_EARN" },
-        { value = "done", key = "REP_PRESET_DONE" },
+    STYLE_STAGE = {
+        PICK = 190,                      -- the box along the foot, as Shop by Vendor's
+        BANNER = 158,                    -- the scene behind the name
+        HEAD = 162,                      -- the name and the description, to under the scene: the first row starts a gap below
+        CELL = 115, CELL_HEIGHT = 134,   -- a picture of the decor with its name, five across
+        PICTURE = 142, UNLOCKS = 3,      -- in the box: the picture; lines on how to get it
+    },
+
+    -- The Recipe Sources filter menus, in the bar's order; `id` is a RecipeFilters group.
+    RS_FILTER_MENUS = {
+        { id = "prof", label = "REC_HEAD_PROF" },
+        { id = "exp",  label = "DECOR_FG_EXP" },
+        { id = "src",  label = "DECOR_FG_SOURCE" },
+        { id = "zone", label = "DECOR_FG_ZONE",  wide = true, find = "DECOR_FM_FIND_ZONE" },
+        { id = "rep",  label = "DECOR_FG_REP",   wide = true },
+        { id = "cur",  label = "DECOR_FG_PRICE", wide = true },
+    },
+    -- A map pin's drop and what stands on it: Blizzard's bag for a decor vendor, HDG's book for
+    -- where a recipe is learned; a quest's own drop, and its mark (housingdecorguide-tools/art).
+    MAP_PIN = {
+        DROP       = "Interface\\AddOns\\HousingDecorGuide\\textures\\hdg_vendorpin.tga",
+        BAG_ATLAS  = "housing-decor-vendor_32",
+        BOOK       = "Interface\\AddOns\\HousingDecorGuide\\textures\\hdg_recipebook.tga",
+        QUEST_DROP = "Interface\\AddOns\\HousingDecorGuide\\textures\\hdg_questpin.tga",
+        QUEST_MARK = "Interface\\AddOns\\HousingDecorGuide\\textures\\hdg_questmark.tga",
+    },
+    -- The Recipe Sources screen's own sizes; the list's column and the bar are DECOR_STAGE's.
+    RECIPE_STAGE = {
+        FRAME = 6,                        -- of the carved frame round the right side
+        HEADER = 27, ROW = 24,            -- of the list: a profession or a zone; a recipe or a teacher
+        HOW_WIDTH = 130,                  -- the longest thing said beside a recipe's name
+        -- A recipe: its picture, standing on the floor of a room, and its reagents.
+        BOARD_LEFT = 27, BOARD_TOP = 92, BOARD_WIDTH = 356,
+        BOARD_FOOT = 26,                  -- from the picture's foot to the box under it
+        FLOOR = 72,                       -- from the line where the wall meets the floor to that box
+        NEEDS_WIDTH = 236, NEEDS_TOP = 60, NEED_ROW = 26,
+        -- The box along the foot: PICK_PAD is all that is round its words.
+        PICK_PAD = 41, PICK_FOLDED = 64, PICK_BODY = 149, PICK_MOST = 300,
+        MAP_WIDTH = 213, PICTURE = 142,
+        TEXT_WIDTH = 353, TEXT_WIDTH_NO_MAP = 580,   -- its words beside the map; without one
+        PICK_HEAD = 26, PLACE = 24, LINE = 18, PICK_FOOT = 34,
+        -- A teacher's pictures: how many across and how high for that many recipes or fewer.
+        TILES = { { most = 1, across = 1, width = 300, height = 290 }, { most = 2, across = 2, width = 296, height = 290 },
+                  { most = 3, across = 3, width = 198, height = 230 }, { most = 4, across = 2, width = 296, height = 290 },
+                  { most = 6, across = 3, width = 198, height = 230 }, { most = 8, across = 4, width = 147, height = 230 },
+                  { most = math.huge, across = 5, width = 115, height = 134 } },
+    },
+    -- Goblin's filter menus, in the bar's order; `id` is a GoblinFilters group.
+    GOBLIN_FILTER_MENUS = {
+        { id = "prof", label = "REC_HEAD_PROF", width = 200 },
+        { id = "exp",  label = "DECOR_FG_EXP",  width = 345 },
+        { id = "by",   label = "REC_FM_BY",     width = 235 },
+        { id = "q",    label = "GOB_FM_QUEUE",  width = 200 },
+        { id = "ah",   label = "GOB_FM_AH",     width = 200 },
+    },
+    -- Goblin's table, from the left. `field`: what a row answers. `width`, and `tight` beside
+    -- TSM's six, which show only while TSM has the prices. `isText`: sorts from A, or from the
+    -- least, on its first click, and stands at the left of its column.
+    GOBLIN_COLUMNS = {
+        { id = "name",       field = "name",         label = "GOB_COL_NAME",    width = 314, tight = 198, isText = true },
+        { id = "lumber",     field = "lumberNeed",   label = "GOB_COL_LUMBER",  width = 142, tight = 116, isText = true },
+        { id = "perLum",     field = "lumberValue",  label = "GOB_COL_PER",     width = 82,  tight = 56 },
+        { id = "cost",       field = "materialCost", label = "GOB_COL_COST",    width = 84,  tight = 57 },
+        { id = "sell",       field = "sellPrice",    label = "GOB_COL_SELL",    width = 86,  tight = 59 },
+        { id = "profit",     field = "profit",       label = "GOB_COL_PROFIT",  width = 92,  tight = 60 },
+        { id = "pct",        field = "margin",       label = "GOB_COL_MARGIN",  width = 72,  tight = 44 },
+        { id = "ahQty",      field = "ahQty",        label = "GOB_COL_LISTED",  width = 70,  tight = 42 },
+        { id = "tsmMin",     field = "tsmMin",       label = "GOB_COL_SERVER",  tight = 66, isTSM = true },
+        { id = "tsmMarket",  field = "tsmMarket",    label = "GOB_COL_MARKET",  tight = 54, isTSM = true },
+        { id = "tsmRegion",  field = "tsmRegion",    label = "GOB_COL_REGION",  tight = 54, isTSM = true },
+        { id = "tsmPct",     field = "tsmPct",       label = "GOB_COL_REGION_MARGIN", tight = 52, isTSM = true },
+        { id = "saleRate",   field = "saleRate",     label = "GOB_COL_RATE",    tight = 41, isTSM = true },
+        { id = "soldPerDay", field = "soldPerDay",   label = "GOB_COL_DAY",     tight = 43, isTSM = true },
+    },
+    -- The Goblin screen's own sizes. ROOM is what the window's rows share, their gaps still in it.
+    GOBLIN_STAGE = {
+        ROOM = 693, GAP = 4, PAD = 8,
+        HEAD = 99, CHIPS = 24,               -- the search and the menus; the line of chips under the ticks
+        FINDER_WIDTH = 290, HEAD_GAP = 27,
+        TABLE_TOP = 3, LABELS = 34, LABELS_TSM = 47, ROW = 28, TABLE_WIDTH = 942,
+        CELL_PAD = 7, PICTURE = 28, PROF_ICON = 16,
+        BOX = 180, BOX_TOP = 2,              -- the opened decor's box, before it takes what is over a whole row
+        BOX_PICTURE = 176, BOX_SUM = 372, MATERIAL = 20,
+        CHIPS_WIDTH = 200, CHIP_LETTER = 5.5, CHIP_PAD = 16,   -- the chips' one line, and about how wide a chip is
+        FEW_LISTED = 5,                      -- fewer than this many on the Auction House is "1 to 4"
+    },
+    -- The Optimizer's table, from the left, by what is planned for: as GOBLIN_COLUMNS.
+    OPTIMIZER_COLUMNS = {
+        profit = {
+            { id = "name",   field = "name",      label = "OPT_COL_NAME",   width = 220, isText = true },
+            { id = "maker",  field = "makerName", label = "OPT_COL_MAKER",  width = 78,  isText = true },
+            { id = "make",   field = "crafts",    label = "OPT_COL_MAKE",   width = 40 },
+            { id = "lumber", field = "lumber",    label = "OPT_COL_LUMBER", width = 106 },
+            { id = "sell",   field = "sells",     label = "OPT_COL_SELL",   width = 67 },
+            { id = "buy",    field = "buys",      label = "OPT_COL_BUY",    width = 51 },
+            { id = "profit", field = "profit",    label = "OPT_COL_PROFIT", width = 70 },
+        },
+        collection = {
+            { id = "name",   field = "name",      label = "OPT_COL_NAME",   width = 318, isText = true },
+            { id = "maker",  field = "makerName", label = "OPT_COL_MAKER",  width = 120, isText = true },
+            { id = "lumber", field = "lumber",    label = "OPT_COL_LUMBER", width = 110 },
+            { id = "buy",    field = "buys",      label = "OPT_COL_BUY",    width = 84 },
+        },
+    },
+    -- The Warehouse's lumber table, from the left.
+    LUMBER_COLUMNS = {
+        { id = "name",      label = "WARE_COL_LUMBER",    width = 124, isText = true },
+        { id = "expansion", label = "WARE_COL_EXPANSION", width = 158, isText = true },
+        { id = "bag",       label = "WARE_COL_BAGS",      width = 52 },
+        { id = "bank",      label = "WARE_COL_BANK",      width = 52 },
+        { id = "warband",   label = "WARE_COL_WARBAND",   width = 72 },
+        { id = "stock",     label = "WARE_COL_STOCK",     width = 66 },
+        { id = "others",    label = "WARE_COL_OTHERS",    width = 86 },
+        { id = "queue",     label = "WARE_COL_QUEUE",     width = 66 },
+        { id = "needs",     label = "WARE_COL_NEEDS",     width = 176 },
+        { id = "harvest",   label = "WARE_COL_HARVEST",   width = 88 },
+    },
+    -- The menus over its materials (HDG.WarehouseFilters says what a tick means).
+    WAREHOUSE_FILTER_MENUS = {
+        { id = "prof", label = "REC_HEAD_PROF", width = 225 },
+        { id = "exp",  label = "DECOR_FG_EXP",  width = 345 },
+    },
+    WAREHOUSE_SOURCES = { "Gathering", "Crafted", "Vendor", "Drop", "Other" },   -- the list's headings, in order
+    WAREHOUSE_STAGE = {
+        ROW = 29, ICON = 22, BAR = 9, BAR_COUNT = 66,       -- the lumber table
+        HISTORY = 21,
+        SECTION = 25, MATERIAL = 28, MATERIAL_ICON = 21, PLACE = 15,   -- PLACE: the bag, bank and Warband marks
+        PAGE_ICON = 58, BOXES = 122, LINE = 20,
+        LUMBER_TILE = { across = 5, width = 94, height = 97 },
+        TILES = { { most = 6, across = 3, width = 194, height = 200 }, { most = math.huge, across = 5, width = 114, height = 114 } },
+    },
+    GATHERING_PROFESSIONS = { Herbalism = true, Mining = true, Skinning = true },
+    OTHER_PROFESSION_ATLASES = { [356] = "Mobile-Fishing", [794] = "Mobile-Archeology" },   -- by skill line; Blizzard's spelling
+    ALTS_STAGE = {
+        CHARACTER = 48, PROF_ICON = 17,                     -- the list
+        NAME = 130, CELL = 42, HEAD = 26, ROW = 33, ROW_TALL = 46, GRID_ICON = 19, LINES = 13,   -- the grid; LINES: from a cell's count to its skill
+        TONES = { all = "semantic.success", can = "semantic.accent", low = "semantic.error" }, WASH = 0.42,   -- a cell's colour and how strong
+        FIRST = "Inscription",
+        TILES = { all = { across = 7, width = 80, height = 88 },
+                  { most = 6, across = 3, width = 192, height = 152 }, { most = 12, across = 5, width = 113, height = 152 },
+                  { most = math.huge, across = 7, width = 80, height = 100 } },
+    },
+    OPTIMIZER_STAGE = {
+        ROW = 28, REST = 25, LUMBER = 26, LUMBER_ICON = 20, LUMBER_NAME = 94, LUMBER_COUNT = 66, LUMBER_BAR = 9,
+        MATERIALS = 176, MATERIAL_WIDTH = 292, MATERIAL = 24, MATERIAL_GAP = 22,   -- the box along the foot, and one of its two columns
+        BOX = 224, BOX_PICTURE = 138, BOX_WORDS = 258, FIGURE = 15, NEED = 22,     -- the same, for the opened decor
+        NUMBER = 44, NUMBER_MOST = { cap = 999, smooth = 99 },
+    },
+    -- The Recipes filter menus, in the bar's order; `id` is a CraftFilters group.
+    CRAFT_FILTER_MENUS = {
+        { id = "prof", label = "REC_HEAD_PROF" },
+        { id = "exp",  label = "DECOR_FG_EXP", wide = true },
+        { id = "by",   label = "REC_FM_BY" },
+        { id = "mat",  label = "REC_MATERIALS" },
+        { id = "own",  label = "REC_FM_DECOR" },
+    },
+    CRAFT_GROUPS = { "profession", "materials", "expansion" },   -- what the recipe list goes by
+    CRAFT_MAX = 999,                      -- of one recipe
+    -- The Recipes screen's own sizes. ROOM and BAR_GAP are the grid's, as QUEST_STAGE's.
+    CRAFT_STAGE = {
+        HEADER = 27, ROW = 42, ROW_ALL = 44,   -- of the list
+        PICTURE = 36, NAME_LONG = 34,     -- a row's picture; a name past this many letters is written smaller
+        ROOM = 681, BAR_GAP = 4,
+        BOARD_LEFT = 27, BOARD_TOP = 104, BOARD_WIDTH = 356, BOARD_FOOT = 26, FLOOR = 72,
+        -- The materials box: BOX_PAD is all that is round its list.
+        BOX_WIDTH = 248, BOX_TOP = 58, BOX_RIGHT = 20, BOX_GAP = 7,
+        BOX_HEAD = 66, BOX_BUY = 24, BOX_ACTS = 32, BOX_PAD = 17,
+        REAGENT = 26, PART = 23, PART_INDENT = 13, PART_DEEPEST = 3, KEPT = 17,
+        -- The queue's materials, two across, each group a block of its own: BAND_GAP stands over
+        -- every heading but the first.
+        MATERIAL = 46, MATERIAL_WIDTH = 296, MATERIAL_GAP = 14, BAND = 27, BAND_GAP = 14,
+        -- The box along the foot: the queue as pictures; the craft it is about.
+        FOOT_PAD = 26, FOOT_HEAD = 24, FOOT_CRAFT = 84, FOOT_ONE = 50, FOOT_LINE = 16, FOOT_TEXT = 420,
+        TILE = 95, TILE_MANY = 54, TILE_GAP = 6, TILE_SHAPE = 0.84, TILES_WIDTH = 594, TILES_FEW = 9,   -- TILE_MANY: nine whole ones between the two arrows
+    },
+    -- The light in a recipe's workshop, by its profession.
+    CRAFT_LIGHT = {
+        Alchemy        = { r = 0.31, g = 0.54, b = 0.36 }, Blacksmithing  = { r = 0.65, g = 0.34, b = 0.16 },
+        Cooking        = { r = 0.65, g = 0.42, b = 0.17 }, Enchanting     = { r = 0.44, g = 0.35, b = 0.66 },
+        Engineering    = { r = 0.57, g = 0.49, b = 0.24 }, Inscription    = { r = 0.29, g = 0.45, b = 0.60 },
+        Jewelcrafting  = { r = 0.59, g = 0.27, b = 0.39 }, Leatherworking = { r = 0.58, g = 0.40, b = 0.25 },
+        Tailoring      = { r = 0.42, g = 0.35, b = 0.60 },
+    },
+    -- The light in a recipe's room, by its profession.
+    RS_ROOM_LIGHT = {
+        Alchemy        = { r = 0.25, g = 0.42, b = 0.29 }, Blacksmithing = { r = 0.54, g = 0.29, b = 0.14 },
+        Cooking        = { r = 0.54, g = 0.35, b = 0.15 }, Enchanting    = { r = 0.36, g = 0.29, b = 0.53 },
+        Engineering    = { r = 0.48, g = 0.42, b = 0.20 }, Inscription   = { r = 0.25, g = 0.37, b = 0.49 },
+        Jewelcrafting  = { r = 0.49, g = 0.23, b = 0.32 }, Leatherworking = { r = 0.48, g = 0.33, b = 0.20 },
+        Tailoring      = { r = 0.35, g = 0.29, b = 0.49 },
+    },
+    -- Decor Quests' filter menus, in the bar's order (HDG.QuestFilters says what a tick means).
+    -- `head`: a line over the menu's values.
+    DQ_FILTER_MENUS = {
+        { id = "st",   label = "DQ_FM_PROGRESS", wide = true },
+        { id = "exp",  label = "DECOR_FG_EXP" },
+        { id = "zone", label = "DECOR_FG_ZONE", wide = true, find = "DECOR_FM_FIND_ZONE", head = "DQ_FM_ZONE_HEAD" },
+        { id = "kind", label = "DQ_HEAD_KIND" },
+        { id = "left", label = "DQ_FM_LEFT" },
+        { id = "who",  label = "DQ_FM_WHO", wide = true },
+    },
+    QUEST_STAGE = {
+        -- The picture: beside the quests box; alone, for a decor of one quest.
+        BOARD = { left = 24, width = 320 }, BOARD_ALONE = { left = 130, width = 390 },
+        -- A chain's decor, on the picture's side. MANY: four or more.
+        TILES_WIDTH = 324, TILES_TOP = 92, TILES_FOOT = 10, TILE_GAP = 5, TILES_GUTTER = 14,
+        TILE_MIN = 124, TILE_MOST = 230, TILE_MOST_MANY = 190,
+        -- The quests box. ROOM is what the grid's rows share, their gaps taken out, with the filter
+        -- bar shut (test_quest_screen_builds holds it to the laid out screen); BAR_GAP the one more the bar brings.
+        ROOM = 681, BAR_GAP = 4,
+        BOX_WIDTH = 286, BOX_TOP = 46, BOX_RIGHT = 12, BOX_GAP = 6,
+        BOX_PAD = 52, BOX_PROGRESS = 8,   -- all that is round its list; the progress bar's line
+        STEP = 25, STEP_TWO = 40, ZONE = 21, ANY = 19, FOLD = 23, CHAPTER = 27, CHARACTER = 26, NOTE = 36,
+        FEW = 7,                          -- with fewer quests than this each names its giver
+        SHOWN_AFTER = 9, FOLD_MIN = 4,    -- how far past the current quest it lists; the fewest worth folding
+        REWARDS = 3,                      -- decor icons beside a quest
+        -- The box along the foot: PICK_PAD is all that is round its words (as RECIPE_STAGE's).
+        PICK_PAD = 41, PICK_FOLDED = 64, PICK_BODY = 149, PICK_MOST = 230,
+        TEXT_WIDTH = 353, TEXT_WIDTH_NO_MAP = 580,
+        PICK_HEAD = 26, PICK_QUEST = 22, PICK_FOOT = 34, LINE = 16,
+    },
+    -- The light in a quest decor's room, by its expansion.
+    DQ_ROOM_LIGHT = {
+        ["Midnight"]               = { r = 0.36, g = 0.29, b = 0.53 }, ["The War Within"]       = { r = 0.54, g = 0.35, b = 0.15 },
+        ["Dragonflight"]           = { r = 0.18, g = 0.37, b = 0.49 }, ["Shadowlands"]          = { r = 0.31, g = 0.35, b = 0.53 },
+        ["Battle for Azeroth"]     = { r = 0.48, g = 0.42, b = 0.20 }, ["Legion"]               = { r = 0.25, g = 0.42, b = 0.29 },
+        ["Warlords of Draenor"]    = { r = 0.54, g = 0.29, b = 0.14 }, ["Mists of Pandaria"]    = { r = 0.25, g = 0.42, b = 0.35 },
+        ["Cataclysm"]              = { r = 0.54, g = 0.23, b = 0.14 }, ["Wrath of the Lich King"] = { r = 0.25, g = 0.42, b = 0.54 },
+        ["The Burning Crusade"]    = { r = 0.36, g = 0.42, b = 0.18 }, ["Classic"]              = { r = 0.42, g = 0.33, b = 0.20 },
+        ["?"]                      = { r = 0.42, g = 0.33, b = 0.20 },
+    },
+    -- Reputations' filter menus along the top, as DQ_FILTER_MENUS.
+    REP_FILTER_MENUS = {
+        { id = "exp",   label = "DECOR_FG_EXP" },
+        { id = "zone",  label = "DECOR_FG_ZONE", wide = true, find = "DECOR_FM_FIND_ZONE" },
+        { id = "kind",  label = "DECOR_FM_TYPE" },
+        { id = "gives", label = "REP_FM_SELLS" },
+        { id = "own",   label = "REP_FM_COLLECTED" },
+    },
+    -- What its list can be grouped by, in the menu's order; the first is what it opens on.
+    REP_GROUPS = { "progress", "exp", "zone" },
+    -- Its sizes: the frame, the map and the list's headings are RECIPE_STAGE's.
+    REP_STAGE = {
+        ROW = 42, PICTURE = 36, NAME_LONG = 30,
+        BOARD = { left = 24, width = 314 },
+        -- The standing box. ROOM and BAR_GAP as QUEST_STAGE's.
+        ROOM = 681, BAR_GAP = 4,
+        BOX_WIDTH = 286, BOX_TOP = 58, BOX_RIGHT = 18, BOX_GAP = 6,
+        BOX_PAD = 59, BOX_WATCH = 31, BOX_NOTE = 22,   -- all that is round its ladder; the experience bar's line; why there is no standing
+        -- The ladder: a rung and the room under its last line; what it gives by name, or as
+        -- pictures: the biggest size of TILES every rung's pictures fit at.
+        RUNG = 25, RUNG_GAP = 9, MARKER = 22, LINE_WIDTH = 3, LEFT = 28,
+        ITEM = 42, ITEM_PICTURE = 32,
+        -- A recipe says so under its name: a line of the name, that line, the room round them, and
+        -- the width a name has at the least (beside a long word for Buy).
+        ITEM_LINE = 13, ITEM_WHAT = 14, ITEM_PAD = 8, ITEM_NAME = 140, BOOK = 13, TILE_BOOK = 16,
+        TILES = { 76, 64, 56, 48, 42, 36 }, TILE_GAP = 5, TILES_WIDTH = 234,
+        -- The box along the foot: PICK_PAD is all that is round its words (as RECIPE_STAGE's).
+        PICK_PAD = 41, PICK_FOLDED = 64, PICK_BODY = 149, PICK_MOST = 230,
+        TEXT_WIDTH = 340, TEXT_WIDTH_NO_MAP = 567, PICK_HEAD = 26, PICK_FOOT = 34, LINE = 18, VENDOR = 24,
     },
     -- A step another character of the warband did: the quest log's own "warband completed" mark.
     DQ_WARBAND_ICON = "|A:warband-completed-icon:14:14|a",   -- 14: a touch over the 12 px check (owner)
-    DQ_WHOLE_ZONE_STEPS = 25,   -- a line longer than this is a zone's whole storyline (the detail says so)
-    -- The detail's wrapped lines (Bold B, owner 10-30): the widths its selectors measure them at
-    -- (HDG.TextMeasure) and the heights its rows give each line. A detail row is about 430 px wide
-    -- in its 480 px column (the panel's padding, the list's inset, the scrollbar). step: a ladder
-    -- step's who line, from its title column (46), short of the row's edge, and a lone quest's,
-    -- from 8, short of its Wpt; next: the Next block's text, inside the box and its padding (10)
-    -- each side; way: the block's button (84) and the gap before it; stepOf: "step 12 of 61"
-    -- beside Next. The rows set these widths on the text, so it wraps where it was measured.
-    DQ_DETAIL_TEXT = { step = 370, next = 410, way = 90, stepOf = 84, body = 15, subheading = 18 },
+    DQ_WHOLE_ZONE_STEPS = 25,   -- a line longer than this is a zone's whole storyline (the foot of the screen says so)
     -- The Quest Tracker: its header's X, settings cog and arrow and the gap before each (the LayoutConfig's;
     -- the selectors measure the title past them), headPad the header's height over its title's
     -- lines, and the rule row under a step, the line ruleAt down its ruleH.
     DQ_TRACKER = { closeW = 24, cogW = 20, arrowW = 20, gap = 4, headPad = 10, ruleH = 9, ruleAt = 6 },
-    DQ_ZONE_MORE_MAX = 4,
-    DQ_STEP_SEARCH_MIN = 3,     -- Decor Quests search: the letters before it looks in step names too       -- the Quest Tracker's Collected! card: the decor quests starting in its zone it names (Bold C)
+    DQ_STEP_SEARCH_MIN = 3,     -- Decor Quests search: the letters before it looks in step names too
     DQ_CLASS_ID_MAX = 13,       -- the highest classID (Evoker): a class gate holding most of 1..13 names the rest
-    -- Recipe Sources filter axes, in tag order: the session.ui.recipeSources set each
-    -- reads, its tag's Locale format, and (dropdown axes) the "All X" menu entry.
-    -- Profession's menu is the Recipes tab's own (recipes.professionMenuItems).
-    -- Selectors, LayoutConfig and the controller all generate from this list.
-    RS_FILTER_AXES = {
-        { axis = "prof", set = "profFilter", tag = "RS_TAG_PROF" },
-        { axis = "exp",  set = "expFilter",  tag = "RS_TAG_EXP",  all = "RS_ALL_EXPANSIONS", head = "RS_HEAD_EXP" },
-        { axis = "src",  set = "srcFilter",  tag = "RS_TAG_SRC",  all = "RS_ALL_SOURCES",    head = "RS_HEAD_SRC" },
-        { axis = "zone", set = "zoneFilter", tag = "RS_TAG_ZONE", all = "RS_ALL_ZONES",      head = "RS_HEAD_ZONE" },
-        { axis = "rep",  set = "repFilter",  tag = "RS_TAG_REP",  all = "RS_ALL_REPS",       head = "RS_HEAD_REP" },
-        { axis = "cur",  set = "curFilter",  tag = "RS_TAG_CUR",  all = "RS_ALL_CURRENCIES", head = "RS_HEAD_CUR" },
-    },
-
-    -- ACQ_SOURCES (Advanced Filters > Source dropdown) is DERIVED from SOURCE_KINDS.
-    -- See "Acquisition source-filter options" near the bottom of this file.
-
     -- Views that show the catalog refresh badge and trigger a re-sweep on visit.
     -- NOTE: the INITIAL catalog load is not gated by this set -- it runs on the
     -- first main-window open. View-gating the load left session.catalog.status "idle"
@@ -988,54 +1230,49 @@ HDG.Constants = {
         { view = "config",       label = "Config" },
     },
 
-    -- Sidebar nav tree (flat, always-expanded). Generated by LayoutConfig_Nav + wired by Controller_Nav.
-    -- Node kinds: home | parent | header | launcher | config | divider.
+    -- The sidebar: headings and the pages under them (nav.tree + Controller_Nav).
+    -- A heading with a `view` opens it; one with only a collapseKey (Tools) just folds.
     -- Child leaf kinds: mode-leaf (dispatches an action, activePath drives highlight) | view-leaf (plain view switch).
     NAV_TREE = {
         -- Blueprints is sub-nav UNDER House, the headline housing feature.
         -- test_nav_tree cross-checks every nav view against TABS, so this child
         -- and the TABS entry above travel together.
-        { kind = "home",   view = "houseTab", label = "House", icon = "housing-map-plot-player-house", children = {
+        { view = "houseTab", label = "House", icon = "housing-map-plot-player-house", children = {
             { label = "Blueprints", view = "projectsBlueprints" },
         }},
-        { kind = "divider" },
-        { kind = "parent", view = "decor",    label = "Decor", icon = "house-decor-budget-icon" },
-        { kind = "parent", view = "acquisition", label = "Acquire", icon = "housing-decor-vendor_32", children = {
+        { view = "decor",    label = "Decor", icon = "house-decor-budget-icon" },
+        { view = "acquisition", label = "Acquire", icon = "housing-decor-vendor_32", children = {
             { label = "Shop by Vendor", view = "acquisition" },
             { label = "Decor Quests",   view = "decorQuests" },
             { label = "Reputations",    view = "reputations" },
         }},
-        { kind = "parent", view = "recipes", label = "Crafting", icon = "Professions-Crafting-Orders-Icon", children = {
+        { view = "recipes", label = "Crafting", icon = "Professions-Crafting-Orders-Icon", children = {
             { label = "Recipes",   view = "recipes" },
             { label = "Recipe Sources", view = "recipeSources" },
             { label = "Warehouse", view = "warehouse" },
             { label = "Alts",      view = "alts" },
         }},
-        { kind = "parent", view = "mogul", label = "Mogul", icon = "housing-map-deed", children = {
+        { view = "mogul", label = "Mogul", icon = "housing-map-deed", children = {
             { label = "Goblin",    action = "MOGUL_SET_SUBVIEW", payload = { subView = "goblin" }, activePath = "session.ui.mogul.subView", activeValue = "goblin" },
             { label = "Optimizer", action = "MOGUL_SET_SUBVIEW", payload = { subView = "mogul"  }, activePath = "session.ui.mogul.subView", activeValue = "mogul"  },
         }},
-        { kind = "parent", view = "styles",   label = "Styles", icon = "catalog-palette-icon", children = {
-            { label = "Browse",        action = "STYLES_SET_VIEW", payload = { view = "landing"  }, activePath = "session.ui.styles.view", activeValue = "landing"  },
+        { view = "styles",   label = "Styles", icon = "catalog-palette-icon", children = {
+            { label = "Browse",        action = "STYLES_SET_VIEW", payload = { view = "landing"  }, activePath = "session.ui.styles.view", activeValue = "landing", activeAlso = "detail" },
             { label = "Style Curator", action = "STYLES_SET_VIEW", payload = { view = "curator"  }, activePath = "session.ui.styles.view", activeValue = "curator"  },
             { label = "Smart Sets",    action = "STYLES_SET_VIEW", payload = { view = "smartset" }, activePath = "session.ui.styles.view", activeValue = "smartset" },
         }},
-        { kind = "parent", view = "projectsLanding", label = "Projects",
-          icon = "decor-ability-layoutmode-default", iconActive = "decor-ability-layoutmode-active",
-          iconPressed = "decor-ability-layoutmode-pressed", children = {
+        { view = "projectsLanding", label = "Projects",
+          icon = "decor-ability-layoutmode-active", children = {
             { label = "Architect", view = "projectsArchitect" },
             { label = "Layouts",   view = "projectsLayouts" },
             { label = "Move Planner", view = "removalist" },
         }},
-        { kind = "divider" },
-        -- Tools: a collapsible group (like the hubs above) but with NO navigable
-        -- view -- collapseKey "tools" backs its collapse state; noNavigate -> the
-        -- row has no view, so clicking anywhere on it folds the group (the chevron
-        -- does the same on every group row). Children are launcher (dispatch-only)
+        -- Tools has no screen of its own: collapseKey "tools" backs its collapse state,
+        -- and noNavigate makes a click anywhere on the row fold it (as the arrow does
+        -- on every heading). Children are launcher (dispatch-only)
         -- + config view-switches + the debug-gated row.
-        { kind = "parent", collapseKey = "tools", noNavigate = true, label = "Tools",
-          icon = "decor-controls-inspect-default", iconActive = "decor-controls-inspect-active",
-          iconPressed = "decor-controls-inspect-pressed", children = {
+        { collapseKey = "tools", noNavigate = true, label = "Tools",
+          icon = "decor-controls-inspect-active", children = {
             -- Order (owner, 2026-12-01): Config, Import, Export, Your Data, then the
             -- floating windows' launchers.
             { label = "Config",    view = "config" },
@@ -1065,10 +1302,6 @@ HDG.Constants = {
         CONFIG_SET          = "HDGR_CONFIG_SET",
         CONFIG_SCALE_STEP   = "HDGR_CONFIG_SCALE_STEP",   -- payload: { direction = "inc"|"dec" }
         CONFIG_OPEN_SECTION = "HDGR_CONFIG_OPEN_SECTION", -- payload: { section }; the Config tab at that settings section (a window's settings cog)
-        -- PROFILE_SWITCH triggers a wildcard invalidate (re-keys every Config:Get value).
-        PROFILE_CREATE      = "HDGR_PROFILE_CREATE",
-        PROFILE_SWITCH      = "HDGR_PROFILE_SWITCH",
-        PROFILE_DELETE      = "HDGR_PROFILE_DELETE",
         HARD_RESET          = "HDGR_HARD_RESET",
         COLLECTION_RESET    = "HDGR_COLLECTION_RESET",    -- wipes ownedDecorIDs; triggers fresh sweep
         UI_SET_PERSISTENT   = "HDGR_UI_SET_PERSISTENT",   -- writes account.ui[key]
@@ -1080,7 +1313,7 @@ HDG.Constants = {
         REMOVALIST_SET_PLOT = "HDGR_REMOVALIST_SET_PLOT", -- map-click: payload.role "source"/"target" sets that pick
         REMOVALIST_SET_FACTION = "HDGR_REMOVALIST_SET_FACTION", -- payload.faction; a switch clears both picks (a plot number names a different plot on the other map)
         -- Atomic per-tab filter reset (per ADR-018). payload.tab discriminates which tab.
-        UI_FILTER_RESET     = "HDGR_UI_FILTER_RESET",     -- payload: { tab = "decor"|"acquisition"|"recipes" }
+        UI_FILTER_RESET     = "HDGR_UI_FILTER_RESET",     -- payload: { tab = "decor"|"acquisition"|"recipeSources"|"reputations" }; Recipes has RECIPES_CLEAR_FILTERS
         MAIN_WINDOW_TOGGLE  = "HDGR_MAIN_WINDOW_TOGGLE",  -- flips account.ui.mainWindowShown
         NAV_TOGGLE_GROUP    = "HDGR_NAV_TOGGLE_GROUP",     -- payload: { view }; flips account.ui.nav.collapsedGroups[view]
         SESSION_END         = "HDGR_SESSION_END",          -- PLAYER_LOGOUT; reducer closes window
@@ -1101,21 +1334,12 @@ HDG.Constants = {
         -- Vendor-view items area view mode. payload: { mode = "grid"|"list" }.
         ACQ_SET_ITEMS_VIEW_MODE = "HDGR_ACQ_SET_ITEMS_VIEW_MODE",
 
-        -- Source-preset chip strip. Single-select; dispatching the active preset deselects.
-        ACQ_SET_PRESET              = "HDGR_ACQ_SET_PRESET",
-        ACQ_TOGGLE_ADVANCED_FILTERS = "HDGR_ACQ_TOGGLE_ADVANCED_FILTERS",
-        -- Missing toggle is orthogonal to ACQ_SET_PRESET (ANDs with active source).
-        ACQ_TOGGLE_MISSING          = "HDGR_ACQ_TOGGLE_MISSING",
-        -- Advanced-filter multi-select toggles. payload: { <axis> = value }; value=="all"
-        -- clears the axis set (empty set = "All"). Clone of RECIPES_TOGGLE_EXPANSION.
-        ACQ_TOGGLE_EXPANSION        = "HDGR_ACQ_TOGGLE_EXPANSION",   -- payload: { expansion }
-        ACQ_TOGGLE_ZONE             = "HDGR_ACQ_TOGGLE_ZONE",        -- payload: { zone }
-        ACQ_TOGGLE_REP              = "HDGR_ACQ_TOGGLE_REP",         -- payload: { rep }
-        ACQ_TOGGLE_SOURCE           = "HDGR_ACQ_TOGGLE_SOURCE",      -- payload: { source }
-        ACQ_TOGGLE_FACTION          = "HDGR_ACQ_TOGGLE_FACTION",     -- payload: { faction }
-        ACQ_TOGGLE_CURRENCY         = "HDGR_ACQ_TOGGLE_CURRENCY",    -- payload: { currency } (a Format.CostKey)
-        -- Current zone button: replaces the whole Zone set at once. payload: { zones = set }
-        ACQ_SET_ZONE_FILTER         = "HDGR_ACQ_SET_ZONE_FILTER",
+        ACQ_SELECT_VENDOR       = "HDGR_ACQ_SELECT_VENDOR",        -- payload: { npcID?, name, zone }
+        ACQ_TOGGLE_FILTER       = "HDGR_ACQ_TOGGLE_FILTER",        -- payload: { tick = "group:value" } (HDG.VendorFilters)
+        ACQ_CLEAR_FILTERS       = "HDGR_ACQ_CLEAR_FILTERS",        -- payload: { menu? }; no menu = every filter and the search
+        ACQ_TOGGLE_UNCOLLECTED  = "HDGR_ACQ_TOGGLE_UNCOLLECTED",
+        ACQ_TOGGLE_CURRENT_ZONE = "HDGR_ACQ_TOGGLE_CURRENT_ZONE",
+        ACQ_TOGGLE_PICK         = "HDGR_ACQ_TOGGLE_PICK",          -- folds the box along the foot
 
         -- ===== Structured logging =====
         LOG_PUSH            = "HDGR_LOG_PUSH",            -- payload: { tag, level, text, timestamp, duration, metadata }
@@ -1156,6 +1380,7 @@ HDG.Constants = {
         DECOR_PICK                    = "HDGR_DECOR_PICK",              -- payload: { op = "set"|"add"|"remove", rows = { { itemID, variantKey } }, focus?, anchor? }
         FAVORITE_TOGGLE               = "HDGR_FAVORITE_TOGGLE",         -- payload: { itemID }
         FAVORITES_SET                 = "HDGR_FAVORITES_SET",           -- payload: { itemIDs, on }
+        WISHLIST_SET                  = "HDGR_WISHLIST_SET",            -- payload: { itemIDs, on }
         MY_TAG_SET                    = "HDGR_MY_TAG_SET",              -- payload: { itemIDs = { id, ... }, tag, on = bool }
         NOTE_SET                      = "HDGR_NOTE_SET",                -- payload: { itemID, text, ts? }
         NOTE_CLEAR                    = "HDGR_NOTE_CLEAR",              -- payload: { itemID }
@@ -1188,7 +1413,7 @@ HDG.Constants = {
         -- payload: { charKey, name, realm, class, classFile, bag, bank }
         CHARACTER_ESSENCE_UPDATED    = "HDGR_CHARACTER_ESSENCE_UPDATED",
         -- Per-char decor-reagent snapshots (cross-character stock in the
-        -- MaterialStock hover). Bags and bank are separate actions because bank
+        -- materials' hovers and the Warehouse). Bags and bank are separate actions because bank
         -- counts are unreadable until BANKFRAME_OPENED -- one action would let a
         -- bags sweep on a bank-less alt zero a good bank map.
         -- payload: { charKey, name, realm, class, classFile,
@@ -1200,6 +1425,8 @@ HDG.Constants = {
         MAIN_WINDOW_OPENING          = "HDGR_MAIN_WINDOW_OPENING",
 
         ALTS_SET_CHARS_POPULATION    = "HDGR_ALTS_SET_CHARS_POPULATION",  -- payload: { population = "active"|"hidden" }
+        ALTS_SELECT                  = "HDGR_ALTS_SELECT",                -- payload: { charKey } ("" = All characters)
+        ALTS_SELECT_CELL             = "HDGR_ALTS_SELECT_CELL",           -- payload: { profession, expansion? }
 
         -- ===== HouseTab dashboard =====
         HOUSE_SNAPSHOT_UPDATED          = "HDGR_HOUSE_SNAPSHOT_UPDATED",          -- payload: { snapshot = table }
@@ -1242,13 +1469,28 @@ HDG.Constants = {
 
 
         -- ===== Recipe Sources tab =====
-        -- One multi-select toggle for all six filter axes: the payload's one key names
-        -- the axis (prof / exp / src / zone / rep / cur), its value the member; "all"
-        -- clears the set. A filter dropdown dispatches { [payloadKey] = value }.
-        RS_TOGGLE_FILTER                 = "HDGR_RS_TOGGLE_FILTER",                 -- payload: { <axis> = value|"all" }
-        RS_TOGGLE_GROUP                  = "HDGR_RS_TOGGLE_GROUP",                  -- payload: { key = "P:<profession>"|"T:<group>" }
-        DQ_TOGGLE_FILTER                 = "HDGR_DQ_TOGGLE_FILTER",                 -- payload: { exp|kind = value|"all" }
-        DQ_TOGGLE_GROUP                  = "HDGR_DQ_TOGGLE_GROUP",                  -- payload: { key = "E:<expansion>"|"treasure" }
+        RS_TOGGLE_FILTER                 = "HDGR_RS_TOGGLE_FILTER",                 -- payload: { tick }  (RecipeFilters)
+        RS_TOGGLE_UNLEARNED              = "HDGR_RS_TOGGLE_UNLEARNED",              -- payload: none
+        RS_TOGGLE_CURRENT_ZONE           = "HDGR_RS_TOGGLE_CURRENT_ZONE",           -- payload: none
+        RS_CLEAR_FILTERS                 = "HDGR_RS_CLEAR_FILTERS",                 -- payload: { menu? }  one menu's ticks, or everything
+        RS_TOGGLE_GROUP                  = "HDGR_RS_TOGGLE_GROUP",                  -- payload: { key = "P:<profession>"|"T:<zone>" }
+        RS_SELECT                        = "HDGR_RS_SELECT",                        -- payload: { viewMode, itemID?, placeKey?, teacherKey?, unfold? }
+        RS_TOGGLE_PICK                   = "HDGR_RS_TOGGLE_PICK",                   -- payload: none
+        REP_TOGGLE_FILTER                = "HDGR_REP_TOGGLE_FILTER",                -- payload: { tick = "zone:Suramar" }
+        REP_TOGGLE_CAN_BUY               = "HDGR_REP_TOGGLE_CAN_BUY",               -- payload: none
+        REP_TOGGLE_NEED_REP              = "HDGR_REP_TOGGLE_NEED_REP",              -- payload: none
+        REP_TOGGLE_MY_FACTION            = "HDGR_REP_TOGGLE_MY_FACTION",            -- payload: none
+        REP_CLEAR_FILTERS                = "HDGR_REP_CLEAR_FILTERS",                -- payload: { menu? }  one menu's ticks, or everything
+        REP_TOGGLE_GROUP                 = "HDGR_REP_TOGGLE_GROUP",                 -- payload: { key = "<grouping>:<group>" }
+        REP_SELECT                       = "HDGR_REP_SELECT",                       -- payload: { rep = "f:1859", row?, item?, vendor? }
+        REP_TOGGLE_PICK                  = "HDGR_REP_TOGGLE_PICK",                  -- payload: none
+        DQ_TOGGLE_FILTER                 = "HDGR_DQ_TOGGLE_FILTER",                 -- payload: { tick = "exp:Midnight" }
+        DQ_TOGGLE_TODO                   = "HDGR_DQ_TOGGLE_TODO",                   -- payload: none
+        DQ_TOGGLE_CURRENT_ZONE           = "HDGR_DQ_TOGGLE_CURRENT_ZONE",           -- payload: none
+        DQ_CLEAR_FILTERS                 = "HDGR_DQ_CLEAR_FILTERS",                 -- payload: { menu? }  one menu's ticks, or everything
+        DQ_SELECT                        = "HDGR_DQ_SELECT",                        -- payload: { viewMode, decorID, chain?, chapter?, unfold? }
+        DQ_TOGGLE_PICK                   = "HDGR_DQ_TOGGLE_PICK",                   -- payload: none
+        DQ_TOGGLE_GROUP                  = "HDGR_DQ_TOGGLE_GROUP",                  -- payload: { key = "progress"|"E:<expansion>"|"repeat"|"treasure" }
         DQ_OPEN_FOLD                     = "HDGR_DQ_OPEN_FOLD",                     -- payload: { key = "<decorID>:<first step>" }
         DQ_PICK_STEP                     = "HDGR_DQ_PICK_STEP",                     -- payload: { key = "d:<decorID>"|"k:<lineID>", quest, tracked }
         DQ_TOGGLE_CHAPTER                = "HDGR_DQ_TOGGLE_CHAPTER",                -- payload: { lineID }
@@ -1257,27 +1499,19 @@ HDG.Constants = {
         DQ_TRACKER_TOGGLE                = "HDGR_DQ_TRACKER_TOGGLE",                -- payload: nil | { visible }
         DQ_TRACKER_EXPAND                = "HDGR_DQ_TRACKER_EXPAND",
         DQ_TRACKER_POSITION_SET          = "HDGR_DQ_TRACKER_POSITION_SET",          -- payload: { x, y }
-        DQ_SHOW                          = "HDGR_DQ_SHOW",                          -- payload: { viewMode, selected, group, chapter }
+        DQ_SHOW                          = "HDGR_DQ_SHOW",                          -- payload: DQ_SELECT's, unfold a list
         DQ_ALT_SCANNED                   = "HDGR_DQ_ALT_SCANNED",                   -- payload: { charKey, name, classFile, at, progress }
 
-        -- Mogul tab UI state (mode = "profit"|"collection"; viewMode = "char"|"account"; optimizeBy).
-        MOGUL_SET_MODE               = "HDGR_MOGUL_SET_MODE",
-        MOGUL_SET_VIEW               = "HDGR_MOGUL_SET_VIEW",
-        MOGUL_SET_OPTIMIZE_BY        = "HDGR_MOGUL_SET_OPTIMIZE_BY",
-        MOGUL_SET_SUBVIEW            = "HDGR_MOGUL_SET_SUBVIEW",           -- payload: { subView = "mogul"|"goblin"|"config" }
-        -- Supply Impact: mode = "off"|"smooth"|"cap"
-        MOGUL_SET_SUPPLY_MODE        = "HDGR_MOGUL_SET_SUPPLY_MODE",
-        MOGUL_SET_SUPPLY_SMOOTH      = "HDGR_MOGUL_SET_SUPPLY_SMOOTH",     -- payload: { pct = number }
-        MOGUL_SET_SUPPLY_CAP         = "HDGR_MOGUL_SET_SUPPLY_CAP",        -- payload: { n = number }
-        -- Frugal mode: bias planner toward low-lumber crafts.
-        MOGUL_TOGGLE_FRUGAL          = "HDGR_MOGUL_TOGGLE_FRUGAL",
-        -- ===== Goblin sub-view =====
-        GOBLIN_SET_PROFESSION        = "HDGR_GOBLIN_SET_PROFESSION",
-        GOBLIN_SET_EXPANSION         = "HDGR_GOBLIN_SET_EXPANSION",
+        -- Mogul: which half shows, and the Optimizer.
+        MOGUL_SET_SUBVIEW            = "HDGR_MOGUL_SET_SUBVIEW",           -- payload: { subView = "mogul"|"goblin" }
+        OPTIMIZER_SET                = "HDGR_OPTIMIZER_SET",               -- payload: { key, value } one setting
+        OPTIMIZER_SET_SORT           = "HDGR_OPTIMIZER_SET_SORT",          -- payload: { col, dir }
+        OPTIMIZER_TOGGLE_ROW         = "HDGR_OPTIMIZER_TOGGLE_ROW",        -- payload: { itemID }
+        OPTIMIZER_TOGGLE_MAKER       = "HDGR_OPTIMIZER_TOGGLE_MAKER",      -- payload: { charKey }
+        OPTIMIZER_TOGGLE_REST        = "HDGR_OPTIMIZER_TOGGLE_REST",
+        GOBLIN_TOGGLE_FILTER         = "HDGR_GOBLIN_TOGGLE_FILTER",        -- payload: { tick }
+        GOBLIN_CLEAR_FILTERS         = "HDGR_GOBLIN_CLEAR_FILTERS",        -- payload: { menu } one group's ticks, or {} everything
         GOBLIN_SET_SEARCH            = "HDGR_GOBLIN_SET_SEARCH",
-        GOBLIN_SET_KNOWLEDGE         = "HDGR_GOBLIN_SET_KNOWLEDGE",        -- payload: { mode = "all"|"known"|"alt" }
-        GOBLIN_SET_QUEUE             = "HDGR_GOBLIN_SET_QUEUE",            -- payload: { mode = "all"|"only"|"hide" }
-        GOBLIN_TOGGLE_AUCTIONS       = "HDGR_GOBLIN_TOGGLE_AUCTIONS",
         GOBLIN_TOGGLE_HAVE_LUMBER    = "HDGR_GOBLIN_TOGGLE_HAVE_LUMBER",
         GOBLIN_SET_SORT              = "HDGR_GOBLIN_SET_SORT",             -- payload: { col = "name"|"lumber"|... }
         GOBLIN_TOGGLE_ROW_EXPAND     = "HDGR_GOBLIN_TOGGLE_ROW_EXPAND",   -- payload: { itemID }
@@ -1289,26 +1523,34 @@ HDG.Constants = {
         CRAFT_QUEUE_ADD_ALL   = "HDGR_CRAFT_QUEUE_ADD_ALL",   -- payload: { itemIDs }, one of each
         CRAFT_QUEUE_REMOVE    = "HDGR_CRAFT_QUEUE_REMOVE",    -- payload: { position }
         CRAFT_QUEUE_CLEAR     = "HDGR_CRAFT_QUEUE_CLEAR",
+        CRAFT_QUEUE_UNDO_CLEAR = "HDGR_CRAFT_QUEUE_UNDO_CLEAR",
+        CRAFT_QUEUE_SET_COUNT = "HDGR_CRAFT_QUEUE_SET_COUNT", -- payload: { recipeID, count }
         CRAFT_QUEUE_DECREMENT = "HDGR_CRAFT_QUEUE_DECREMENT", -- payload: { recipeID, qty, position }
         -- `completed` field guards against phantom entries from multi-craft DECREMENT no-ops.
         CRAFT_HISTORY_PUSH    = "HDGR_CRAFT_HISTORY_PUSH",    -- payload: { eventType, recipeID, itemID, qty, completed, timestamp? }
         LUMBER_HISTORY_PUSH   = "HDGR_LUMBER_HISTORY_PUSH",   -- payload: { lumberID, charKey, startedAt, finalizedAt, sessionTotal, zone?, character?, realm? }
 
         -- ===== Recipes tab session UI =====
-        RECIPES_TOGGLE_PROFESSION  = "HDGR_RECIPES_TOGGLE_PROFESSION",  -- payload: { profession = <name>|"all" }
-        RECIPES_TOGGLE_EXPANSION   = "HDGR_RECIPES_TOGGLE_EXPANSION",   -- payload: { expansion = <display>|"all" }
-        -- filter chips: "all"|"known"|"ready"
-        RECIPES_SET_LIST_FILTER    = "HDGR_RECIPES_SET_LIST_FILTER",    -- payload: { filter }
-        RECIPES_SELECT_MATERIAL     = "HDGR_RECIPES_SELECT_MATERIAL",    -- payload: { itemID|nil }
-        RECIPES_SET_WH_MAT_SEARCH   = "HDGR_RECIPES_SET_WH_MAT_SEARCH",  -- payload: { query }
-        RECIPES_SET_SEARCH         = "HDGR_RECIPES_SET_SEARCH",         -- payload: { query }
-        RECIPES_SET_MATERIALS_DEPTH       = "HDGR_RECIPES_SET_MATERIALS_DEPTH",       -- payload: { value = "direct"|"raw" }
-        RECIPES_TOGGLE_MATERIALS_GROUPING = "HDGR_RECIPES_TOGGLE_MATERIALS_GROUPING",
-        RECIPES_SELECT_RECIPE      = "HDGR_RECIPES_SELECT_RECIPE",      -- payload: { recipeID }
-        -- Queue-row toggle: nil if recipeID matches current, else set. Scopes the materials list when set.
-        RECIPES_TOGGLE_QUEUE_SELECTION = "HDGR_RECIPES_TOGGLE_QUEUE_SELECTION", -- payload: { recipeID }
-        -- Opened from another window (the shopping list): selects the recipe AND gives it the materials list.
-        RECIPES_SHOW_RECIPE        = "HDGR_RECIPES_SHOW_RECIPE",        -- payload: { recipeID }
+        RECIPES_TOGGLE_FILTER      = "HDGR_RECIPES_TOGGLE_FILTER",      -- payload: { tick }  (CraftFilters)
+        RECIPES_TOGGLE_CAN_CRAFT   = "HDGR_RECIPES_TOGGLE_CAN_CRAFT",   -- payload: none
+        RECIPES_CLEAR_FILTERS      = "HDGR_RECIPES_CLEAR_FILTERS",      -- payload: { menu? }  one menu's ticks, or everything
+        WAREHOUSE_SET               = "HDGR_WAREHOUSE_SET",               -- payload: { key = "mode"|"lumberID"|"materialID", value }
+        WAREHOUSE_TOGGLE            = "HDGR_WAREHOUSE_TOGGLE",            -- payload: { key = "onHand"|"queueNeeds" }
+        WAREHOUSE_TOGGLE_FILTER     = "HDGR_WAREHOUSE_TOGGLE_FILTER",     -- payload: { tick }  (WarehouseFilters)
+        WAREHOUSE_TOGGLE_SECTION    = "HDGR_WAREHOUSE_TOGGLE_SECTION",    -- payload: { source }
+        WAREHOUSE_SET_SEARCH        = "HDGR_WAREHOUSE_SET_SEARCH",        -- payload: { query }
+        WAREHOUSE_CLEAR_FILTERS     = "HDGR_WAREHOUSE_CLEAR_FILTERS",
+        RECIPES_TOGGLE_GROUP       = "HDGR_RECIPES_TOGGLE_GROUP",       -- payload: { key = "P:<profession>"|"B:<bucket>"|"E:<expansion>"|"Q:<turn>" }
+        RECIPES_SELECT_RECIPE      = "HDGR_RECIPES_SELECT_RECIPE",      -- payload: { recipeID, unfold? }
+        RECIPES_PICK_QUEUED        = "HDGR_RECIPES_PICK_QUEUED",        -- payload: { recipeID? }  nil = everything in the queue
+        RECIPES_SHOW_RECIPE        = "HDGR_RECIPES_SHOW_RECIPE",        -- payload: { recipeID, isHidden? }  its page, the filters cleared when they hide it
+        RECIPES_SET_MAKE_COUNT     = "HDGR_RECIPES_SET_MAKE_COUNT",     -- payload: { count }
+        RECIPES_TOGGLE_PART        = "HDGR_RECIPES_TOGGLE_PART",        -- payload: { path = "<itemID>/<itemID>" }
+        RECIPES_TOGGLE_BY_RECIPE   = "HDGR_RECIPES_TOGGLE_BY_RECIPE",   -- payload: none
+        RECIPES_TOGGLE_BROKEN_DOWN = "HDGR_RECIPES_TOGGLE_BROKEN_DOWN", -- payload: none
+        RECIPES_TOGGLE_QUEUE_BOX   = "HDGR_RECIPES_TOGGLE_QUEUE_BOX",   -- payload: none
+        CRAFT_BENCH_SET            = "HDGR_CRAFT_BENCH_SET",            -- payload: { profession }  the open window's, "" when shut
+        CRAFT_RUN_SET              = "HDGR_CRAFT_RUN_SET",              -- payload: { recipeID?, done, total }  no recipeID when it ends
 
         -- ===== Cross-feature observer dispatches =====
         -- Bulk payload avoids per-item dispatch spam in debug mode.
@@ -1327,9 +1569,10 @@ HDG.Constants = {
         -- ===== PriceSource =====
         PRICES_CONFIG_CHANGED         = "HDGR_PRICES_CONFIG_CHANGED",
         PRICES_DIRECT_SCAN_STARTED    = "HDGR_PRICES_DIRECT_SCAN_STARTED",  -- payload: { total }
-        PRICES_DIRECT_SCAN_PROGRESS   = "HDGR_PRICES_DIRECT_SCAN_PROGRESS", -- payload: { found, total }
-        PRICES_DIRECT_SCAN_BATCH      = "HDGR_PRICES_DIRECT_SCAN_BATCH",    -- payload: { prices = { [itemID] = copper } }
-        PRICES_DIRECT_SCAN_COMPLETED  = "HDGR_PRICES_DIRECT_SCAN_COMPLETED",-- payload: { neededItems = {[itemID]=true}, now = ts }
+        PRICES_DIRECT_SCAN_PROGRESS   = "HDGR_PRICES_DIRECT_SCAN_PROGRESS", -- payload: { found }
+        PRICES_DIRECT_SCAN_STOPPED    = "HDGR_PRICES_DIRECT_SCAN_STOPPED",  -- cut short: nothing it read is kept
+        PRICES_DIRECT_SCAN_COMPLETED  = "HDGR_PRICES_DIRECT_SCAN_COMPLETED",-- payload: { prices, quantities (both [itemID] = n, 0 = none listed), now = ts }
+        PRICES_AUCTION_HOUSE_CHANGED  = "HDGR_PRICES_AUCTION_HOUSE_CHANGED",-- payload: { isOpen }
         PRICES_OWNED_AUCTIONS_UPDATED = "HDGR_PRICES_OWNED_AUCTIONS_UPDATED",-- payload: { auctions = { [itemID] = { qty, buyout } } }
         -- Written on MAIN_WINDOW_OPENING + ToggleMockTSM so Config selectors stay pure.
         PRICES_ADDONS_AVAILABILITY_CHANGED = "HDGR_PRICES_ADDONS_AVAILABILITY_CHANGED",-- payload: { tsm = bool, auctionator = bool }
@@ -1337,13 +1580,12 @@ HDG.Constants = {
         -- ===== Styles =====
         STYLES_SET_VIEW              = "HDGR_STYLES_SET_VIEW",              -- payload: { view = "landing"|"detail"|"curator"|"smartset"|"import" }
         STYLES_INVALIDATE_CACHE      = "HDGR_STYLES_INVALIDATE_CACHE",
-        STYLES_LANDING_SET_FILTER    = "HDGR_STYLES_LANDING_SET_FILTER",    -- payload: { filter = "all"|"style"|"smartset"|"shopping"|"snapshot"|"concept"|"collection" }
-        STYLES_LANDING_TOGGLE_SECTION = "HDGR_STYLES_LANDING_TOGGLE_SECTION", -- payload: { type = string }
-        STYLES_LANDING_TOGGLE_CATEGORY = "HDGR_STYLES_LANDING_TOGGLE_CATEGORY", -- payload: { key = "cat:<n>"|"loose" }
-        STYLES_LANDING_SET_SEARCH    = "HDGR_STYLES_LANDING_SET_SEARCH",    -- payload: { text = string } -- the Browse list's own search slot
-        STYLES_SELECT_COLLECTION     = "HDGR_STYLES_SELECT_COLLECTION",     -- payload: { collectionID = string }
-        STYLES_DETAIL_SELECT_ITEM    = "HDGR_STYLES_DETAIL_SELECT_ITEM",    -- payload: { itemID = number }
-        STYLES_DETAIL_SET_SEARCH     = "HDGR_STYLES_DETAIL_SET_SEARCH",     -- payload: { text = string }
+        STYLES_LANDING_SET_FILTER    = "HDGR_STYLES_LANDING_SET_FILTER",    -- payload: { filter = STYLE_TABS value }
+        STYLES_LANDING_SET_SEARCH    = "HDGR_STYLES_LANDING_SET_SEARCH",    -- payload: { text = string } -- the browse page's own search slot
+        STYLES_SELECT_COLLECTION     = "HDGR_STYLES_SELECT_COLLECTION",     -- payload: { collectionID = string, group? = "mine"|"concept"|"collection", find? = string }
+        STYLES_DETAIL_SELECT_ITEM    = "HDGR_STYLES_DETAIL_SELECT_ITEM",    -- payload: { itemID = number|nil }
+        STYLES_DETAIL_SET            = "HDGR_STYLES_DETAIL_SET",            -- payload: { key = "search"|"sideSearch"|"part"|"uncollected", value }
+        STYLES_DETAIL_TOGGLE_LOOSE   = "HDGR_STYLES_DETAIL_TOGGLE_LOOSE",
         STYLES_CURATOR_SET_SOURCE    = "HDGR_STYLES_CURATOR_SET_SOURCE",    -- payload: { mode = "unassigned"|"all"|"style:<id>" }
         STYLES_CURATOR_TOGGLE_TAG    = "HDGR_STYLES_CURATOR_TOGGLE_TAG",    -- payload: { tag = string } -- the My Tags filter
         STYLES_CURATOR_CLEAR_TAGS    = "HDGR_STYLES_CURATOR_CLEAR_TAGS",
@@ -1406,12 +1648,12 @@ HDG.Constants = {
         SHOPPING_LIST_CREATE       = "HDGR_SHOPPING_LIST_CREATE",       -- payload: { name }
         SHOPPING_LIST_DELETE       = "HDGR_SHOPPING_LIST_DELETE",       -- payload: { id }
         SHOPPING_LIST_RENAME       = "HDGR_SHOPPING_LIST_RENAME",       -- payload: { id, name }
-        SHOPPING_LIST_ACTIVATE     = "HDGR_SHOPPING_LIST_ACTIVATE",     -- payload: { id }
+        SHOPPING_LIST_ACTIVATE     = "HDGR_SHOPPING_LIST_ACTIVATE",     -- payload: { id }; WISHLIST_ID shows the Wishlist
         SHOPPING_LIST_CLEAR        = "HDGR_SHOPPING_LIST_CLEAR",        -- payload: { id }
         SHOPPING_LIST_IMPORT       = "HDGR_SHOPPING_LIST_IMPORT",       -- payload: { encoded, name? }  (name: the public API's list name, kept whole)
         SHOPPING_ITEM_ADD          = "HDGR_SHOPPING_ITEM_ADD",          -- payload: { listID?, itemID, npcID?, qty? }
         SHOPPING_ITEMS_ADD         = "HDGR_SHOPPING_ITEMS_ADD",         -- payload: { itemIDs }, one of each, no vendor
-        SHOPPING_TOGGLE_EXPANDED   = "HDGR_SHOPPING_TOGGLE_EXPANDED",   -- payload: { bucket = "zones"|"vendors"|"wishList", key? }
+        SHOPPING_TOGGLE_EXPANDED   = "HDGR_SHOPPING_TOGGLE_EXPANDED",   -- payload: { key, open }  (a block of the Shopping List)
         SHOPPING_ITEM_REMOVE       = "HDGR_SHOPPING_ITEM_REMOVE",       -- payload: { listID?, itemID, npcID? }
         SHOPPING_ITEM_SET_QTY      = "HDGR_SHOPPING_ITEM_SET_QTY",      -- payload: { listID?, itemID, npcID?, qty }  (absolute; EditBox direct entry)
         SHOPPING_ITEM_ADJUST_QTY   = "HDGR_SHOPPING_ITEM_ADJUST_QTY",   -- payload: { listID?, itemID, npcID?, delta }  (relative; +/- buttons, removes at <=0)
@@ -1451,6 +1693,7 @@ HDG.Constants = {
         LUMBER_LIST_COLLAPSE_TOGGLE = "HDGR_LUMBER_LIST_COLLAPSE_TOGGLE",
         LUMBER_GOAL_TOGGLE          = "HDGR_LUMBER_GOAL_TOGGLE",            -- denominator: decor-need vs queue-need
         LUMBER_TICK                 = "HDGR_LUMBER_TICK",                 -- 1s heartbeat while farming; bumps session.lumber.tick
+        WALLET_CHANGED              = "HDGR_WALLET_CHANGED",              -- payload: none; bumps session.resolvers.wallet.tick
         REP_PROGRESS_TICK           = "HDGR_REP_PROGRESS_TICK",           -- UPDATE_FACTION/renown; bumps session.resolvers.rep.tick
 
         -- ===== Catalog lifecycle =====
@@ -1541,9 +1784,6 @@ HDG.Constants = {
             ROW_SPACING   = 1,
             ICON_INSET    = 8,     -- icon = cell - 2 x inset
         },
-        CARD_GRID_DETAIL  = { CELLS_PER_ROW = 8, CELL_SIZE = 80 },
-        CARD_GRID_PREVIEW = { CELLS_PER_ROW = 8, CELL_SIZE = 80 },
-        CARD_GRID_BASKET  = { CELLS_PER_ROW = 2, CELL_SIZE = 60 },
         TREE_LIST = {
             INDENT      = 18,    -- px offset per nesting level
             ROW_HEIGHT  = 22,
@@ -1557,7 +1797,6 @@ HDG.Constants = {
     COMPANION = {
         TILE_SIZES   = { "S", "M", "L", "XL" },                -- stepper order
         TILE_PX      = { S = 60, M = 78, L = 97, XL = 124 },   -- L = Blizzard's catalog tile
-        TILE_NAMES   = { S = "Small", M = "Medium", L = "Large", XL = "Extra large" },
         -- Count + cost badge font per tile size, and the glyph size the badge line and
         -- dye mark are built on (grow with the tile).
         BADGE_FONT   = { S = "NumberFontNormalSmall", M = "NumberFontNormal",
@@ -1687,34 +1926,6 @@ HDG.Constants.CATALOG_HOLIDAY_LINES = {
     "^Can only be acquired during (.+)$",
 }
 
--- Acquisition source-filter options. Derived from SOURCE_KINDS where useInFilter.
--- Tail: cost-based pseudo-filters (endeavor/gold) not backed by a kind.
-HDG.Constants.ACQ_SOURCES = { { value = "all", label = "All Sources" } }
-for _, k in ipairs(HDG.Constants.SOURCE_KINDS) do
-    if k.useInFilter then
-        HDG.Constants.ACQ_SOURCES[#HDG.Constants.ACQ_SOURCES + 1] =
-            { value = k.filterValue, label = k.label }
-    end
-end
-HDG.Constants.ACQ_SOURCES[#HDG.Constants.ACQ_SOURCES + 1] = { value = "endeavor", label = "Endeavor"  }
--- WHAT A NEW PLAYER CAN ACTUALLY BUY (asked for by ReganB, 2026-08-14).
---
--- THESE REPLACE "Gold Only", which is gone rather than kept alongside. It
--- answered a question about COST -- has a price, all of it gold -- and said
--- nothing about whether you can REACH the thing, so it listed promotional and
--- in-game-shop decor that happens to be priced in gold, and stock behind a
--- questline. Nobody wanted the answer to the question it was actually
--- answering, and two filters differing by an invisible axis is worse than one.
---
--- Both of these are about REACH. They sit in the sources dropdown because
--- that is where a player looks for "how do I get this", even though neither is
--- strictly a source -- the precedent Gold Only set is the one thing worth
--- keeping from it.
-HDG.Constants.ACQ_SOURCES[#HDG.Constants.ACQ_SOURCES + 1] =
-    { value = "neighborhood", label = "Neighborhood" }
-HDG.Constants.ACQ_SOURCES[#HDG.Constants.ACQ_SOURCES + 1] =
-    { value = "ungated",      label = "Gold, no unlocks" }
-
 -- THE TWO HOUSING NEIGHBORHOODS, by mapID.
 --
 -- BY ID, NEVER BY NAME. VendorAugment carries both, and the zone STRING is
@@ -1742,12 +1953,14 @@ for faction, mapID in pairs(HDG.Constants.NEIGHBORHOOD_MAP_BY_FACTION) do
 end
 
 -- Gold has no Blizzard currency ID; CURRENCY_GOLD sentinel lets cost-entry tables iterate uniformly.
-HDG.Constants.COIN_ATLAS    = "|A:auctionhouse-icon-coin-gold:14:14|a"
+HDG.Constants.COIN_ART      = "auctionhouse-icon-coin-gold"   -- the coin alone; COIN_ATLAS is it in a line of words
+HDG.Constants.COIN_ATLAS    = "|A:" .. HDG.Constants.COIN_ART .. ":14:14|a"
 -- Silver and copper coins for sub-gold prices (a recipe trainer's 40 silver fee).
 -- Blizzard's own money display uses these atlas names (Blizzard_MoneyFrame
 -- Shared/MoneyFrame.lua, the AuctionHouseSilver / AuctionHouseCopper display types).
 HDG.Constants.COIN_SILVER_ATLAS = "|A:coin-silver:14:14|a"
 HDG.Constants.COIN_COPPER_ATLAS = "|A:coin-copper:14:14|a"
+HDG.Constants.AH_CUT_PERCENT = 5   -- what the Auction House keeps of a sale
 HDG.Constants.CURRENCY_GOLD = -1   -- sentinel; real currency IDs are positive
 HDG.Constants.GOLD_NAME     = "Gold"  -- the sentinel has no C_CurrencyInfo record to take a name from
 
@@ -1799,6 +2012,12 @@ HDG.Constants.MERCHANT_COST_COLOR_TOKENS = {
     currency = "semantic.accent",
     item     = "text.heading",
 }
+HDG.Constants.MERCHANT_COST_TOOLTIP_TOKENS = {   -- the same on a tooltip, dark in every theme
+    gold     = "ondark.warning",
+    coupon   = "ondark.success",
+    currency = "ondark.accent",
+    item     = "ondark.heading",
+}
 -- The vendor sidebar sits against Blizzard's MerchantFrame's right edge (444 tall
 -- in MerchantFrame.xml; the sidebar matches that height) with this gap between.
 HDG.Constants.VENDOR_SIDEBAR_GAP     = 2
@@ -1814,8 +2033,8 @@ HDG.Constants.MERCHANT_BUY_TICK_SECS    = 0     -- seconds between ticks (0 = ev
 -- flight is what stranded an item in bags). Generous so a merely slow-to-start signal
 -- (first landings lag 2-3s + a ~500ms catalog settle) never trips it.
 HDG.Constants.MERCHANT_BUY_TIMEOUT_SECS = 8
--- Quantity picker: three 0-9 wheels, so 999 is the most one run can ask for;
--- the Max and List chips stop there too.
+-- The buyer: the most one run can ask for, three digits in its field; its Max and
+-- Shopping list buttons stop there too.
 HDG.Constants.QTYPICKER_MAX_QTY = 999
 -- Landings before the picker shows the time left: the pace is measured from the
 -- first landing, so it takes two more to have one worth showing.
@@ -1825,6 +2044,9 @@ HDG.Constants.QTYPICKER_ETA_AFTER = 3
 -- claim a later, unrelated rise (decor picked back up from a house). Well past
 -- the 2-3s first-landing lag the watchdog above allows for.
 HDG.Constants.MERCHANT_PURCHASE_CREDIT_SECS = 15
+-- How long after a sale is credited a rise of that item in the bags is still taken for the sale:
+-- decor on its way to the chest shows in the bags too, for about half a second.
+HDG.Constants.MERCHANT_SETTLE_SECS = 2
 
 -- Destroy queue (Modules/HDGR_DestroyQueue.lua). The server takes a burst of
 -- destroys, then drops the rest without a word until it recovers, and only the
@@ -1907,7 +2129,7 @@ HDG.Constants.REP_FACTIONS = {
     [1731] = { name = "Council of Exarchs",         faction = "A" },
     [2160] = { name = "Proudmoore Admiralty",       faction = "A" },
     [2162] = { name = "Storm's Wake",               faction = "A" },
-    [2767] = { name = "Bizmo's Brawlpub",           faction = "A", friendship = true },  -- the Brawler's Guild's ranks, Alliance's (Horde's is 2766); verified Faction.db2 2026-12-01
+    [2767] = { name = "Bizmo's Brawlpub",           faction = "A", friendship = true },  -- the Brawler's Guild's ranks, Alliance's (Horde's is 2766); verified Faction.db2 2026-12-01. The game lists its old seasons apart, "(Season 1)" to "(Season 4)" (1419, 1691, 2011, 2371): those do not count at the vendor (in game 2026-12-30; the proof is in HDGR_CatalogOverrides)
 
     -- Horde-only
     [922]  = { name = "Tranquillien",               faction = "H" },

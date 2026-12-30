@@ -13,14 +13,14 @@
 -- Two modes:
 --   profit     -- rank by gold-per-lumber (market price, then vendor sell);
 --                 pick highest expected revenue per bottleneck lumber unit
---   collection -- prioritize crafts producing UNCOLLECTED decor items; ignore
---                 gold value; round-robin within tier to diversify. Its mats,
---                 spend and revenue are counted the same way as profit's.
+--   collection -- one of each UNCOLLECTED decor, cheapest in lumber first; ignore
+--                 gold value. Its mats, spend and revenue are counted the same way
+--                 as profit's.
 --
 -- Two views (drives which chars contribute the candidate-recipe set):
 --   char       -- current char's knownRecipes only
---   account    -- union of all non-hidden chars' knownRecipes (mogul.planRows names
---                 the alt from recipes.knowledge so the UI can hint "log into Slamz")
+--   account    -- union of all non-hidden chars' knownRecipes (optimizer.plan names
+--                 who makes each from recipes.knowledge)
 
 HDG = HDG or {}
 HDG.Mogul = HDG.Mogul or {}
@@ -55,7 +55,7 @@ local function netOf(sale, cost)
 end
 
 -- Vendor sell-price via ItemNameResolver boundary (ADR-003b: no direct GetItemInfo in selectors).
--- mogul.plan declares session.itemNames.names; resolver bumps tick on drain -> re-ranking.
+-- mogul.scores declares session.itemNames.names; resolver bumps tick on drain -> re-ranking.
 -- The resolver answers 0 for a cold cache and for an item vendors won't buy; neither is a price.
 local function vendorSellPrice(itemID)
     local copper = HDG.ItemNameResolver:GetSellPrice(itemID)
@@ -72,11 +72,13 @@ local function marketPrice(itemID)
     return nil  -- exception(nullable): no price source knows this item
 end
 
--- Sale price: the market first, then the vendor sell floor. nil = unpriced.
+-- What one sells for, and what selling it brings in: the market price less the Auction
+-- House's cut, then the vendor sell floor, which nobody takes a cut of. nil = unpriced.
 local function resolveSalePrice(itemID)
     local p = marketPrice(itemID)
-    if p then return p end
-    return vendorSellPrice(itemID)
+    if p then return p, HDG.PriceSource:AfterCut(p) end
+    local vendor = vendorSellPrice(itemID)
+    return vendor, vendor
 end
 
 -- Max crafts by the strictest per-tier lumber cap. `remainingLumber` holds every
@@ -134,19 +136,26 @@ end
 -- Split slots into lumber/non-lumber; compute mat cost + ranking fields.
 -- Lumberless recipes: lumberCost=0 (callers filter; Mogul is the lumber optimizer).
 
+-- What one of a reagent costs, asked once for all the recipes that take it: `units` holds
+-- the answers (false = unpriced).
+local function _unitPrice(units, itemID)
+    if units[itemID] == nil then units[itemID] = marketPrice(itemID) or false end   -- exception(nullable): no price source knows this item
+    return units[itemID] or nil
+end
+
 -- reagents = { [itemID] = { name, qty } } -- pairs, not ipairs. Each mat carries
 -- its unit price (nil = unpriced); matCost is nil when any mat is unpriced.
-local function _splitReagents(recipe, lumberSet)
+local function _splitReagents(recipe, ctx)
     local split = { lumberCost = 0, bindingLumberQty = 0, lumberReagents = {},
                     matCost = 0, mats = {} }
     for itemID, info in pairs(recipe.reagents) do
         local qty = info.qty
-        if lumberSet[itemID] then
+        if ctx.lumberSet[itemID] then
             split.lumberCost = split.lumberCost + qty
             if qty > split.bindingLumberQty then split.bindingLumberQty = qty end
             split.lumberReagents[#split.lumberReagents + 1] = { id = itemID, qty = qty, name = info.name }
         else
-            local unit = marketPrice(itemID)
+            local unit = _unitPrice(ctx.units, itemID)
             split.mats[#split.mats + 1] = { id = itemID, qty = qty, name = info.name, unit = unit }
             split.matCost = addKnown(split.matCost, unit and unit * qty)
         end
@@ -155,10 +164,10 @@ local function _splitReagents(recipe, lumberSet)
 end
 
 -- recipe: a DecorDB entry (Candidates hands over only those); ctx.lumberSet: the
--- lumber IDs BuildPlan budgeted.
+-- lumber IDs; ctx.units: the reagent prices known so far.
 function Mogul:ScoreRecipe(recipe, ctx)
-    local split = _splitReagents(recipe, ctx.lumberSet)
-    local salePrice = resolveSalePrice(recipe.itemID)
+    local split = _splitReagents(recipe, ctx)
+    local sellsFor, salePrice = resolveSalePrice(recipe.itemID)
     return {
         recipe            = recipe,
         lumberCost        = split.lumberCost,
@@ -166,7 +175,9 @@ function Mogul:ScoreRecipe(recipe, ctx)
         lumberReagents    = split.lumberReagents,
         nonLumberMatCost  = split.matCost,
         nonLumberMats     = split.mats,
+        sellsFor          = sellsFor,
         salePrice         = salePrice,
+        listed            = HDG.PriceSource:GetDirectQty(recipe.itemID),   -- exception(nullable): no scan has read it
         revenuePerCraft   = salePrice,
         netProfitPerCraft = netOf(salePrice, split.matCost),
     }
@@ -197,9 +208,15 @@ local function _rankValue(s, planner)
     return s.salePrice, false
 end
 
+-- Too few on the Auction House for their price to mean anything.
+local function _isThin(s, planner)
+    return planner.minListed ~= nil and (s.listed or 0) < planner.minListed   -- exception(nullable): the last scan did not find it
+end
+
 -- Per-lumber score for candidate s, and whether its net is known. nil =
--- disqualified (cap reached, no budget, never planned per _rankValue).
+-- disqualified (too few listed, cap reached, no budget, never planned per _rankValue).
 local function _scoreCandidate(s, planner)
+    if _isThin(s, planner) then return nil end
     local already = planner.craftedSoFar[s.recipe.itemID] or 0  -- exception(nullable): sparse craft count, a miss = none yet
     if planner.siMode == "cap" and already >= planner.siCap then return nil end
     if lumberCap(s, planner.remainingLumber) < 1 then return nil end
@@ -218,38 +235,87 @@ local function _scoreCandidate(s, planner)
     return perLumber, known
 end
 
--- A known net beats an unknown one whatever the scores; within a tier the higher
--- score wins, and a tie keeps the earlier (lower itemID) candidate.
-local function _beats(score, known, bestScore, bestKnown)
-    if known ~= bestKnown then return known end
-    return score > bestScore
+-- The candidates still in the running, the best first: a heap of { s, index, perLumber, known }
+-- by the score each had when it was last looked at. A known net beats an unknown one whatever
+-- the scores; within a tier the higher score wins, and a tie goes to the earlier (lower itemID)
+-- candidate.
+--
+-- A craft only ever lowers scores: it uses lumber and reagents others could have used, and
+-- makes the next copy worth less. So a candidate whose score still stands and is at the top is
+-- the best of all, and the others needn't be looked at. Scoring all of them for each craft
+-- took 40 ms for 144 crafts, and over a minute with 1,500 of each lumber (2026-12-30).
+local function _isBefore(a, b)
+    if a.known ~= b.known then return a.known end
+    if a.perLumber ~= b.perLumber then return a.perLumber > b.perLumber end
+    return a.index < b.index
 end
 
--- Return the highest-scoring candidate, or nil when none qualifies.
-local function _pickBestCandidate(planner)
-    local best, bestScore, bestKnown = nil, -math.huge, false
-    for _, s in ipairs(planner.scored) do
+-- Puts the first entry where it belongs, once its score has fallen.
+local function _sink(heap)
+    local i, n = 1, #heap
+    while true do
+        local first, left = i, 2 * i
+        if left <= n and _isBefore(heap[left], heap[first]) then first = left end
+        if left < n and _isBefore(heap[left + 1], heap[first]) then first = left + 1 end
+        if first == i then return end
+        heap[i], heap[first] = heap[first], heap[i]
+        i = first
+    end
+end
+
+local function _dropFirst(heap)
+    heap[1] = heap[#heap]
+    heap[#heap] = nil
+    _sink(heap)
+end
+
+local function _newRanking(planner)
+    local heap = {}
+    for index, s in ipairs(planner.scored) do
         local perLumber, known = _scoreCandidate(s, planner)
-        if perLumber and _beats(perLumber, known, bestScore, bestKnown) then
-            best, bestScore, bestKnown = s, perLumber, known
+        if perLumber then heap[#heap + 1] = { s = s, index = index, perLumber = perLumber, known = known } end
+    end
+    table.sort(heap, _isBefore)   -- a sorted list is a heap
+    return heap
+end
+
+-- The highest-scoring candidate, or nil when none qualifies any more.
+local function _pickBest(heap, planner)
+    while heap[1] do
+        local top = heap[1]
+        local perLumber, known = _scoreCandidate(top.s, planner)
+        if perLumber == nil then
+            _dropFirst(heap)
+        elseif perLumber == top.perLumber and known == top.known then
+            return top.s
+        else
+            top.perLumber, top.known = perLumber, known
+            _sink(heap)
         end
     end
-    return best
 end
 
--- Resolve K: clamp by craftable-with-owned + lumber budget + SI mode. nil when K<1.
-local function _resolveCraftCount(best, planner)
-    local craftWithOwned = craftableWithOwned(best, planner.remainingMats)
-    local lc = lumberCap(best, planner.remainingLumber)
-    local K  = math.min(math.max(craftWithOwned, 1), lc)
-    if planner.siMode == "cap" then
-        local already  = planner.craftedSoFar[best.recipe.itemID] or 0  -- exception(nullable): sparse craft count, a miss = none yet
-        local headroom = planner.siCap - already
-        if headroom < K then K = headroom end
+-- Does one more craft of it earn what the last did, however many are made? So it does when its
+-- reagents don't count, or none of them is held any more.
+local function _earnsTheSame(best, planner)
+    if planner.optimizeBy == "lumberOnly" then return true end
+    for _, m in ipairs(best.nonLumberMats) do
+        if planner.remainingMats[m.id] > 0 then return false end
     end
-    if planner.siMode == "smooth" and K > 1 then K = 1 end
-    if K < 1 then return nil end
-    return K
+    return true
+end
+
+-- How many of the best to make before looking again, 1 or more: one with "smooth", where each
+-- is worth less than the last; else what the reagents held are enough for. With any number of
+-- copies, one that earns the same each time stays the best until its lumber is gone.
+local function _resolveCraftCount(best, planner)
+    if planner.siMode == "smooth" then return 1 end
+    local most = lumberCap(best, planner.remainingLumber)
+    if planner.siMode == "off" and _earnsTheSame(best, planner) then return most end
+    local K = math.min(math.max(craftableWithOwned(best, planner.remainingMats), 1), most)
+    if planner.siMode == "off" then return K end
+    local already = planner.craftedSoFar[best.recipe.itemID] or 0  -- exception(nullable): sparse craft count, a miss = none yet
+    return math.min(K, planner.siCap - already)
 end
 
 -- One shopping line per bought mat, priced at the unit its score carries (the same
@@ -303,17 +369,6 @@ end
 -- lack a name) and the same in every locale.
 local function _byItemID(a, b) return a.recipe.itemID < b.recipe.itemID end
 
--- Score every candidate; only lumber recipes enter the plan.
-local function _scoreLumberRecipes(candidates, lumberSet)
-    local scored = {}
-    for _, recipe in ipairs(candidates) do
-        local s = Mogul:ScoreRecipe(recipe, { lumberSet = lumberSet })
-        if s.lumberCost > 0 then scored[#scored + 1] = s end
-    end
-    table.sort(scored, _byItemID)
-    return scored
-end
-
 -- What both planners fill: the lumber and reagents left, the rows and the mats
 -- bought. Crafts use the reagents held first, so the shopping list (and the spend)
 -- is only the shortfall.
@@ -330,17 +385,18 @@ local function _newLedger(opts)
 end
 
 -- Profit planner: the ledger plus the candidates and the optimizer settings, all
--- from session.ui.mogul (supplyImpact's mode/smoothPct/capN always hold values:
--- the store seeds them and the editbox commits only a parsed number).
+-- from account.ui.optimizer (supplyPct and supplyCap always hold values: the store
+-- seeds them and the editbox commits only a parsed number). minListed nil: any price
+-- will do.
 local function _newPlanner(opts, scored)
-    local si = opts.supplyImpact
     local planner = _newLedger(opts)
     planner.scored     = scored
     planner.optimizeBy = opts.optimizeBy
     planner.frugal     = opts.frugal
-    planner.siMode     = si.mode
-    planner.siDecay    = si.smoothPct / 100
-    planner.siCap      = si.capN
+    planner.minListed  = opts.minListed
+    planner.siMode     = opts.supplyMode
+    planner.siDecay    = opts.supplyPct / 100
+    planner.siCap      = opts.supplyCap
     return planner
 end
 
@@ -389,15 +445,14 @@ local function _byRevenueDesc(a, b)
 end
 
 local function BuildProfitPlan(opts)
-    local planner = _newPlanner(opts, _scoreLumberRecipes(opts.candidates, opts.lumberSet))
+    local planner = _newPlanner(opts, opts.scores)
     local initialTotal = totalLumberRemaining(planner.remainingLumber)
 
-    while true do
-        local best = _pickBestCandidate(planner)
-        if not best then break end
-        local K = _resolveCraftCount(best, planner)
-        if not K then break end
-        _commitCrafts(best, K, planner)
+    local ranking = _newRanking(planner)
+    local best = _pickBest(ranking, planner)
+    while best do
+        _commitCrafts(best, _resolveCraftCount(best, planner), planner)
+        best = _pickBest(ranking, planner)
     end
 
     local totals = _planTotals(planner, initialTotal)
@@ -407,8 +462,8 @@ local function BuildProfitPlan(opts)
 end
 
 -- ===== BuildCollectionPlan ==================================================
--- Prioritize uncollected decor crafts. Round-robin within tier (1 craft per pick, re-evaluate)
--- so the player discovers more unique items rather than maxing one recipe.
+-- One of each uncollected decor. A second copy is not a new decor, so lumber left over stays
+-- left over.
 
 -- Collection order: cheapest lumber first, so a tight budget reaches the most new
 -- appearances (one craft each, smallest costs first, fits the most recipes), then
@@ -418,35 +473,20 @@ local function _byLumberCostThenItemID(a, b)
     return a.lumberCost < b.lumberCost
 end
 
--- Score uncollected recipes only. Skips zero-lumber + already-owned.
-local function _scoreUncollectedRecipes(candidates, lumberSet, byItemID)
-    local scored = {}
-    for _, recipe in ipairs(candidates) do
-        local s = Mogul:ScoreRecipe(recipe, { lumberSet = lumberSet })
-        if s.lumberCost > 0 then
-            local obsRow = byItemID[recipe.itemID]
-            if not HDG.HousingCatalogObserver:IsOwned(obsRow) then
-                s.uncollected = true
-                scored[#scored + 1] = s
-            end
-        end
+local function _uncollected(scores, byItemID)
+    local out = {}
+    for _, s in ipairs(scores) do
+        if not HDG.HousingCatalogObserver:IsOwned(byItemID[s.recipe.itemID]) then out[#out + 1] = s end
     end
-    table.sort(scored, _byLumberCostThenItemID)
-    return scored
+    table.sort(out, _byLumberCostThenItemID)
+    return out
 end
 
--- Round-robin: one craft per affordable recipe per pass (scored order), each one
--- committed like a profit craft (lumber, mats bought, row). Stops when none fits.
-local function _allocateRoundRobin(scored, ledger)
-    while true do
-        local anyCraft = false
-        for _, s in ipairs(scored) do
-            if lumberCap(s, ledger.remainingLumber) >= 1 then
-                _commitCrafts(s, 1, ledger)
-                anyCraft = true
-            end
-        end
-        if not anyCraft then break end
+-- One craft per affordable recipe, in scored order, each committed like a profit craft
+-- (lumber, mats bought, row).
+local function _allocateOneEach(scored, ledger)
+    for _, s in ipairs(scored) do
+        if lumberCap(s, ledger.remainingLumber) >= 1 then _commitCrafts(s, 1, ledger) end
     end
 end
 
@@ -460,14 +500,12 @@ local function _byRecipeName(a, b)
 end
 
 local function BuildCollectionPlan(opts)
-    local scored = _scoreUncollectedRecipes(opts.candidates, opts.lumberSet,
-        HDG.HousingCatalogObserver.byItemID)
+    local scored = _uncollected(opts.scores, HDG.HousingCatalogObserver.byItemID)
     local ledger = _newLedger(opts)
     local initialTotal = totalLumberRemaining(ledger.remainingLumber)
-    _allocateRoundRobin(scored, ledger)
+    _allocateOneEach(scored, ledger)
 
     local totals = _planTotals(ledger, initialTotal)
-    totals.uniqueDiscoveries = #ledger.rows
     table.sort(ledger.rows, _byRecipeName)
     return { rows = ledger.rows, totals = totals, shoppingList = _shoppingList(ledger),
              candidates = scored }
@@ -478,7 +516,7 @@ end
 -- alt's. Both come from recipes.knowledge (mine / alts sets of crafted itemIDs, the one
 -- place "known" is decided). Each recipe is read from recipes.db, as Materials reads it:
 -- the shipped seed with the player's scanned reagents laid over it. knowledge derives
--- its sets from recipes.db, so every known itemID has an entry. mogul.plan declares
+-- its sets from recipes.db, so every known itemID has an entry. mogul.scores declares
 -- both calls.
 local NOTHING_SKIPPED = {}
 
@@ -489,7 +527,7 @@ local function _appendCandidates(out, knownSet, recipes, skip)
     end
 end
 
--- viewMode: "char" | "account" (session.ui.mogul.viewMode). Unordered: the planners sort.
+-- viewMode: "char" | "account" (account.ui.optimizer.viewMode). Unordered: Scores sorts.
 function Mogul:Candidates(viewMode)
     local state     = HDG.Store:GetState()
     local knowledge = HDG.Selectors:Call("recipes.knowledge", state)
@@ -516,29 +554,43 @@ end
 -- The reagents held, counted the way Materials counts them (BagObserver:GetCounts:
 -- bags, bank, reagent bank and warband, any quality). One entry per non-lumber
 -- reagent of every candidate, so the planners read it strictly.
-local function _ownedMats(candidates, lumberSet)
+local function _ownedMats(scores)
     local counts, owned = HDG.BagObserver:GetCounts(), {}
-    for _, recipe in ipairs(candidates) do
-        for itemID in pairs(recipe.reagents) do
-            if not lumberSet[itemID] then owned[itemID] = counts[itemID] end
+    for _, s in ipairs(scores) do
+        for _, m in ipairs(s.nonLumberMats) do
+            if owned[m.id] == nil then owned[m.id] = counts[m.id] end   -- counted once for all the recipes that take it
         end
     end
     return owned
 end
 
+-- Every candidate with its lumber, its reagents and what they and it are worth, by itemID;
+-- only what takes lumber. The mogul.scores selector keeps them: a setting or the bags change
+-- the plan, not these. The planners share them: read them, never write them.
+function Mogul:Scores(viewMode)
+    local ctx, scores = { lumberSet = lumberSetFromConstants(), units = {} }, {}
+    for _, recipe in ipairs(self:Candidates(viewMode)) do
+        local s = self:ScoreRecipe(recipe, ctx)
+        if s.lumberCost > 0 then scores[#scores + 1] = s end
+    end
+    table.sort(scores, _byItemID)
+    return scores
+end
+
 local PLANNERS = { profit = BuildProfitPlan, collection = BuildCollectionPlan }
 
--- opts: the mogul.plan selector's settings from session.ui.mogul -- mode, viewMode,
--- optimizeBy, frugal, supplyImpact. The known recipes, the lumber and the reagents
--- held are read from live state here. A mode with no planner is a bug: fail loud.
+-- opts: scores (Mogul:Scores) and the mogul.plan selector's settings from account.ui.optimizer
+-- -- mode, optimizeBy, frugal, supplyMode/supplyPct/supplyCap, and minListed. The lumber and the
+-- reagents held are read from live state here, and go out with the plan: heldLumber, heldMats.
+-- A mode with no planner is a bug: fail loud.
 function Mogul:BuildPlan(opts)
     local planner = PLANNERS[opts.mode]
     if not planner then error("Mogul:BuildPlan: no planner for mode " .. tostring(opts.mode), 2) end
-    opts.lumberSet     = lumberSetFromConstants()
-    opts.lumberBudgets = _lumberBudgets(opts.lumberSet)
-    opts.candidates    = self:Candidates(opts.viewMode)
-    opts.ownedMats     = _ownedMats(opts.candidates, opts.lumberSet)
-    return planner(opts)
+    opts.lumberBudgets = _lumberBudgets(lumberSetFromConstants())
+    opts.ownedMats     = _ownedMats(opts.scores)
+    local plan = planner(opts)
+    plan.heldLumber, plan.heldMats = opts.lumberBudgets, opts.ownedMats
+    return plan
 end
 
 -- ===== Module registration ===================================================

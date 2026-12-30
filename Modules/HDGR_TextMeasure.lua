@@ -43,3 +43,10 @@ function M:Lines(role, width, text)
     fs:SetText(text)
     return fs:GetNumLines()
 end
+
+-- How wide a text is on one line, as the button that shows it asks.
+function M:Width(role, text)
+    local fs = _fontString(role)
+    fs:SetText(text)
+    return math.ceil(fs:GetUnboundedStringWidth())
+end

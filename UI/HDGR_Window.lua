@@ -175,6 +175,12 @@ function W:_CreateOne(name, win)
     -- Canvas (surface.sunken) so content panels float above it, matching the main window.
     HDG.Theme:Register(frame, "Canvas")
 
+    -- Hidden before anything is built in it, as the main window is. A new frame is shown:
+    -- hidden only once built, a build that raised left an empty dark box on screen that
+    -- nothing owned (Paulo on CurseForge, 2026-12-30; the picture has no resize handle, so
+    -- that build never finished).
+    frame:Hide()
+
     -- Build the fill view (viewFilter scopes; main BuildAll uses excludeStandalone
     -- so views don't render twice). Same three-engine sequence as the main window.
     local fillView = win.slots and win.slots.fill
@@ -208,7 +214,6 @@ function W:_CreateOne(name, win)
     end
     self._interestSets[name] = interest
 
-    frame:Hide()
     self._frames[name] = frame
     return frame
 end

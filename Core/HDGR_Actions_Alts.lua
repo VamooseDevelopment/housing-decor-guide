@@ -225,3 +225,15 @@ HDG.Actions:Register{ name = "ALTS_SET_CHARS_POPULATION",
         if p ~= "active" and p ~= "hidden" then p = "active" end
         state.session.ui.alts.charsPopulation = p
     end }
+
+HDG.Actions:Register{ name = "ALTS_SELECT",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.alts.charKey" },
+    reduce = function(state, payload) state.session.ui.alts.charKey = payload.charKey end }
+
+HDG.Actions:Register{ name = "ALTS_SELECT_CELL",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.alts.profession", "session.ui.alts.expansion" },
+    reduce = function(state, payload)
+        state.session.ui.alts.profession, state.session.ui.alts.expansion = payload.profession, payload.expansion
+    end }

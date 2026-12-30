@@ -22,7 +22,8 @@
 --   Layout:Compute(config, ctx)          -> placements
 --   Layout:Apply(rootFrame, placements)
 --   Layout:BuildAll(rootFrame, config)
---   Layout:Validate(config)              -> { errors }
+--   Layout:Validate(config) is the gate's (gate/addons/hdg/layout_validate.lua): the config is
+--   fixed when HDG ships, so the check stays out of the game.
 
 HDG = HDG or {}
 HDG.Layout = HDG.Layout or {}
@@ -570,22 +571,8 @@ end
 
 -- Child indexing -- routed by (parentId, slot). Default slot = "body". -------
 
--- Single visibility gate: combines `visibleInViews` (static view-list) AND
--- `visible` (selector / bool / function) into one yes-or-no. If either says
--- "no", the spec is excluded from the index.
---
--- Cascade falls out for free: a hidden parent doesn't appear in its
--- grandparent's child list, so layoutContainer never recurses into it.
--- Children of a hidden parent may still get index entries (under the
--- hidden parent's id) but no one reaches those entries, so no placements
--- are computed and Apply auto-hides the orphans.
-local function shouldRender(spec, view, state, ctx)
-    local vv = spec.visibleInViews
-    if vv ~= nil then
-        local found = false
-        for _, m in ipairs(vv) do if m == view then found = true; break end end
-        if not found then return false end
-    end
+-- What `visible` (selector / bool / function) says of a spec.
+local function _isWanted(spec, state, ctx)
     local v = spec.visible
     if v == nil then return true end   -- no `visible` directive at all -> visible
     if type(v) == "boolean" then return v end
@@ -606,6 +593,25 @@ local function shouldRender(spec, view, state, ctx)
         return true   -- unknown form: default visible (validator should flag instead)
     end
     return result ~= false and result ~= nil
+end
+
+-- Single visibility gate: combines `visibleInViews` (static view-list) AND
+-- `visible` (selector / bool / function) into one yes-or-no. If either says
+-- "no", the spec is excluded from the index.
+--
+-- Cascade falls out for free: a hidden parent doesn't appear in its
+-- grandparent's child list, so layoutContainer never recurses into it.
+-- Children of a hidden parent may still get index entries (under the
+-- hidden parent's id) but no one reaches those entries, so no placements
+-- are computed and Apply auto-hides the orphans.
+local function shouldRender(spec, view, state, ctx)
+    local vv = spec.visibleInViews
+    if vv ~= nil then
+        local found = false
+        for _, m in ipairs(vv) do if m == view then found = true; break end end
+        if not found then return false end
+    end
+    return _isWanted(spec, state, ctx)
 end
 
 local _enclosingPanelOf  -- forward: defined beside findEnclosingPanel, which it walks
@@ -632,56 +638,79 @@ local function _panelOf(enclosing, id)
     return panel
 end
 
--- parentId -> slot -> { ids = {...}, specs = {...} }, every section and widget
--- under its parent in `order`, built once per config (weak key, like the
--- enclosing-panel map). The order is static config; sorting it on every pass,
--- through a scratch entry per spec, was a third of the engine's own per-pass
--- garbage (2026-09-13 audit).
-local _childrenCache = setmetatable({}, { __mode = "k" })
-local function _staticChildrenOf(config)
-    local map = _childrenCache[config]
-    if map then return map end
-    map = {}
+-- parentId -> slot -> { { id, spec, order }, ... }, every section and widget under its parent.
+local function _entriesByParent(config)
+    local map = {}
     local function add(parentId, childId, spec)
         if not parentId then return end
         local slot = spec.slot or "body"
         map[parentId] = map[parentId] or {}
         map[parentId][slot] = map[parentId][slot] or {}
-        local bucket = map[parentId][slot]
-        bucket[#bucket + 1] = { id = childId, spec = spec, order = spec.order }
+        local entries = map[parentId][slot]
+        entries[#entries + 1] = { id = childId, spec = spec, order = spec.order }
     end
     for id, spec in pairs(config.sections or {}) do add(spec["in"], id, spec) end
     for id, spec in pairs(config.widgets  or {}) do add(spec["in"], id, spec) end
-    for _, slots in pairs(map) do
+    return map
+end
+
+-- One slot's children in `order`.
+local function _bucketOf(parentId, slotName, entries)
+    table.sort(entries, function(a, b) return a.order < b.order end)
+    local bucket = { parentId = parentId, slotName = slotName, ids = {}, specs = {} }
+    for i, e in ipairs(entries) do bucket.ids[i], bucket.specs[i] = e.id, e.spec end
+    return bucket
+end
+
+-- panelId -> { bucket, ... }: the children of the panel and of every section in it, built
+-- once per config (weak key, like the enclosing-panel map). The order is static config;
+-- sorting it on every pass, through a scratch entry per spec, was a third of the engine's
+-- own per-pass garbage (2026-09-13 audit). By panel, so a pass reads the panels on screen
+-- and no others: asking every spec of the addon for its panel, once per slot view, was
+-- half of what a click cost (performance review 2026-12-30).
+local _bucketsCache = setmetatable({}, { __mode = "k" })
+local function _bucketsByPanel(config)
+    local byPanel = _bucketsCache[config]
+    if byPanel then return byPanel end
+    byPanel = {}
+    local enclosing = _enclosingPanelOf(config)
+    for parentId, slots in pairs(_entriesByParent(config)) do
         for slotName, entries in pairs(slots) do
-            table.sort(entries, function(a, b) return a.order < b.order end)
-            local ids, specs = {}, {}
-            for i, e in ipairs(entries) do ids[i], specs[i] = e.id, e.spec end
-            slots[slotName] = { ids = ids, specs = specs }
+            local panel = _panelOf(enclosing, entries[1].id)   -- siblings share their parent's panel
+            byPanel[panel] = byPanel[panel] or {}
+            table.insert(byPanel[panel], _bucketOf(parentId, slotName, entries))
         end
     end
-    _childrenCache[config] = map
-    return map
+    _bucketsCache[config] = byPanel
+    return byPanel
+end
+
+-- The ids of a bucket this pass shows, or nil.
+local function _shownIds(bucket, view, state, ctx)
+    local shown
+    for i, spec in ipairs(bucket.specs) do
+        if shouldRender(spec, view, state, ctx) then
+            shown = shown or {}
+            shown[#shown + 1] = bucket.ids[i]
+        end
+    end
+    return shown
+end
+
+local function _indexPanel(index, buckets, view, state, ctx)
+    for _, bucket in ipairs(buckets) do
+        local shown = _shownIds(bucket, view, state, ctx)
+        if shown then
+            index[bucket.parentId] = index[bucket.parentId] or {}
+            index[bucket.parentId][bucket.slotName] = shown
+        end
+    end
 end
 
 local function buildChildIndex(config, view, state, ctx, live)
     local index = {}
-    local enclosing = _enclosingPanelOf(config)
-    for parentId, slots in pairs(_staticChildrenOf(config)) do
-        for slotName, bucket in pairs(slots) do
-            local ids, specs, shown = bucket.ids, bucket.specs, nil
-            for i = 1, #ids do
-                local id = ids[i]
-                if live[_panelOf(enclosing, id)] and shouldRender(specs[i], view, state, ctx) then
-                    shown = shown or {}
-                    shown[#shown + 1] = id
-                end
-            end
-            if shown then
-                index[parentId] = index[parentId] or {}
-                index[parentId][slotName] = shown
-            end
-        end
+    for panelId, buckets in pairs(_bucketsByPanel(config)) do
+        if live[panelId] then _indexPanel(index, buckets, view, state, ctx) end
     end
     return index
 end
@@ -692,13 +721,13 @@ end
 -- Returns the declared value if set; otherwise header/footer default
 -- horizontal (read direction matches "by-row toolbar"), all others
 -- default vertical (column of stacked widgets). Shared by getPanelSlots
--- (at build-time, writes resolved value into slot table) and
--- _resolveContainerLayout (at validate-time, reads on demand).
+-- (at build-time, writes resolved value into slot table) and by the gate's Layout:Validate.
 local function _defaultSlotLayout(slotName, declaredLayout)
     return declaredLayout
         or ((slotName == "header" or slotName == "footer") and "horizontal")
         or "vertical"
 end
+Layout.DefaultSlotLayout = _defaultSlotLayout
 
 local function getPanelSlots(panelSpec)
     local declared = panelSpec.slots
@@ -1305,6 +1334,25 @@ local function findEnclosingPanel(id, config)
     return nil
 end
 
+-- Can this widget be used as things stand? The window isn't redrawn in combat, so what is
+-- on screen can outlive what it acts on: a closed piece's + Shopping list saved an entry
+-- with no item (review 2026-12-30). Clicks, tooltips and typing ask here first.
+-- True for what LayoutConfig doesn't name: a list's row acts on its own data.
+function Layout:IsOffered(widget)
+    if not InCombatLockdown() then return true end   -- out of combat the screen is the state
+    local config, state, ctx = HDG.LayoutConfig, HDG.Store:GetState(), {}
+    local spec = config.widgets[widget.id]
+    if not spec then return true end   -- exception(nullable): a list's row
+    local binding = spec.binding
+    if type(binding) == "table" and binding.enabled and not HDG.Selectors:Call(binding.enabled, state, ctx) then return false end
+    while spec do
+        if not _isWanted(spec, state, ctx) then return false end
+        local parent = spec["in"]
+        spec = parent and (config.sections[parent] or config.panels[parent])   -- exception(nullable): a panel is in nothing
+    end
+    return true
+end
+
 -- id -> enclosing panel for every section and widget, built once per config
 -- and cached against the config table itself (weak key, so a test that builds
 -- a throwaway config does not pin it). LayoutConfig is assembled at file load
@@ -1404,6 +1452,7 @@ local LOCALE_TEXT_FIELDS = {
     "text", "label", "placeholder", "title", "value",
     "leftText", "rightText", "shiftText", "ctrlText", "dragText", "noteText", "selectionPrefix", "find",
 }
+Layout.LOCALE_TEXT_FIELDS = LOCALE_TEXT_FIELDS
 
 -- Return a build-ready spec with any "locale:KEY" display fields resolved to text.
 -- Plain specs pass through with no allocation. NEVER mutates the shared LayoutConfig
@@ -1630,8 +1679,8 @@ function Layout:BuildAll(rootFrame, config, env, opts)
     rootFrame.widgets  = rootFrame.widgets  or {}
     rootFrame.sections = rootFrame.sections or {}
 
-    -- env enables sub-tree previews (alt scheme) without touching
-    -- Theme.currentScheme. Callers that skip env get the engine's currentScheme.
+    -- env.scheme, when a caller gives one, builds a sub-tree preview in another scheme
+    -- without touching Theme.currentScheme; without it a widget is painted in the current one.
     env = env or HDG.Environment._current
 
     opts = opts or {}
@@ -1648,868 +1697,6 @@ function Layout:BuildAll(rootFrame, config, env, opts)
     _buildSectionChromes(config, rootFrame, enclosingPanelOK)
     _buildSlotChromes(config, rootFrame)
     _buildWidgets(config, rootFrame, buildKind, viewFilter, excludeStandalone)
-end
-
--- Validation -- catches typos in `in`, `slot`, `kind`, `cell`. --------------
-
--- Closed-schema field allow-lists. A widget spec may declare ANY field in the
--- universal set PLUS any field its WidgetType registration declares in its
--- `specFields` list. Anything else is a typo (`placholder`) or schema drift
--- (`formatFn`); the validator rejects it loud. Panels + sections have their
--- own field sets -- they're structurally distinct from widgets.
-local UNIVERSAL_WIDGET_FIELDS = {
-    kind = true, ["in"] = true, slot = true, order = true,
-    binding = true, visible = true, defaultEnabled = true,
-    width = true, height = true,
-    skin = true,  -- per-spec skin override (spec.skin > kind default); honored in _makeBuildKind
-    -- Universal-required tooltip declaration. Every widget must declare
-    -- tooltip = false (explicit no-tooltip) OR tooltip = { recipe = "Name" }
-    -- where Name resolves in HDG.TooltipRecipes. Enforced in Layout:Validate.
-    -- Catches "should-have-tooltip-but-doesn't" silently. See VDS migration
-    -- (VamoosesDyeStudio/docs/VDS_TOOLTIP_MIGRATION.md) for the design rationale.
-    tooltip = true,
-    -- ADR-043 per-row async resolver kick ({ idField, valueField, resolver }),
-    -- read by BindingEngine at bind time. Undeclared, the validator rejected any
-    -- spec that used it, so the middleware could never run (2026-10-18 audit).
-    resolveAsync = true,
-}
-local PANEL_SPEC_FIELDS = {
-    kind = true, cell = true, slots = true, frameName = true,
-    visible = true, defaultEnabled = true, visibleInViews = true,
-    bodyLayout = true, chrome = true,
-    padding = true, gap = true,
-    skin = true,  -- per-spec skin override (e.g. navPanel -> NavRegion); honored in _makeBuildKind
-    level = true, -- frame levels above the window, for a panel that covers another (_buildPanels)
-}
-local SECTION_SPEC_FIELDS = {
-    ["in"] = true, slot = true, order = true,
-    layout = true, padding = true, gap = true, chrome = true,
-    visible = true, align = true, visibleInViews = true,   -- buildChildIndex honors it for sections too
-    -- Sections accept the same width/height overrides as widgets -- e.g.
-    -- a fixed-height column header or a "width = fill" slack absorber row.
-    -- The Layout engine reads these in resolveSection. Documented + tested.
-    width = true, height = true,
-}
-Layout._UNIVERSAL_WIDGET_FIELDS = UNIVERSAL_WIDGET_FIELDS  -- exported for tests
-Layout._PANEL_SPEC_FIELDS       = PANEL_SPEC_FIELDS
-Layout._SECTION_SPEC_FIELDS     = SECTION_SPEC_FIELDS
-
--- Every other level of the config is closed too, so a field this engine does
--- not read fails Validate instead of sitting in the config doing nothing (25
--- views carried an `explicit` flag nothing ever read). Top level: field ->
--- the type it must have; the size constants are shared by the config files.
-local CONFIG_FIELDS = {
-    window = "table", windows = "table", panels = "table", sections = "table", widgets = "table",
-    CHROME_HEIGHT = "number", STATUS_RAIL_HEIGHT = "number", NAV_WIDTH = "number",
-    -- Acquisition's active-filter chips: Controller_Acquisition reads them here.
-    _activeFilterTags = "table",
-}
-local WINDOW_FIELDS = { defaultView = true, padding = true, gap = true, views = true }
-local VIEW_SPEC_FIELDS = {
-    width = true, height = true, columns = true, rows = true, cells = true,
-    dynamicColumns = true, dynamicRows = true, padding = true, standalone = true,
-    controllers = true,
-}
-local CELL_FIELDS = { col = true, row = true, colSpan = true, rowSpan = true }
--- computeSlotRects gives a rect to these three only: a slot of any other name
--- would place none of its children.
-local PANEL_SLOT_NAMES  = { header = true, body = true, footer = true }
-local PANEL_SLOT_FIELDS = { layout = true, chrome = true, padding = true, gap = true, height = true, align = true }
--- A floating window (HDG.Window) and the slots its frame composes.
-local FLOAT_WINDOW_FIELDS = { slots = true, shown = true, position = true, lazy = true, parent = true,
-    resize = true, slotVisible = true }
--- The slots a window can hide by selector (ComposeWindow).
-local HIDEABLE_SLOTS = { left = true }
-local FLOAT_RESIZE_FIELDS = { binding = true, setAction = true, min = true }
-local FLOAT_POSITION_FIELDS = { default = true, movable = true, binding = true, setAction = true }
-local WINDOW_SLOT_NAMES = { top = true, bottom = true, left = true, right = true, corner = true, fill = true }
-local FLOAT_DEFAULT_FIELDS = { x = true, y = true, relPoint = true }
--- The parent point a window's TOPLEFT is offset from (default TOPLEFT).
-local ANCHOR_POINTS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true,
-                        RIGHT = true, BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
-local FILTER_TAG_FIELDS = { axis = true, textSel = true, visibleSel = true }
-local TOOLTIP_FIELDS = { recipe = true }
-local PADDING_SIDES = { top = true, right = true, bottom = true, left = true }
--- layoutStack stacks "vertical" / "horizontal" and stretches "fill"; it moves
--- children right on "right" and leaves them left otherwise.
-local LAYOUTS = { vertical = true, horizontal = true, fill = true }
-local ALIGNS  = { left = true, right = true }
--- getAlong's sizes besides a number; any other string fails the stack's sums.
-local SIZE_WORDS = { fill = true, auto = true, content = true }
-
--- ===== Layout:Validate helpers ============================================
--- Each `_validateX` takes `err` (the error-accumulator closure) so the
--- orchestrator owns it; shared helpers (`_validateContainerPlacement`,
--- `_buildContainerIndexes`, etc.) are reused across panel/section/widget
--- validators to kill the parent/slot/order/`in` duplication that was
--- copied across three blocks.
-
-local function _hasKind(kind)
-    return HDG.WidgetTypes:TryGet(kind) ~= nil
-end
-
--- Acceptable shape for window view width/height: number OR literal "auto"
--- (M1 derives the size from columns+rows+padding+gap via GetViewDimensions).
-local function _validDim(v) return type(v) == "number" or v == "auto" end
-
--- Closed-schema field check. allowed[] is { fieldName -> true } from the
--- per-level field constant (CONFIG_FIELDS, VIEW_SPEC_FIELDS, PANEL_SPEC_FIELDS,
--- UNIVERSAL_WIDGET_FIELDS + kindDef.specFields for widgets, ...).
-local function _validateClosedSchema(entity, id, spec, allowed, label, err)
-    for fieldName in pairs(spec) do
-        if not allowed[fieldName] then
-            err(("%s %q: unknown field %q -- not in %s. Typo? Wrong sub-table?")
-                :format(entity, id, tostring(fieldName), label))
-        end
-    end
-end
-
--- A frame wires the controllers its views list (Controllers:WireAll), so a view
--- that omits the list would leave its widgets unwired. {} = bindings only. The
--- names are checked against the controller registry by test_controller_views,
--- where both are loaded; this engine does not read the registry.
-local function _validateViewControllers(viewName, viewSpec, err)
-    if type(viewSpec.controllers) ~= "table" then
-        err(("config.window.views.%s.controllers is required (the controllers that wire it; {} for none)")
-            :format(viewName))
-        return
-    end
-    for i, name in ipairs(viewSpec.controllers) do
-        if type(name) ~= "string" or name == "" then
-            err(("config.window.views.%s.controllers[%d] must be a controller name"):format(viewName, i))
-        end
-    end
-end
-
--- A selector-name field: a registered selector, or unset where `required` is not.
-local function _checkSelectorName(where, name, err, required)
-    if name == nil then
-        if required then err(("%s is required (a selector name)"):format(where)) end
-    elseif not (type(name) == "string" and HDG.Selectors:Has(name)) then
-        err(("%s = %s is not a registered selector"):format(where, tostring(name)))
-    end
-end
-
--- resolveSpacing errors on an unknown token, mid-build of the tab, and reads a
--- value of any other type as 0.
-local function _checkSpacing(where, value, err)
-    if value == nil or type(value) == "number" then return end
-    if not (type(value) == "string" and HDG.Theme:GetMetric("spacing." .. value)) then
-        err(("%s = %s is not a number or a spacing token"):format(where, tostring(value)))
-    end
-end
-
--- normalizePadding takes one spacing value for all four sides, or one per side.
-local function _checkPadding(where, value, err)
-    if type(value) ~= "table" then
-        _checkSpacing(where, value, err)
-        return
-    end
-    _validateClosedSchema("padding", where, value, PADDING_SIDES, "PADDING_SIDES", err)
-    for side in pairs(PADDING_SIDES) do _checkSpacing(where .. "." .. side, value[side], err) end
-end
-
-local function _checkSpacingFields(where, spec, err)
-    _checkPadding(where .. ".padding", spec.padding, err)
-    _checkSpacing(where .. ".gap", spec.gap, err)
-end
-
-local function _checkSize(entity, id, field, value, err)
-    if value ~= nil and type(value) ~= "number" and not SIZE_WORDS[value] then
-        err(("%s %q: %s %s is not a number, fill, auto or content"):format(entity, id, field, tostring(value)))
-    end
-end
-
--- A track is a number or "fill"; the grid reads any other value as a 0-size
--- track. An "auto" view size sums its tracks, which a "fill" track cannot join.
-local function _validateViewTracks(viewName, viewSpec, dimName, sizeField, err)
-    local tracks = viewSpec[dimName]
-    if type(tracks) ~= "table" then
-        err(("config.window.views.%s.%s is required (a list of tracks)"):format(viewName, dimName))
-        return
-    end
-    for i, t in ipairs(tracks) do
-        local where = ("config.window.views.%s.%s[%d]"):format(viewName, dimName, i)
-        if type(t) ~= "number" and t ~= "fill" then
-            err(("%s = %s is not a number or \"fill\""):format(where, tostring(t)))
-        elseif t == "fill" and viewSpec[sizeField] == "auto" then
-            err(("%s is \"fill\" but %s = \"auto\" sums the tracks"):format(where, sizeField))
-        end
-    end
-end
-
--- A static grid's cells must lie inside its tracks: _sumSpannedTracks adds
--- start..start+span-1 and a track past the end is nil. A dimension a selector
--- supplies is sized at layout time and cannot be checked here.
-local function _validateCellBounds(viewName, cellName, cellSpec, viewSpec, err)
-    local colsOK = viewSpec.dynamicColumns ~= nil
-        or (cellSpec.col >= 1 and cellSpec.col + cellSpec.colSpan - 1 <= #viewSpec.columns)
-    local rowsOK = viewSpec.dynamicRows ~= nil
-        or (cellSpec.row >= 1 and cellSpec.row + cellSpec.rowSpan - 1 <= #viewSpec.rows)
-    if not (colsOK and rowsOK) then
-        err(("config.window.views.%s.cells.%s lies outside the view's %d columns x %d rows")
-            :format(viewName, tostring(cellName), #viewSpec.columns, #viewSpec.rows))
-    end
-end
-
--- Cells must carry numeric col/row + colSpan/rowSpan -- _sumSpannedTracks and
--- _computeLiveRowsCols do `start + span - 1` arithmetic, so a missing span is a
--- latent runtime nil-crash. Catch it at startup.
-local function _validateViewCells(viewName, viewSpec, err)
-    for cellName, cellSpec in pairs(viewSpec.cells or {}) do
-        local where = ("config.window.views.%s.cells.%s"):format(viewName, tostring(cellName))
-        _validateClosedSchema("cell", where, cellSpec, CELL_FIELDS, "CELL_FIELDS", err)
-        if type(cellSpec.col) ~= "number" or type(cellSpec.row) ~= "number"
-           or type(cellSpec.colSpan) ~= "number" or type(cellSpec.rowSpan) ~= "number" then
-            err(("%s needs numeric col/row/colSpan/rowSpan"):format(where))
-        elseif type(viewSpec.columns) == "table" and type(viewSpec.rows) == "table" then
-            _validateCellBounds(viewName, cellName, cellSpec, viewSpec, err)
-        end
-    end
-end
-
-local function _validateWindowView(viewName, viewSpec, err)
-    _validateClosedSchema("view", viewName, viewSpec, VIEW_SPEC_FIELDS, "VIEW_SPEC_FIELDS", err)
-    if viewSpec.standalone ~= nil and type(viewSpec.standalone) ~= "boolean" then
-        err(("config.window.views.%s.standalone must be true or false"):format(viewName))
-    end
-    if not _validDim(viewSpec.width) then
-        err(("config.window.views.%s.width must be a number or \"auto\""):format(viewName))
-    end
-    if not _validDim(viewSpec.height) then
-        err(("config.window.views.%s.height must be a number or \"auto\""):format(viewName))
-    end
-    _validateViewTracks(viewName, viewSpec, "columns", "width", err)
-    _validateViewTracks(viewName, viewSpec, "rows", "height", err)
-    _checkPadding(("config.window.views.%s.padding"):format(viewName), viewSpec.padding, err)
-    -- Optional dynamic tracks: ResolveViewTracks calls the selector they name.
-    _checkSelectorName(("config.window.views.%s.dynamicColumns"):format(viewName), viewSpec.dynamicColumns, err)
-    _checkSelectorName(("config.window.views.%s.dynamicRows"):format(viewName), viewSpec.dynamicRows, err)
-    _validateViewCells(viewName, viewSpec, err)
-    _validateViewControllers(viewName, viewSpec, err)
-end
-
--- Window shape: missing height/mode/mode.width would silently become 0
--- at runtime without these checks (now that defensive defaults are gone).
--- Catch them at startup instead.
-local function _validateWindow(windowCfg, err)
-    if not windowCfg then
-        err("config.window is missing")
-        return
-    end
-    _validateClosedSchema("window", "config.window", windowCfg, WINDOW_FIELDS, "WINDOW_FIELDS", err)
-    _checkSpacingFields("config.window", windowCfg, err)
-    if not windowCfg.views or type(windowCfg.views) ~= "table" then
-        err("config.window.views must be a table")
-        return
-    end
-    if not windowCfg.defaultView then
-        err("config.window.defaultView is required")
-    elseif not windowCfg.views[windowCfg.defaultView] then
-        err(("config.window.defaultView = %q does not exist in window.views"):format(
-            tostring(windowCfg.defaultView)))
-    end
-    for viewName, viewSpec in pairs(windowCfg.views) do
-        _validateWindowView(viewName, viewSpec, err)
-    end
-end
-
--- Top level: every key is one the engine or a config file reads, with its type.
-local function _validateConfigFields(config, err)
-    for key, value in pairs(config) do
-        local want = CONFIG_FIELDS[key]
-        if not want then
-            err(("config.%s: unknown top-level field -- not in CONFIG_FIELDS. Typo?"):format(tostring(key)))
-        elseif type(value) ~= want then
-            err(("config.%s must be a %s"):format(key, want))
-        end
-    end
-end
-
--- HDG.Window reads the saved position through `binding` and dispatches
--- `setAction` (an ACTIONS key) when a drag stops.
-local function _validateWindowPosition(where, position, err)
-    _validateClosedSchema("window position", where, position, FLOAT_POSITION_FIELDS, "FLOAT_POSITION_FIELDS", err)
-    _checkSelectorName(where .. ".binding", position.binding, err)
-    if position.setAction ~= nil and not HDG.Constants.ACTIONS[position.setAction] then
-        err(("%s.setAction = %s is not a key of Constants.ACTIONS"):format(where, tostring(position.setAction)))
-    end
-    if position.movable ~= nil and type(position.movable) ~= "boolean" then
-        err(("%s.movable must be true or false"):format(where))
-    end
-    local default = position.default
-    if default == nil then return end
-    _validateClosedSchema("window position", where .. ".default", default, FLOAT_DEFAULT_FIELDS,
-        "FLOAT_DEFAULT_FIELDS", err)
-    if type(default.x) ~= "number" or type(default.y) ~= "number" then
-        err(("%s.default needs numeric x and y"):format(where))
-    end
-    if default.relPoint ~= nil and not ANCHOR_POINTS[default.relPoint] then
-        err(("%s.default.relPoint = %s is not an anchor point"):format(where, tostring(default.relPoint)))
-    end
-end
-
--- HDG.Window's grip reads the height through `binding` and dispatches `setAction` (an
--- ACTIONS key) as it is dragged; the window's view must size itself from the same slot.
-local function _validateWindowResize(where, resize, err)
-    _validateClosedSchema("window resize", where, resize, FLOAT_RESIZE_FIELDS, "FLOAT_RESIZE_FIELDS", err)
-    _checkSelectorName(where .. ".binding", resize.binding, err, true)
-    if not HDG.Constants.ACTIONS[resize.setAction] then
-        err(("%s.setAction = %s is not a key of Constants.ACTIONS"):format(where, tostring(resize.setAction)))
-    end
-    if type(resize.min) ~= "number" then err(("%s needs a numeric min"):format(where)) end
-end
-
--- A window's slots name the views its frame composes. "@view" is the main
--- window's open tab; any other view must be standalone, or the main window
--- would build it as a tab too.
-local function _validateWindowSlots(where, slots, views, err)
-    for slot, view in pairs(slots) do
-        local at = ("%s.slots.%s"):format(where, tostring(slot))
-        if not WINDOW_SLOT_NAMES[slot] then
-            err(("%s: unknown slot -- not in WINDOW_SLOT_NAMES"):format(at))
-        elseif view ~= "@view" and not views[view] then
-            err(("%s = %s does not exist in window.views"):format(at, tostring(view)))
-        elseif view ~= "@view" and not views[view].standalone then
-            err(("%s = %q is not standalone: the main window would also build it as a tab"):format(at, view))
-        end
-    end
-end
-
-local function _validateFloatingWindow(name, win, views, err)
-    local where = ("config.windows.%s"):format(tostring(name))
-    _validateClosedSchema("window", where, win, FLOAT_WINDOW_FIELDS, "FLOAT_WINDOW_FIELDS", err)
-    _checkSelectorName(where .. ".shown", win.shown, err)
-    if win.lazy ~= nil and type(win.lazy) ~= "boolean" and win.lazy ~= "shown" then
-        err(("%s.lazy must be true, false or \"shown\""):format(where))
-    end
-    if win.parent ~= nil and type(win.parent) ~= "function" then
-        err(("%s.parent must be a function returning the parent frame"):format(where))
-    end
-    if win.position ~= nil then _validateWindowPosition(where .. ".position", win.position, err) end
-    if win.resize ~= nil then _validateWindowResize(where .. ".resize", win.resize, err) end
-    for slot, sel in pairs(win.slotVisible or {}) do   -- exception(optional): slotVisible in FLOAT_WINDOW_FIELDS
-        if not HIDEABLE_SLOTS[slot] then err(("%s.slotVisible.%s: only the left slot can hide"):format(where, tostring(slot))) end
-        _checkSelectorName(where .. ".slotVisible." .. tostring(slot), sel, err, true)
-    end
-    if type(win.slots) ~= "table" or win.slots.fill == nil then
-        err(("%s.slots.fill is required (the view the window shows)"):format(where))
-        return
-    end
-    _validateWindowSlots(where, win.slots, views, err)
-end
-
--- A standalone view builds only into a window that names it (chrome, status and
--- nav into the main frame, the rest into their own), so one no window names
--- renders nowhere.
-local function _validateStandaloneViewsShown(windows, views, err)
-    local shown = {}
-    for _, win in pairs(windows) do
-        for _, view in pairs(win.slots or {}) do shown[view] = true end
-    end
-    for viewName, viewSpec in pairs(views) do
-        if viewSpec.standalone and not shown[viewName] then
-            err(("config.window.views.%s is standalone but no config.windows entry shows it"):format(viewName))
-        end
-    end
-end
-
-local function _validateFloatingWindows(config, err)
-    local views = config.window and config.window.views
-    if type(views) ~= "table" then return end   -- reported by _validateWindow
-    for name, win in pairs(config.windows or {}) do
-        _validateFloatingWindow(name, win, views, err)
-    end
-    _validateStandaloneViewsShown(config.windows or {}, views, err)
-end
-
--- Controller_Acquisition paints one chip per entry from these two selectors.
-local function _validateFilterTags(tags, err)
-    for i, tag in ipairs(tags) do
-        local where = ("config._activeFilterTags[%d]"):format(i)
-        _validateClosedSchema("filter tag", where, tag, FILTER_TAG_FIELDS, "FILTER_TAG_FIELDS", err)
-        _checkSelectorName(where .. ".textSel", tag.textSel, err, true)
-        _checkSelectorName(where .. ".visibleSel", tag.visibleSel, err, true)
-    end
-end
-
--- Build (containerIds, panelSlots) -- the resolution maps consumed by
--- per-spec parent/slot validators below.
-local function _buildContainerIndexes(config)
-    local containerIds = {}
-    for id in pairs(config.panels or {}) do containerIds[id] = "panel" end
-    for id in pairs(config.sections or {}) do containerIds[id] = "section" end
-    local panelSlots = {}
-    for id, spec in pairs(config.panels or {}) do
-        panelSlots[id] = { body = true }
-        for slotName in pairs(spec.slots or {}) do
-            panelSlots[id][slotName] = true
-        end
-    end
-    return containerIds, panelSlots
-end
-
--- Resolve the layout direction for a container reference (panel.slot,
--- panel body, or section). Returns "vertical" / "horizontal" / "fill",
--- or nil when (parentId, slot) doesn't name a known container.
---
--- The fallback chain for panels: slot.layout > implicit-by-name
--- (header/footer => horizontal) > panel.bodyLayout > "vertical".
--- For sections: section.layout > "vertical".
-local function _resolveContainerLayout(config, parentId, slot)
-    if not parentId then return nil end
-    local panelSpec = config.panels and config.panels[parentId]
-    if panelSpec then
-        if slot then
-            local slotSpec = (panelSpec.slots or {})[slot]
-            if slotSpec then return _defaultSlotLayout(slot, slotSpec.layout) end
-        end
-        return panelSpec.bodyLayout or "vertical"
-    end
-    local sectionSpec = config.sections and config.sections[parentId]
-    if sectionSpec then return sectionSpec.layout or "vertical" end
-    return nil
-end
-
--- Returns isStackedContainer(parentId, slot) -> bool closure over config.
--- Stacked containers (vertical/horizontal layout) require explicit `order`
--- on every child -- silent default-to-0 sorts ABOVE explicitly-ordered
--- siblings, which has bitten us before (May 2026 indexHeader-at-bottom).
-local function _makeIsStackedContainer(config)
-    return function(parentId, slot)
-        local layout = _resolveContainerLayout(config, parentId, slot)
-        return layout == "vertical" or layout == "horizontal"
-    end
-end
-
--- Mis-keying audit: catch widget specs accidentally placed in
--- config.panels (structurally invisible bug class -- two tabs' LayoutConfigs
--- carried it, May 2026). Three rules:
---   config.panels   -> must not have `in` (panels use `cell`)
---                      must not be a leaf widget kind (has dispatch)
---   config.sections -> must not have `kind` (sections are layout, not widget)
---   config.widgets  -> must not have `cell` (cell is panel placement)
-local function _validatePanelsMiskeying(panels, err)
-    for id, spec in pairs(panels) do
-        if spec["in"] then
-            err(("panel %q has `in` = %q -- panels are placed via `cell`, not `in`."
-                .. " Did you mean to put this in config.widgets or config.sections?")
-                :format(id, tostring(spec["in"])))
-        end
-        -- Heuristic: leaf widgets have a `dispatch` field on their
-        -- WidgetType registration (they need refresh on state changes);
-        -- containers do not. Validator queries the registry, not the name.
-        if spec.kind then
-            local kindDef = HDG.WidgetTypes:TryGet(spec.kind)
-            if kindDef and kindDef.dispatch then
-                err(("panel %q has kind = %q -- that's a leaf widget kind "
-                    .. "(has dispatch). Did you mean to put this in config.widgets?")
-                    :format(id, spec.kind))
-            end
-        end
-    end
-end
-
-local function _validateSectionsMiskeying(sections, err)
-    for id, spec in pairs(sections) do
-        if spec.kind then
-            err(("section %q has `kind` = %q -- sections don't have a kind."
-                .. " Did you mean config.widgets?"):format(id, tostring(spec.kind)))
-        end
-    end
-end
-
-local function _validateWidgetsMiskeying(widgets, err)
-    for id, spec in pairs(widgets) do
-        if spec.cell then
-            err(("widget %q has `cell` = %s -- cell is panel placement, not widget."
-                .. " Did you mean config.panels?"):format(id, tostring(spec.cell)))
-        end
-    end
-end
-
-local function _validateMiskeying(config, err)
-    _validatePanelsMiskeying(config.panels or {}, err)
-    _validateSectionsMiskeying(config.sections or {}, err)
-    _validateWidgetsMiskeying(config.widgets or {}, err)
-end
-
--- Shared parent/slot/order placement check. Used by BOTH section and
--- widget validators -- DRY'd from the original two near-identical inline
--- blocks. `entity` is "section" or "widget" for the error message; the
--- behavior is otherwise identical.
-local function _validateContainerPlacement(entity, id, spec, containerIds, panelSlots, isStackedContainer, err)
-    local parent = spec["in"]
-    if not parent then
-        err(("%s %q: missing `in` field"):format(entity, id))
-        return
-    end
-    if not containerIds[parent] then
-        err(("%s %q: `in` = %q does not resolve to a panel or section"):format(entity, id, parent))
-        return
-    end
-    if spec.slot then
-        if containerIds[parent] == "panel" and not panelSlots[parent][spec.slot] then
-            err(("%s %q: slot %q not declared on panel %q"):format(entity, id, spec.slot, parent))
-        elseif containerIds[parent] == "section" then
-            err(("%s %q: slot %q is ignored because parent %q is a section, not a panel")
-                :format(entity, id, spec.slot, parent))
-        end
-    end
-    if isStackedContainer(parent, spec.slot) and spec.order == nil then
-        err(("%s %q: `in` = %q is a stacked container; `order` is required")
-            :format(entity, id, tostring(parent)))
-    end
-end
-
--- Selector-reference fields: `binding` (widgets) and `visible` (widgets,
--- panels, sections) may name a selector. A string that isn't a static:/locale:
--- literal is a selector name and MUST resolve in HDG.Selectors -- otherwise
--- the typo degrades silently: Selectors:Call returns nil for an unknown name,
--- so a bad `binding` paints an empty widget and a bad `visible` hides the
--- entity outright (resolveVisible treats nil as hidden). Closes the
--- binding/visible -> selector taxonomy the same way kind / rowKind / tooltip
--- recipe are already closed: a loud boot print, not silent-empty UI.
-local function _isSelectorRef(v)
-    return type(v) == "string"
-        and v:sub(1, 7) ~= "static:"
-        and v:sub(1, 7) ~= "locale:"
-end
-
-local function _validateSelectorRefs(entity, id, spec, err)
-    local binding = spec.binding
-    if _isSelectorRef(binding) then
-        if not HDG.Selectors:Has(binding) then
-            err(("%s %q: binding %q is not a registered selector"):format(entity, id, binding))
-        end
-    elseif type(binding) == "table" then
-        for field, ref in pairs(binding) do
-            if _isSelectorRef(ref) and not HDG.Selectors:Has(ref) then
-                err(("%s %q: binding.%s = %q is not a registered selector")
-                    :format(entity, id, tostring(field), ref))
-            end
-        end
-    end
-    -- `visible` string form is always a selector name (resolveVisible does no
-    -- static:/locale: prefixing); boolean / function forms are non-selector.
-    if type(spec.visible) == "string" and not HDG.Selectors:Has(spec.visible) then
-        err(("%s %q: visible %q is not a registered selector"):format(entity, id, spec.visible))
-    end
-end
-
--- "locale:KEY" resolves in the display fields (_resolveLocaleSpec) and in the
--- binding (BindingEngine). A key enUS lacks shows as the raw key; a locale
--- string in any other field reaches the build unresolved.
-local LOCALE_FIELD_SET = {}
-for _, f in ipairs(LOCALE_TEXT_FIELDS) do LOCALE_FIELD_SET[f] = true end
-
-local function _isLocaleRef(v) return type(v) == "string" and v:sub(1, 7) == "locale:" end
-
-local function _checkLocaleKey(entity, id, field, value, err)
-    if _isLocaleRef(value) and not HDG.Locale:Has(value:sub(8)) then
-        err(("%s %q: %s = %q is not a locale key"):format(entity, id, field, value))
-    end
-end
-
-local function _validateLocaleRefs(entity, id, spec, err)
-    for field, value in pairs(spec) do
-        if field == "binding" and type(value) == "table" then
-            for bf, bv in pairs(value) do _checkLocaleKey(entity, id, "binding." .. tostring(bf), bv, err) end
-        elseif LOCALE_FIELD_SET[field] or field == "binding" then
-            _checkLocaleKey(entity, id, field, value, err)
-        elseif _isLocaleRef(value) then
-            err(("%s %q: %s = %q reaches the build unresolved -- not in LOCALE_TEXT_FIELDS or a binding")
-                :format(entity, id, tostring(field), value))
-        end
-    end
-end
-
--- A Theme role named by a spec (a skin, a label's role, a slot chrome): Theme:Register
--- only warns on an unknown one and the frame never paints.
-local function _checkSkin(entity, id, field, role, err)
-    if role ~= nil and not HDG.Theme.Skinners[role] then
-        err(("%s %q: %s %q has no Theme Skinner -- it would not paint"):format(entity, id, field, tostring(role)))
-    end
-end
-
--- layout / align values layoutStack acts on; any other value reads as the default.
-local function _checkLayoutValues(entity, id, spec, err)
-    if spec.layout ~= nil and not LAYOUTS[spec.layout] then
-        err(("%s %q: layout %q is not vertical, horizontal or fill"):format(entity, id, tostring(spec.layout)))
-    end
-    if spec.align ~= nil and not ALIGNS[spec.align] then
-        err(("%s %q: align %q is not left or right"):format(entity, id, tostring(spec.align)))
-    end
-end
-
-local function _validatePanelSlots(id, slots, err)
-    for slotName, slotSpec in pairs(slots) do
-        local where = ("%s.slots.%s"):format(id, tostring(slotName))
-        if not PANEL_SLOT_NAMES[slotName] then
-            err(("panel %q: slot %q gets no rect -- only header, body and footer are laid out")
-                :format(id, tostring(slotName)))
-        end
-        _validateClosedSchema("panel slot", where, slotSpec, PANEL_SLOT_FIELDS, "PANEL_SLOT_FIELDS", err)
-        _checkSkin("panel slot", where, "chrome", slotSpec.chrome, err)
-        _checkLayoutValues("panel slot", where, slotSpec, err)
-        _checkSpacingFields(where, slotSpec, err)
-        -- computeSlotRects subtracts the header and footer heights from the panel's.
-        if slotSpec.height ~= nil and type(slotSpec.height) ~= "number" then
-            err(("panel %q: slot %q height must be a number"):format(id, tostring(slotName)))
-        end
-    end
-end
-
--- visibleInViews (panels, sections) names the views the entity renders in.
-local function _validateVisibleInViews(config, err)
-    local views = config.window and config.window.views or {}
-    for _, entity in ipairs({ "panels", "sections" }) do
-        for id, spec in pairs(config[entity] or {}) do
-            for _, view in ipairs(spec.visibleInViews or {}) do
-                if not views[view] then
-                    err(("%s %q: visibleInViews names %q, not in window.views"):format(entity, id, tostring(view)))
-                end
-            end
-        end
-    end
-end
-
-local function _validatePanel(id, spec, config, err)
-    if spec.kind and not _hasKind(spec.kind) then
-        err(("panel %q: kind %q is not a registered WidgetType"):format(id, spec.kind))
-    end
-    _validateClosedSchema("panel", id, spec, PANEL_SPEC_FIELDS, "PANEL_SPEC_FIELDS", err)
-    _validateSelectorRefs("panel", id, spec, err)
-    _validateLocaleRefs("panel", id, spec, err)
-    _validatePanelSlots(id, spec.slots or {}, err)
-    _checkSkin("panel", id, "skin", spec.skin, err)
-    _checkSpacingFields(id, spec, err)
-    if spec.level ~= nil and type(spec.level) ~= "number" then
-        err(("panel %q: level must be a number"):format(id))
-    end
-    if spec.bodyLayout ~= nil and not LAYOUTS[spec.bodyLayout] then
-        err(("panel %q: bodyLayout %q is not vertical, horizontal or fill"):format(id, tostring(spec.bodyLayout)))
-    end
-    -- A panel renders only in the views its cell map names, and the main window
-    -- builds tab by tab: a panel naming none would render nowhere and build in no tab.
-    if next(spec.cell or {}) == nil then
-        err(("panel %q has no cell -- it renders in no view"):format(id))
-    end
-    for view, cellName in pairs(spec.cell or {}) do
-        local viewSpec = (config.window and config.window.views or {})[view]
-        if not viewSpec then
-            err(("panel %q: cell view %q does not exist in window.views"):format(id, view))
-        elseif not (viewSpec.cells and viewSpec.cells[cellName]) then
-            err(("panel %q: cell %q does not exist in window.views.%s.cells")
-                :format(id, cellName, view))
-        end
-    end
-end
-
-local function _validateSection(id, spec, containerIds, panelSlots, isStackedContainer, err)
-    _validateClosedSchema("section", id, spec, SECTION_SPEC_FIELDS, "SECTION_SPEC_FIELDS", err)
-    _validateSelectorRefs("section", id, spec, err)
-    _validateLocaleRefs("section", id, spec, err)
-    _validateContainerPlacement("section", id, spec, containerIds, panelSlots, isStackedContainer, err)
-    _checkLayoutValues("section", id, spec, err)
-    _checkSpacingFields(id, spec, err)
-    _checkSize("section", id, "width", spec.width, err)
-    _checkSize("section", id, "height", spec.height, err)
-    -- An unknown chrome builds no chrome frame, and the section's widgets, which
-    -- parent to it, then build nowhere.
-    if spec.chrome ~= nil and CHROME_TEMPLATES[spec.chrome] == nil then
-        err(("section %q: chrome %q is not in Layout.CHROME_TEMPLATES"):format(id, tostring(spec.chrome)))
-    end
-end
-
--- Kinds whose construction requires a `font` field on the spec.
-local _TEXT_BEARING_KINDS = {
-    label = true,        -- + role ("TextDim"/"TextStatus") drives paint role
-    button = true, editbox = true,
-    chip = true,         -- chip has a label
-}
-
--- Per-instance font requirement: text-bearing kinds may declare a
--- `requiresFont(spec) -> bool` predicate on their WidgetType to suppress
--- the font requirement for specific spec shapes (icon-only button variants
--- are the canonical case). Engines query the registry, never peek at
--- the spec internals directly. (Spec section 5.)
-local function _specRequiresFont(spec)
-    if not _TEXT_BEARING_KINDS[spec.kind] then return false end
-    local kindDef = HDG.WidgetTypes:TryGet(spec.kind)
-    if kindDef and kindDef.requiresFont then
-        return kindDef.requiresFont(spec) == true
-    end
-    return true
-end
-
--- Closed-schema check for widgets. Allowed set is the union of
--- UNIVERSAL_WIDGET_FIELDS + per-kind specFields. Delegates the actual
--- check to _validateClosedSchema (shared with panel/section).
-local function _validateWidgetSpecFields(id, spec, err)
-    if not (spec.kind and _hasKind(spec.kind)) then return end
-    local kindDef = HDG.WidgetTypes:TryGet(spec.kind)
-    if not kindDef.specFields then return end
-    local allowed = {}
-    for k in pairs(UNIVERSAL_WIDGET_FIELDS) do allowed[k] = true end
-    for _, fieldName in ipairs(kindDef.specFields) do allowed[fieldName] = true end
-    _validateClosedSchema("widget", id, spec, allowed,
-        ("UNIVERSAL_WIDGET_FIELDS or WidgetType[%q].specFields"):format(spec.kind), err)
-end
-
--- Universal-required tooltip declaration. Every widget MUST declare:
---   tooltip = false                  -- explicit no-tooltip
---   tooltip = { recipe = "Name" }    -- name resolves in HDG.TooltipRecipes
--- Catches "should-have-tooltip-but-doesn't" silently. Inline strings,
--- inline tables, inline functions REJECTED at boot -- content lives in
--- the recipe registry only. See VDS migration doc + cookbook.
-local function _validateWidgetTooltip(id, spec, err)
-    local tip = spec.tooltip
-    if tip == nil then
-        err(("widget %q (kind %q): missing required `tooltip` field -- "
-            .. "declare tooltip = false OR tooltip = { recipe = \"Name\" }")
-            :format(id, tostring(spec.kind)))
-        return
-    end
-    if tip == false then return end  -- explicit no-tooltip; valid
-    if type(tip) ~= "table" then
-        err(("widget %q (kind %q): tooltip must be false OR { recipe = \"Name\" } -- got %s. "
-            .. "Inline strings/tables/functions are not allowed; use a named recipe.")
-            :format(id, tostring(spec.kind), type(tip)))
-        return
-    end
-    _validateClosedSchema("widget tooltip", id, tip, TOOLTIP_FIELDS, "TOOLTIP_FIELDS", err)
-    if type(tip.recipe) ~= "string" then
-        err(("widget %q (kind %q): tooltip table must be { recipe = \"Name\" } -- got recipe = %s")
-            :format(id, tostring(spec.kind), type(tip.recipe)))
-        return
-    end
-    if HDG.TooltipRecipes[tip.recipe] == nil then
-        err(("widget %q (kind %q): tooltip recipe %q not registered in HDG.TooltipRecipes")
-            :format(id, tostring(spec.kind), tip.recipe))
-    end
-end
-
--- Scrollboxes that reference a rowKind must resolve to a registered
--- HDG.Rows entry. Scrollboxes without rowKind require `rowHeight` inline.
-local function _validateWidgetScrollbox(id, spec, err)
-    if spec.kind ~= "scrollbox" then return end
-    if spec.rowKind then
-        if not HDG.Rows:Get(spec.rowKind) then
-            err(("widget %q: scrollbox rowKind %q not registered in HDG.Rows")
-                :format(id, spec.rowKind))
-        end
-        return
-    end
-    if not spec.rowHeight then
-        err(("widget %q: scrollbox without rowKind requires `rowHeight` field"):format(id))
-    end
-end
-
--- Names a widget's build resolves. An unknown font role or cell kind errors only
--- when the widget's tab is first built; an unknown role or skin only warns.
-local function _validateWidgetRefs(id, spec, err)
-    if spec.font ~= nil and HDG.Theme:GetFont(spec.font) == nil then
-        err(("widget %q: font role %q is not a Theme font"):format(id, tostring(spec.font)))
-    end
-    _checkSkin("widget", id, "role", spec.role, err)
-    _checkSkin("widget", id, "skin", spec.skin, err)
-    _checkSize("widget", id, "width", spec.width, err)
-    _checkSize("widget", id, "height", spec.height, err)
-    if not (spec.kind and _hasKind(spec.kind)) then return end
-    local kindDef = HDG.WidgetTypes:TryGet(spec.kind)
-    if spec.cellKind ~= nil and not (kindDef.resolveCellKind and kindDef.resolveCellKind(spec.cellKind)) then
-        err(("widget %q: cellKind %q is not a registered %s cell kind")
-            :format(id, tostring(spec.cellKind), spec.kind))
-    end
-    local problem = kindDef.checkSpec and kindDef.checkSpec(spec)
-    if problem then err(("widget %q (kind %q): %s"):format(id, spec.kind, problem)) end
-end
-
--- resolveAsync: a list of entries BindingEngine asserts on at the first paint.
-local RESOLVE_ASYNC_FIELDS = { idField = true, valueField = true, resolver = true }
-local function _validateResolveAsync(id, spec, err)
-    if spec.resolveAsync == nil then return end
-    for i, entry in ipairs(spec.resolveAsync) do
-        local where = ("%s.resolveAsync[%d]"):format(id, i)
-        _validateClosedSchema("widget", where, entry, RESOLVE_ASYNC_FIELDS, "RESOLVE_ASYNC_FIELDS", err)
-        if type(entry.idField) ~= "string" or type(entry.valueField) ~= "string"
-           or type(entry.resolver) ~= "table" or type(entry.resolver.Request) ~= "function" then
-            err(("widget %q: resolveAsync[%d] needs idField, valueField and a resolver with Request"):format(id, i))
-        end
-    end
-end
-
--- BindingEngine pushes the fields the kind's dispatch declares (a scalar binding
--- fills the first). On a kind without them the bind errors; a field the kind
--- does not declare is resolved on every push and never painted.
-local function _validateWidgetBinding(id, spec, err)
-    if spec.binding == nil or not (spec.kind and _hasKind(spec.kind)) then return end
-    local dispatch = HDG.WidgetTypes:TryGet(spec.kind).dispatch
-    if not (dispatch and dispatch.fields and dispatch.fields[1]) then
-        err(("widget %q: kind %q has no dispatch fields to bind"):format(id, spec.kind))
-        return
-    end
-    if type(spec.binding) ~= "table" then return end
-    local declared = {}
-    for _, field in ipairs(dispatch.fields) do declared[field] = true end
-    for field in pairs(spec.binding) do
-        if not declared[field] then
-            err(("widget %q: binding.%s is not a dispatch field of kind %q"):format(id, tostring(field), spec.kind))
-        end
-    end
-end
-
-local function _validateWidget(id, spec, containerIds, panelSlots, isStackedContainer, err)
-    if not spec.kind then
-        err(("widget %q: missing `kind` field"):format(id))
-    elseif not _hasKind(spec.kind) then
-        err(("widget %q: kind %q is not a registered WidgetType"):format(id, spec.kind))
-    end
-    _validateContainerPlacement("widget", id, spec, containerIds, panelSlots, isStackedContainer, err)
-    if spec.kind and _specRequiresFont(spec) and not spec.font then
-        err(("widget %q: kind %q is text-bearing and requires a `font` role")
-            :format(id, spec.kind))
-    end
-    _validateWidgetSpecFields(id, spec, err)
-    _validateWidgetTooltip(id, spec, err)
-    _validateWidgetScrollbox(id, spec, err)
-    _validateSelectorRefs("widget", id, spec, err)
-    _validateLocaleRefs("widget", id, spec, err)
-    _validateWidgetRefs(id, spec, err)
-    _validateWidgetBinding(id, spec, err)
-    _validateResolveAsync(id, spec, err)
-end
-
--- Every level of the config is checked, and every level is closed: a field no
--- check knows is an error, so the config cannot grow a part Validate skips.
--- Run by tests/test_layout_validate.lua, which deploy and release require; the
--- game does not run it (the spec is fixed at ship time).
-function Layout:Validate(config)
-    config = config or HDG.LayoutConfig or {}
-    local errors = {}
-    local function err(msg) errors[#errors + 1] = msg end
-
-    _validateConfigFields(config, err)
-    _validateWindow(config.window, err)
-    _validateFloatingWindows(config, err)
-    _validateFilterTags(config._activeFilterTags or {}, err)
-    _validateVisibleInViews(config, err)
-    local containerIds, panelSlots = _buildContainerIndexes(config)
-    local isStackedContainer = _makeIsStackedContainer(config)
-    _validateMiskeying(config, err)
-
-    for id, spec in pairs(config.panels or {}) do
-        _validatePanel(id, spec, config, err)
-    end
-    for id, spec in pairs(config.sections or {}) do
-        _validateSection(id, spec, containerIds, panelSlots, isStackedContainer, err)
-    end
-    for id, spec in pairs(config.widgets or {}) do
-        _validateWidget(id, spec, containerIds, panelSlots, isStackedContainer, err)
-    end
-
-    return errors
 end
 
 -- ===== DescribeView (debug helper) =========================================

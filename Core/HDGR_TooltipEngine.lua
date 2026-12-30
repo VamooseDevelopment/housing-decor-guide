@@ -9,7 +9,7 @@
 --
 -- ===== The `tooltip` field shape (from a LayoutConfig widget spec) =========
 --
--- The validator in UI/HDGR_Layout.lua (Layout:Validate) accepts:
+-- The gate's Layout:Validate (gate/addons/hdg/layout_validate.lua) accepts:
 --
 --   tooltip = false                       -- explicit no-tooltip (no-op)
 --   tooltip = { recipe = "RecipeName" }   -- look up in HDG.TooltipRecipes
@@ -229,6 +229,7 @@ function TE:Attach(widget, def)
 
     widget:HookScript("OnEnter", function(self)
         TE._enterCount = (TE._enterCount or 0) + 1                            -- diagnostic
+        if not HDG.Layout:IsOffered(self) then return end
         local resolved = resolveDef(self, self._hdgrTooltipDef)
         if resolved then renderTooltip(self, resolved) end
     end)

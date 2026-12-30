@@ -2,14 +2,13 @@
 --
 -- Small table utilities vendored from Penlight + Neovim core.lua. Replaces
 -- the need to depend on either library; we own ~80 lines that handle deep
--- merge, deep copy, deep equal, shallow merge, and a handful of helpers.
+-- merge, deep copy, shallow merge, and a handful of helpers.
 --
 -- Decision matrix: Project Documentation/sample-lua-references/LUA_SAMPLES_UTILITIES.md
 -- "Decision Matrix" section. Source patterns:
 --   - DeepCopy: Penlight cycle_aware_copy (handles cycles, preserves metatables)
 --   - DeepMerge: Neovim vim.tbl_deep_extend (three-mode merge: force/keep/error,
 --     arrays-as-leaves behavior, can_merge predicate)
---   - DeepEqual: Penlight cycle_aware_compare (with cycle detection)
 --
 -- Lua 5.1 compatible (LuaJIT). No metatable magic, no module()/setfenv,
 -- no goto/continue. Plain table-walking recursion.
@@ -35,35 +34,6 @@ function TU.DeepCopy(t, cache)
         result[TU.DeepCopy(k, cache)] = TU.DeepCopy(v, cache)
     end
     return setmetatable(result, getmetatable(t))
-end
-
--- ===== DeepEqual (Penlight cycle_aware_compare shape) =====================
-
--- Deep structural equality. Handles cycles via the seen table. Returns
--- true if all keys/values match recursively. Metatables ignored unless
--- one side has __eq -- in which case relational ==  is used.
-function TU.DeepEqual(a, b, seen)
-    if a == b then return true end
-    if type(a) ~= "table" or type(b) ~= "table" then return false end
-
-    -- Honor __eq metamethods when present on either side
-    local mtA, mtB = getmetatable(a), getmetatable(b)
-    if (mtA and mtA.__eq) or (mtB and mtB.__eq) then return a == b end
-
-    seen = seen or {}
-    if seen[a] and seen[a][b] then return true end       -- already in flight
-    seen[a] = seen[a] or {}
-    seen[a][b] = true
-
-    -- Check every key in a is in b with matching value
-    for k, v in pairs(a) do
-        if not TU.DeepEqual(v, b[k], seen) then return false end
-    end
-    -- Check b doesn't have extra keys
-    for k in pairs(b) do
-        if a[k] == nil then return false end
-    end
-    return true
 end
 
 -- ===== DeepMerge (Neovim tbl_deep_extend shape) ===========================
@@ -138,14 +108,6 @@ end
 
 -- ===== Predicates / lookups ===============================================
 
-function TU.IsArray(t) return isArray(t) end
-function TU.CanMerge(v) return canMerge(v) end
-
-function TU.IsEmpty(t)
-    if type(t) ~= "table" then return true end
-    return next(t) == nil
-end
-
 -- Count entries (works for sparse tables; # operator is unreliable there).
 function TU.Count(t)
     if type(t) ~= "table" then return 0 end
@@ -154,24 +116,3 @@ function TU.Count(t)
     return n
 end
 
--- Keys / values as arrays
-function TU.Keys(t)
-    local out = {}
-    if type(t) ~= "table" then return out end
-    for k in pairs(t) do out[#out + 1] = k end
-    return out
-end
-
-function TU.Values(t)
-    local out = {}
-    if type(t) ~= "table" then return out end
-    for _, v in pairs(t) do out[#out + 1] = v end
-    return out
-end
-
--- Sort comparator: name ascending, itemID as the tiebreak (hygiene A22 --
--- the row-sort every item list shares). Nil-tolerant on name.
-function TU.ByNameThenItemID(a, b)
-    if a.name == b.name then return a.itemID < b.itemID end
-    return (a.name or "") < (b.name or "")
-end

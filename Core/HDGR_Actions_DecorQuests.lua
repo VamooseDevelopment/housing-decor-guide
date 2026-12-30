@@ -5,27 +5,72 @@ HDG = HDG or {}
 
 local _toggleBool = HDG.StoreShared.ToggleBool
 local _toggleSetMember = HDG.StoreShared.ToggleSetMember
-local _acqToggleFilter = HDG.StoreShared.ToggleFilter
-
--- Decor Quests filter axis -> its session.ui.decorQuests set.
-local DQ_FILTER_SETS = { exp = "expFilter", kind = "kindFilter" }
+local QF = HDG.QuestFilters
 
 HDG.Actions:Register{ name = "DQ_TOGGLE_FILTER",
     persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.decorQuests.ticks" },
+    reduce = function(state, payload) QF.Toggle(state.session.ui.decorQuests.ticks, payload.tick) end }
+
+HDG.Actions:Register{ name = "DQ_TOGGLE_TODO",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.decorQuests.todo" },
+    reduce = function(state) _toggleBool(state.session.ui.decorQuests, "todo") end }
+
+HDG.Actions:Register{ name = "DQ_TOGGLE_CURRENT_ZONE",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.decorQuests.inCurrentZone" },
+    reduce = function(state) _toggleBool(state.session.ui.decorQuests, "inCurrentZone") end }
+
+local function _clearFilters(dq)
+    dq.ticks, dq.searchQuery = {}, ""
+    dq.todo, dq.inCurrentZone = false, false
+end
+
+HDG.Actions:Register{ name = "DQ_CLEAR_FILTERS",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.decorQuests.ticks", "session.ui.decorQuests.searchQuery",
+                    "session.ui.decorQuests.todo", "session.ui.decorQuests.inCurrentZone" },
+    reduce = function(state, payload)
+        local dq = state.session.ui.decorQuests
+        if payload.menu then return QF.ClearGroup(dq.ticks, payload.menu) end
+        _clearFilters(dq)
+    end }
+
+local DQ_PICK_PATHS = {
+    "session.ui.decorQuests.viewMode", "session.ui.decorQuests.selectedDecorID", "session.ui.decorQuests.selectedChain",
+    "session.ui.decorQuests.pickedDecorID", "session.ui.decorQuests.openFolds", "session.ui.decorQuests.openChapter",
+}
+local DQ_PICK_UNFOLD_PATHS = { "session.ui.decorQuests.collapsed", unpack(DQ_PICK_PATHS) }
+
+-- One decor, or one chain with a decor of its own (nil = its first not collected). What was
+-- open in the quests box is shut: it was the last one's.
+local function _select(dq, payload)
+    dq.viewMode, dq.openFolds, dq.openChapter = payload.viewMode, {}, payload.chapter
+    if payload.viewMode == "decor" then
+        dq.selectedDecorID = payload.decorID
+    else
+        dq.selectedChain, dq.pickedDecorID = payload.chain, payload.decorID
+    end
+end
+
+HDG.Actions:Register{ name = "DQ_SELECT",
+    persists = false, combatUnsafe = false,
+    -- The folds only when it opens one: both lists read them, and a click on a row must
+    -- leave its list (and its scroll) alone.
     invalidates = function(action)
-        local out = {}
-        for axis in pairs(action.payload) do
-            out[#out + 1] = HDG.Paths.Join("session.ui.decorQuests", DQ_FILTER_SETS[axis])
-        end
-        return out
+        return action.payload.unfold and DQ_PICK_UNFOLD_PATHS or DQ_PICK_PATHS
     end,
     reduce = function(state, payload)
-        -- The payload's key is the axis; an unknown axis has no set and errors here.
-        local ui = state.session.ui.decorQuests
-        for axis, value in pairs(payload) do
-            _acqToggleFilter(ui[DQ_FILTER_SETS[axis]], value)
-        end
+        local dq = state.session.ui.decorQuests
+        for _, key in ipairs(payload.unfold or {}) do dq.collapsed[key] = nil end   -- exception(optional): only a jump unfolds
+        _select(dq, payload)
     end }
+
+HDG.Actions:Register{ name = "DQ_TOGGLE_PICK",
+    persists = true, combatUnsafe = false,
+    invalidates = { "account.ui.decorQuests.pickFolded" },
+    reduce = function(state) _toggleBool(state.account.ui.decorQuests, "pickFolded") end }
 
 HDG.Actions:Register{ name = "DQ_TOGGLE_GROUP",
     persists = false, combatUnsafe = false, retainsScroll = true,   -- a fold is clicked mid-list
@@ -42,12 +87,13 @@ HDG.Actions:Register{ name = "DQ_OPEN_FOLD",
         state.session.ui.decorQuests.openFolds[payload.key] = true
     end }
 
--- A campaign card's chapter, opened to its quests or shut again.
+-- A campaign's chapter, opened to its quests (one at a time) or shut again.
 HDG.Actions:Register{ name = "DQ_TOGGLE_CHAPTER",
-    persists = false, combatUnsafe = false, retainsScroll = true,   -- a chapter is clicked mid-card
-    invalidates = { "session.ui.decorQuests.openChapters" },
+    persists = false, combatUnsafe = false, retainsScroll = true,   -- a chapter is clicked mid-list
+    invalidates = { "session.ui.decorQuests.openChapter" },
     reduce = function(state, payload)
-        _toggleSetMember(state.session.ui.decorQuests.openChapters, payload.lineID)
+        local dq = state.session.ui.decorQuests
+        if dq.openChapter == payload.lineID then dq.openChapter = nil else dq.openChapter = payload.lineID end
     end }
 
 -- The step the player picked to head for (any step, done ones too: ruling 10-26) on a
@@ -133,21 +179,19 @@ HDG.Actions:Register{ name = "DQ_TRACKER_POSITION_SET",
         state.account.ui.decorQuestTracker.pos = { x = payload.x, y = payload.y }
     end }
 
--- The tracker's Open in HDG, and Decor's Quest steps button: the tab on
--- what it follows, every filter cleared so the row is listed (Mech.JumpToVendor's lesson),
--- its group unfolded and, for a chapter, its quests open. The window and the tab are the
--- caller's (Mech.JumpToDecorQuests).
+-- The tracker's Open in HDG, and Decor's Quest steps button: the tab on what it follows,
+-- every filter cleared so the row is listed (Mech.JumpToVendor's lesson), its groups unfolded
+-- and, for a chapter, its quests open. The window and the tab are the caller's
+-- (Mech.JumpToDecorQuests).
 HDG.Actions:Register{ name = "DQ_SHOW",
     persists = false, combatUnsafe = false,
-    -- selected by name too: the list scrolls to a selected row on its exact path (review B4)
-    invalidates = { "session.ui.decorQuests", "session.ui.decorQuests.selected" },
+    -- The picked rows by name too: a list scrolls to one on its exact path (review B4).
+    invalidates = { "session.ui.decorQuests", "session.ui.decorQuests.selectedDecorID", "session.ui.decorQuests.selectedChain" },
     reduce = function(state, payload)
         local dq = state.session.ui.decorQuests
-        dq.viewMode, dq.preset, dq.searchQuery, dq.hideCollected = payload.viewMode, "all", "", false
-        dq.expFilter, dq.kindFilter = {}, {}
-        if dq.collapsed[payload.group] then dq.collapsed[payload.group] = nil end   -- exception(nullable): a group the player never folded
-        dq.selected = payload.selected
-        if payload.chapter then dq.openChapters[payload.chapter] = true end   -- exception(optional): only a chapter opens one
+        _clearFilters(dq)
+        for _, key in ipairs(payload.unfold) do dq.collapsed[key] = nil end
+        _select(dq, payload)
     end }
 
 -- What a character has done of each decor, read when Decor Quests opens on it

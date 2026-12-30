@@ -152,7 +152,7 @@ _section("pets.nameBody",  "pets.name",     10, { layout = "vertical", gap = "sm
 _section("pets.nameRow",   "pets.nameBody", 10, { layout = "horizontal", height = 26, gap = 6 })
 _section("pets.arrowsRow", "pets.nameBody", 30, { layout = "horizontal", visible = "pets.showStrip" })
 _label("petNamePanel.title", "pets.nameRow", 10, {
-    font = "title", role = "TextHeading", width = "fill", height = 26, wrap = false, shrink = 12,
+    font = "title", role = "HeadingOnPicture", width = "fill", height = 26, wrap = false, shrink = 12,
     binding = "pets.card.title",
 })
 _button("petNamePanel.backgroundBtn", "pets.nameRow", 30, {
@@ -163,7 +163,7 @@ _button("petNamePanel.fullViewBtn", "pets.nameRow", 40, {
     visible = "pets.hasSelection",
 })
 _label("petNamePanel.facts", "pets.nameBody", 20, {
-    font = "body", justifyV = "TOP", wrap = true, width = "fill", height = STAGE.FACTS_HEIGHT,
+    font = "body", role = "TextOnPicture", justifyV = "TOP", wrap = true, width = "fill", height = STAGE.FACTS_HEIGHT,
     binding = "pets.card.facts",
 })
 _button("petNamePanel.previousBtn", "pets.arrowsRow", 10, { tooltip = false, font = "heading", text = "<", width = 34, height = 60 })

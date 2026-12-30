@@ -13,12 +13,9 @@
 --
 -- API:
 --   HDG.Expansion.Each()                      iterator over EXPANSION_DATA
---   HDG.Expansion.GetByDisplay(displayName)   entry table or nil
---   HDG.Expansion.GetByApi(apiName)           entry table or nil
 --   HDG.Expansion.GetIndex(name)              1-based canonical sort index
 --   HDG.Expansion.GetColor(name)              {r,g,b}    (text / vertex tint)
 --   HDG.Expansion.GetColorHex(name)           "|cFFRRGGBB"  (inline color)
---   HDG.Expansion.GetBgTint(name, alpha)      {r,g,b,a}  (row backdrop tint)
 --   HDG.Expansion.GetFull(name)               canonical display name (full
 --                                              form, e.g. "Mists of Pandaria")
 --   HDG.Expansion.GetShort(name)              3-char fixed-width form,
@@ -31,6 +28,8 @@
 --   HDG.Expansion.Members(value)              that value's names, oldest first
 --   HDG.Expansion.Has(value, set)             any of them a key of set
 --   HDG.Expansion.Colored(value)              each in its brand colour
+-- The colours here are the brand's own, for bars, swatches and dark grounds (a tooltip). A
+-- word on one of HDG's panels goes through HDG.Theme (ExpansionCode).
 -- Every GetX accepts ANY of those name forms; the helper normalizes via
 -- the alias map before resolving. The mixed-case `abbr` field (MoP/TWW)
 -- is intentionally not exposed -- consumers should use GetShort (MOP/TWW)
@@ -42,21 +41,15 @@ local E = HDG.Expansion
 
 -- ===== Lazy index builders ==================================================
 
-local _byDisplay   -- [display]  = entry
-local _byApi       -- [apiName]  = entry
 local _byAlias     -- [aliasStr] = entry  -- combines display/api/abbr/short/aliases/apiTags
 local _indexByDisplay  -- [display] = 1-based canonical order
 local _colorHex    -- [display]  = "|cFFRRGGBB"
 
 local function ensureIndexes()
-    if _byDisplay then return end
-    _byDisplay      = {}
-    _byApi          = {}
+    if _byAlias then return end
     _byAlias        = {}
     _indexByDisplay = {}
     for i, e in ipairs(HDG.Constants.EXPANSION_DATA) do
-        _byDisplay[e.display]      = e
-        _byApi[e.api]              = e
         _indexByDisplay[e.display] = i
         -- Alias map: cover every form a caller might pass.
         _byAlias[e.display] = e
@@ -93,18 +86,6 @@ function E.Each()
     return ipairs(HDG.Constants.EXPANSION_DATA)
 end
 
-function E.GetByDisplay(displayName)
-    if not displayName then return nil end
-    ensureIndexes()
-    return _byDisplay[displayName]
-end
-
-function E.GetByApi(apiName)
-    if not apiName then return nil end
-    ensureIndexes()
-    return _byApi[apiName]
-end
-
 -- Resolve any alias form (display/api/short/abbr/localized/apiTag) to its EXPANSION_DATA entry.
 local function resolveEntry(name)
     if not name then return nil end
@@ -127,13 +108,6 @@ function E.GetColorHex(name)
     if not entry then return nil end
     buildColorHex()
     return _colorHex[entry.display]
-end
-
--- Row backdrop tint {r,g,b,a}. Returns nil for unknown expansion (callers fall back to scheme tint).
-function E.GetBgTint(name, alpha)
-    local c = E.GetColor(name)
-    if not c then return nil end
-    return { r = c[1] or 1, g = c[2] or 1, b = c[3] or 1, a = alpha or 0.18 }  -- exception(boundary): palette factory optional alpha arg
 end
 
 -- Full canonical display name. Accepts any alias form. Mirrors NormalizeAlias semantically.

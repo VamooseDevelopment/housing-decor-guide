@@ -1,7 +1,7 @@
 -- HDG.ZoneController -- wirings + row factory for the Zone Scanner view.
 --
 -- Two row kinds:
---   vendor   "Vendor Name (3 unc / 1 wish)" header + pin button
+--   vendor   "Vendor Name (3 unc / 1 on list)" header + pin button
 --   item     icon + name + gold + collected/shopping markers + chips strip
 --
 -- Click on vendor row toggles expanded state (dispatches ZONE_TOGGLE_VENDOR).
@@ -11,7 +11,6 @@
 HDG = HDG or {}
 HDG.ZoneController = HDG.ZoneController or {}
 local ZoneController = HDG.ZoneController
-local CH = HDG.ControllerHelpers
 
 local A = HDG.Constants.ACTIONS
 
@@ -34,7 +33,7 @@ local function _ensureItemChrome(row)
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     row._iconTex = icon
 
-    -- Chips strip (re-uses HDG.UI.GateChips -- single palette across Acquire
+    -- Chips strip (re-uses HDG.UI.UnlockChips -- single palette across Acquire
     -- + Shopping + Zone).
     local chips = row:CreateFontString(nil, "OVERLAY")
     HDG.UI.applyFontRole(chips, "caption")
@@ -140,7 +139,7 @@ local function _resetZoneRow(row)
     _hideAllChrome(row)
 end
 
--- Vendor header row: "+/- name" left, "(N unc / M wish)" right, toggles collapse.
+-- Vendor header row: "+/- name" left, "(N unc / M on list)" right, toggles collapse.
 local function _paintZoneVendor(row, ed)
     row:SetHeight(22)
     _ensureVendorChrome(row)
@@ -148,10 +147,10 @@ local function _paintZoneVendor(row, ed)
     row._nameFs:SetPoint("LEFT", row, "LEFT", 8, 0)
     row._nameFs:SetPoint("RIGHT", row._rightFs, "LEFT", -6, 0)
     row._nameFs:SetText(HDG.UI.CollapsePrefix(ed.collapsed) .. ed.name)
-    -- "3 unc / 1 wish" -- skip the slash + wish part when no SL hits.
+    -- "3 unc / 1 on list" -- only the uncollected when none is on the shopping list.
     local parts = { tostring(ed.uncollectedCount) .. " unc" }
     if ed.shoppingListCount > 0 then
-        parts[#parts + 1] = tostring(ed.shoppingListCount) .. " wish"
+        parts[#parts + 1] = HDG.Locale:Get("ZONE_ON_LIST"):format(ed.shoppingListCount)
     end
     row._rightFs:SetText("(" .. table.concat(parts, " / ") .. ")")
     row:SetScript("OnClick", function()

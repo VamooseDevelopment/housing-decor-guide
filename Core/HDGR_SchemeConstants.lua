@@ -77,13 +77,11 @@ local DEFAULT_METRICS = {
     spacing   = {
         xs = 2, sm = 4, md = 6, lg = 8, xl = 10, xxl = 12, huge = 20,
     },
-    elevation = { panel = 1, popup = 2, modal = 3 },
 }
 
 local DEFAULT_ATLAS = {
     checkmark   = "common-icon-checkmark",
     close       = "communities-icon-redx",
-    housingDeed = "housing-map-deed",
 }
 
 -- BuildScheme: take a flat palette (~30 named colors) + return a nested
@@ -124,6 +122,188 @@ local function _towardText(dim, text)
     return rgba(dim.r + (text.r - dim.r) * f, dim.g + (text.g - dim.g) * f, dim.b + (text.b - dim.b) * f, dim.a)
 end
 
+-- ===== Words that read =======================================================
+-- Every colour a word is written in reaches a set contrast on the ground it stands on: a
+-- light theme's colours are darkened on its deepest ground, a dark theme's lightened on its
+-- panel. The hue stays the theme's. Numbers are the WCAG contrast ratio.
+
+HDGR_ColorMath = {}
+local Color = HDGR_ColorMath
+
+local WHITE, BLACK = rgba(1, 1, 1), rgba(0, 0, 0)
+local DARKER, LIGHTER = 0.96, 0.04   -- one step of each rule
+Color.WORD = 4.5
+
+local function _linear(c)
+    if c <= 0.03928 then return c / 12.92 end
+    return ((c + 0.055) / 1.055) ^ 2.4
+end
+function Color.Luminance(c) return 0.2126 * _linear(c.r) + 0.7152 * _linear(c.g) + 0.0722 * _linear(c.b) end
+
+function Color.Contrast(a, b)
+    local la, lb = Color.Luminance(a), Color.Luminance(b)
+    return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05)
+end
+
+function Color.Mix(a, b, f)
+    return rgba(a.r + (b.r - a.r) * f, a.g + (b.g - a.g) * f, a.b + (b.b - a.b) * f, a.a)
+end
+
+-- Truncated to whole channels, not rounded: one rounded up lightens the word, and a colour
+-- that just cleared the floor drops under it (Solarized Light Shaman, 4.49:1).
+local function _down(v) return math.floor(v * 255 + 1e-6) / 255 end
+
+-- `c`, darker a step at a time until it reads on `ground`.
+function Color.Darken(c, ground, floor)
+    local r, g, b = c.r, c.g, c.b
+    while Color.Contrast(rgba(r, g, b), ground) < floor and r + g + b > 0.01 do
+        r, g, b = r * DARKER, g * DARKER, b * DARKER
+    end
+    return rgba(_down(r), _down(g), _down(b), c.a)
+end
+
+-- `c`, lighter a step at a time until it reads on `ground`.
+function Color.Lighten(c, ground, floor)
+    while Color.Contrast(c, ground) < floor do c = Color.Mix(c, WHITE, LIGHTER) end
+    return c
+end
+
+-- How far apart two colours look (CIE Lab).
+local function _labStep(t) return t > 0.008856 and t ^ (1 / 3) or 7.787 * t + 16 / 116 end
+local function _lab(c)
+    local r, g, b = _linear(c.r), _linear(c.g), _linear(c.b)
+    local x = _labStep(0.4339 * r + 0.3762 * g + 0.1899 * b)
+    local y = _labStep(0.2126 * r + 0.7152 * g + 0.0722 * b)
+    local z = _labStep(0.0178 * r + 0.1095 * g + 0.8729 * b)
+    return 116 * y - 16, 500 * (x - y), 200 * (y - z)
+end
+function Color.Apart(a, b)
+    local l1, a1, b1 = _lab(a)
+    local l2, a2, b2 = _lab(b)
+    return math.sqrt((l1 - l2) ^ 2 + (a1 - a2) ^ 2 + (b1 - b2) ^ 2)
+end
+
+-- `c` with its hue (0 to 1) up to `by` nearer to `to`, and a touch stronger.
+local function _hueOf(c, high, span)
+    if high == c.r then return ((c.g - c.b) / span % 6) / 6 end
+    if high == c.g then return ((c.b - c.r) / span + 2) / 6 end
+    return ((c.r - c.g) / span + 4) / 6
+end
+local function _turnHue(c, to, by)
+    local high, low = math.max(c.r, c.g, c.b), math.min(c.r, c.g, c.b)
+    local hue = _hueOf(c, high, high - low)
+    hue = hue + math.max(-by, math.min(by, to - hue))
+    local strong = math.min(1, (high - low) / high * 1.02)
+    local function channel(n)
+        local k = (n + hue * 6) % 6
+        return high - high * strong * math.max(0, math.min(k, 4 - k, 1))
+    end
+    return rgba(channel(5), channel(3), channel(1), c.a)
+end
+
+-- Green and gold both darken toward olive: their hues turn apart until the two darkened
+-- colours can be told from each other.
+local GREEN, GOLD = { hue = 0.36, step = 0.012 }, { hue = 0.085, step = 0.004 }
+local TOLD_APART = 36
+local function _greenAndGold(green, gold, ground)
+    while Color.Apart(Color.Darken(green, ground, Color.WORD), Color.Darken(gold, ground, Color.WORD)) < TOLD_APART do
+        green, gold = _turnHue(green, GREEN.hue, GREEN.step), _turnHue(gold, GOLD.hue, GOLD.step)
+    end
+    return Color.Darken(green, ground, Color.WORD), Color.Darken(gold, ground, Color.WORD)
+end
+
+-- [palette key] = the contrast its words reach.
+local LIGHT_WORDS = {
+    text = 7, text_header = 9, text_disabled = 3,
+    accent = Color.WORD, accent_brighter = Color.WORD, error = Color.WORD,
+    text_label = Color.WORD, text_quiet = Color.WORD, text_uncollected = Color.WORD,
+    diag_error = Color.WORD, diag_warn = Color.WORD, diag_info = Color.WORD, diag_hint = Color.WORD,
+}
+local DARK_WORDS = { "text", "success", "warning", "error", "text_label", "text_quiet", "text_uncollected",
+                     "diag_error", "diag_warn", "diag_info", "diag_hint" }
+
+-- A copy of the palette with every word colour made to read. `text_quiet` is the dim text,
+-- `text_uncollected` the accent where it is only ever a word.
+local function _readable(palette)
+    local C = {}
+    for k, v in pairs(palette) do C[k] = v end
+    C.text_quiet       = _towardText(palette.text_dim, palette.text)
+    C.text_uncollected = palette.accent
+    if not palette.isLight then
+        for _, key in ipairs(DARK_WORDS) do C[key] = Color.Lighten(C[key], palette.panel, Color.WORD) end
+        C.text_on_accent = Color.Darken(C.text_on_accent, C.accent, Color.WORD)
+        return C
+    end
+    for key, floor in pairs(LIGHT_WORDS) do C[key] = Color.Darken(C[key], palette.sunken, floor) end
+    C.success, C.warning = _greenAndGold(palette.success, palette.warning, palette.sunken)
+    return C
+end
+
+-- ===== The window's own paint: the sidebar, the title and bottom bars ==========
+
+local NAV = { shade = 0.20, headTo = 0.6, lit = { light = 0.30, dark = 0.26, step = 0.02, least = 0.12 }, hover = 0.08 }
+local BAR = { shade = 0.25, tile = 10.5, lead = 0.55 }
+
+-- How strongly the page you are on is lit: never so much that its own name stops reading.
+local function _litStrength(side, accent, heading, isLight)
+    local L = NAV.lit
+    local f = isLight and L.light or L.dark
+    while f > L.least and Color.Contrast(heading, Color.Mix(side, accent, f)) < Color.WORD do f = f - L.step end
+    return f
+end
+
+-- `C` the readable palette, `P` the theme's own.
+local function _navColors(C, P)
+    local side = P.isLight and P.panel_soft or Color.Mix(P.panel_soft, BLACK, NAV.shade)
+    local lit  = _litStrength(side, P.accent, C.text_header, P.isLight)
+    return {
+        bg      = side,
+        group   = P.isLight and C.text_header or Color.Lighten(Color.Mix(P.accent, C.text_header, NAV.headTo), side, Color.WORD),
+        page    = C.text,
+        current = C.text_header,
+        line    = P.accent,
+        arrow   = C.accent,
+        hover   = withAlpha(P.accent, NAV.hover),
+        lit     = withAlpha(P.accent, lit), litMiddle = withAlpha(P.accent, lit * 0.8), litEnd = withAlpha(P.accent, 0.06),
+    }
+end
+
+local function _barColors(C, P)
+    if P.isLight then
+        -- The pictures on a light theme's bars and sidebar are drawn for a dark ground: a tile.
+        local tile = Color.Darken(P.text_header, P.raised, BAR.tile)
+        local socket = rgba(tile.r, tile.g, tile.b, 1)
+        return { bg = P.panel_header, text = C.text_header, line = P.accent, lead = C.accent,
+                 tile = tile, socket = socket, socketEdge = socket,
+                 icon = P.raised, iconOver = Color.Lighten(Color.Mix(P.accent, WHITE, BAR.lead), tile, Color.WORD) }
+    end
+    local ground = Color.Mix(P.panel_header, BLACK, BAR.shade)
+    local lead = Color.Lighten(Color.Mix(P.accent, C.text_header, NAV.headTo), ground, Color.WORD)
+    return { bg = ground, text = C.text_header, line = P.accent, lead = lead, tile = ground,
+             socket = rgba(0, 0, 0, 0.24), socketEdge = P.border, icon = C.text_header, iconOver = lead }
+end
+
+-- Words on a ground that is dark in every theme: a tooltip, a menu, a painting.
+local DARK_GROUND = rgba(27 / 255, 27 / 255, 30 / 255)
+local function _onDark(C, P)
+    local menu = P.isLight and DARK_GROUND or P.sunken
+    local function lit(c) return Color.Lighten(Color.Lighten(c, DARK_GROUND, Color.WORD), menu, Color.WORD) end
+    return {
+        ground  = DARK_GROUND,
+        menu    = menu,
+        text    = P.isLight and WHITE or C.text,
+        heading = P.isLight and WHITE or C.text_header,
+        dim     = lit(P.isLight and P.text_dim or C.text_quiet),
+        accent  = lit(P.accent), success = lit(P.success), warning = lit(P.warning), error = lit(P.error),
+    }
+end
+
+-- A theme can name some of these colours itself (palette.paint).
+local function _named(colors, own)
+    for k, v in pairs(own or {}) do colors[k] = v end   -- exception(optional): only the wooden scheme names its own
+    return colors
+end
+
 local function BuildScheme(palette)
     -- Validate every key is present. Missing one is a bug; loud error
     -- beats silent nil during paint.
@@ -132,11 +312,11 @@ local function BuildScheme(palette)
             error(("BuildScheme: palette missing required key %q"):format(key), 2)
         end
     end
-    local C = palette
-    local textDim = _towardText(C.text_dim, C.text)
+    local P, C = palette, _readable(palette)   -- P: washes, lines and edges; C: words, and the fills words stand on
+    local paint = palette.paint or {}   -- exception(optional): as in _named
 
     return {
-        -- Propagated so skinners can branch on it (e.g. StatusRail uses panel_footer on light).
+        -- For skinners that draw a light theme differently (a word's shadow, an icon's tile).
         isLight = palette.isLight,
         surface = {
             canvas       = C.bg,
@@ -146,8 +326,11 @@ local function BuildScheme(palette)
             panel_soft   = C.panel_soft,
             raised       = C.raised,
             sunken       = C.sunken,
-            hover        = withAlpha(C.accent, 0.12),
-            selected     = withAlpha(C.accent, 0.18),
+            hover        = withAlpha(P.accent, 0.12),
+            selected     = withAlpha(P.accent, 0.18),
+            -- The face of a detail box. A light theme's sunken is its darkest ground, and a box of
+            -- words over a picture wants the lighter one.
+            board        = P.isLight and P.panel_header or P.sunken,
             overlay      = withAlpha(C.bg,     0.60),
             divider      = withAlpha(C.border, 0.55),
             statusline   = C.statusline_bg,   -- Neovim StatusLine.bg
@@ -157,16 +340,16 @@ local function BuildScheme(palette)
             default      = C.border,
             subtle       = withAlpha(C.border, 0.55),
             strong       = C.text_dim,
-            focus        = C.accent,
-            selected     = withAlpha(C.accent, 0.95),
+            focus        = P.accent,
+            selected     = withAlpha(P.accent, 0.95),
         },
 
         text = {
             primary      = C.text,
             heading      = C.text_header,
-            subheading   = textDim,
+            subheading   = C.text_quiet,
             muted        = C.text_label,
-            dim          = textDim,
+            dim          = C.text_quiet,
             disabled     = C.text_disabled,
             -- text.link / text.link_hover: button label colors (links = buttons in WoW UX).
             -- Separate from semantic.accent so a scheme can remap button color independently.
@@ -176,7 +359,7 @@ local function BuildScheme(palette)
             -- uncollected = accent (actionable emphasis). Strict reads: both alias
             -- required tokens; nil must fail loud, not silently resolve.
             collected    = C.text,
-            uncollected  = C.accent,
+            uncollected  = C.text_uncollected,
             inverse      = C.text_inverse,
             numeric      = C.warning,
             -- "text on accent chrome" token. Use wherever text sits over
@@ -195,6 +378,11 @@ local function BuildScheme(palette)
             error        = C.error,
             error_deep   = C.error_deep,   -- danger-deep red; Theme TEXT_STATE "error_deep" + Constants.ErrorDeep map here
         },
+
+        -- ===== The window's own paint =====
+        nav    = _named(_navColors(C, P), paint.nav),
+        bar    = _named(_barColors(C, P), paint.bar),
+        ondark = _onDark(C, P),
 
         -- ===== UI namespaces =====
         -- Tabs: tab.active.bg / tab.active.text -- scheme-canonical active look.
@@ -244,6 +432,12 @@ local function BuildScheme(palette)
                 text   = { normal = C.text, hover = C.accent, disabled = C.text_disabled },
                 border = { normal = rgba(0, 0, 0, 0), hover = withAlpha(C.accent, 0.45), focus = C.accent },
             },
+            -- A light theme's own button, drawn by HDG: Blizzard's is near-black in every theme.
+            plate = P.isLight and {
+                face  = P.raised, edge = P.border, text = C.accent, press = P.panel_soft,
+                lit   = { face = C.accent, edge = Color.Mix(C.accent, BLACK, 0.25), text = P.raised },
+                off   = { edge = Color.Mix(P.panel, P.border, 0.45), text = C.text_disabled },
+            } or nil,
             tertiary = {
                 atlas = {
                     normal   = "common-button-tertiary-normal",
@@ -261,23 +455,23 @@ local function BuildScheme(palette)
         },
 
         chip = {
-            default = { bg = C.panel_header, border = withAlpha(C.border, 0.65), text = textDim, icon = textDim },
-            new     = { bg = withAlpha(C.warning, 0.18), border = C.warning, text = C.warning, icon = C.warning },
+            default = { bg = C.panel_header, border = withAlpha(C.border, 0.65), text = C.text_quiet, icon = C.text_quiet },
+            new     = { bg = withAlpha(P.warning, 0.18), border = C.warning, text = C.warning, icon = C.warning },
             atlas   = { bg = C.panel_header, border = withAlpha(C.border, 0.65), text = C.text_label, icon = C.text_label },
         },
 
         pin = {
-            default  = { fill = C.accent, border = C.text_inverse },
-            selected = { fill = C.accent, border = C.text_inverse, glow = withAlpha(C.accent, 0.65) },
-            applied  = { fill = C.success, border = C.text_inverse, glow = withAlpha(C.success, 0.55) },
+            default  = { fill = P.accent, border = C.text_inverse },
+            selected = { fill = P.accent, border = C.text_inverse, glow = withAlpha(P.accent, 0.65) },
+            applied  = { fill = P.success, border = C.text_inverse, glow = withAlpha(P.success, 0.55) },
             done     = { fill = C.text_dim, border = C.border },
-            invalid  = { fill = C.error, border = C.text_inverse },
+            invalid  = { fill = P.error, border = C.text_inverse },
         },
 
         region = {
-            a = withAlpha(C.success, 0.22),
-            b = withAlpha(C.accent,  0.20),
-            c = withAlpha(C.warning, 0.12),
+            a = withAlpha(P.success, 0.22),
+            b = withAlpha(P.accent,  0.20),
+            c = withAlpha(P.warning, 0.12),
         },
 
         fonts   = palette.fonts   or DEFAULT_FONTS,
@@ -1091,6 +1285,12 @@ Palettes.Housing = function()
     p.diag_error      = p.error
     p.panel_header    = hex("#452e1c")   -- dark wood (donor header_bar)
     p.statusline_bg   = hex("#452e1c")   -- dark wood, matching the header band
+    -- The sidebar and the bars stand on the game's own housing wood: gilt lines, warm words.
+    p.paint = {
+        nav = { group = hex("#ffdc6b"), page = hex("#f8f2e6"), current = hex("#ffffff"), line = hex("#c99a54"), arrow = hex("#ffd100"),
+                hover = hex("#ffd100", 0.09), lit = hex("#7d5f0d", 0.90), litMiddle = hex("#614911", 0.72), litEnd = hex("#614911", 0.09) },
+        bar = { text = hex("#ffffff"), lead = hex("#ffdc6b"), icon = hex("#ffffff"), iconOver = hex("#ffdc6b"), socket = hex("#000000", 0.42), socketEdge = hex("#6d5334") },
+    }
     -- Chrome atlas table -- the contract the atlas-aware Skinners read (step 2).
     -- All Blizzard atlas strings, confirmed present on 12.0.7. Absent on every
     -- other scheme, so those Skinners fall back to the solid/watercolor path.
@@ -1098,12 +1298,11 @@ Palettes.Housing = function()
         windowBg     = "housing-dashboard-bg-activity",         -- main window background
         windowBorder = "housing-simple-wood-frame",             -- full-window carved-wood frame overlay
         pictureFrame = "housing-wood-frame",                    -- carved corners over the Decor screen's large picture
-        titleBand    = "catalog-nav-bg-primary",                -- title strip (Skinner rotates 90deg)
+        boardEdge    = hex("#a8845a"),                          -- a colour, not an atlas: the wood frame's light edge, round a board
+        titleBand    = "catalog-nav-bg-primary",                -- title and bottom bars (Skinner rotates 90deg)
         headerSign   = "housing-woodsign",                      -- panel-header wood sign
-        navPanel     = "housing-basic-panel--stone-background", -- sidebar stone column
+        navPanel     = "catalog-nav-bg-primary",                -- the sidebar's wood
         panelBg      = "housing-basic-panel--stone-background", -- content panel stone (cover-cropped)
-        rowBeam      = "housing-woodsign",                      -- RowWoodBeam reads this (was hardcoded)
-        scrollThumb  = "decor-abilitybar-divider",              -- scrollbar thumb
         foliageLeft  = "housing-decorative-foliage-left",       -- per-view header bookend (left end)
         foliageRight = "housing-decorative-foliage-right",      -- per-view header bookend (right end)
     }
@@ -1481,7 +1680,7 @@ Palettes.BlizzardUI = function() return {
     float_bg            = hex("#0d0d0d"),  -- Marble near-black (tooltip/float bg, OPAQUE)
     float_border        = hex("#ffd100"),  -- Blizzard Gold (tooltip "thin gold border")
     diag_error          = hex("#ff2020"),  -- red
-    diag_warn           = hex("#ffd100"),  -- gold
+    diag_warn           = hex("#ffb14a"),  -- orange: gold is this scheme's headings
     diag_info           = hex("#4ea3f1"),  -- blue (info channel)
     diag_hint           = hex("#1eff00"),  -- green (hint channel)
     -- nativeButtons: BlizzardUI builds its action buttons as native UIPanelButtonTemplate

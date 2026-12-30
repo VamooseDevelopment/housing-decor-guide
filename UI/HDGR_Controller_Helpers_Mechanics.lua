@@ -14,17 +14,6 @@ function Mech.GetState()
     return HDG.Store:GetState()
 end
 
--- Per-view scratch state at state.session.ui[view][key].
-function Mech.GetUIView(view)
-    return Mech.GetState().session.ui[view] or {}
-end
-
-function Mech.GetConfigValue(key, fallback)
-    local v = Mech.GetState().account.config[key]
-    if v == nil then return fallback end
-    return v
-end
-
 -- ===== Dispatch wrappers + domain actions =================================
 -- Wall-clock seconds for stamps (createdAt / lastCapturedAt). One annotated
 -- boundary instead of 13 hand-rolled copies (hygiene review A2).
@@ -50,13 +39,6 @@ function Mech.SetUIPersistent(key, value)
     })
 end
 
-function Mech.SetUITransient(key, value)
-    HDG.Store:Dispatch({
-        type = HDG.Constants.ACTIONS.UI_SET_TRANSIENT,
-        payload = { key = key, value = value },
-    })
-end
-
 -- Per-view variant: payload.view picks the sub-bucket.
 function Mech.SetUITransientView(view, key, value)
     HDG.Store:Dispatch({
@@ -65,15 +47,11 @@ function Mech.SetUITransientView(view, key, value)
     })
 end
 
--- Select a vendor in the acquisition view: the five-transient sequence every
--- selection path shares (row click, auto-select, cross-window jump). npcID is
--- authoritative; (name, zone) is the npcID-less fallback identity (hygiene A23).
+-- Select a vendor in the acquisition view, from any path (row click, arrow keys,
+-- auto-select, cross-window jump). npcID is authoritative; (name, zone) is the
+-- npcID-less fallback identity (hygiene A23).
 function Mech.SelectVendor(npcID, name, zone)
-    Mech.SetUITransientView("acquisition", "selectedNpcID", npcID)
-    Mech.SetUITransientView("acquisition", "selectedVendorName", name)
-    Mech.SetUITransientView("acquisition", "selectedVendorZone", zone)
-    Mech.SetUITransientView("acquisition", "selectedItemID", nil)
-    Mech.SetUITransientView("acquisition", "selectedRecipeItemID", nil)
+    Mech.Dispatch(HDG.Constants.ACTIONS.ACQ_SELECT_VENDOR, { npcID = npcID, name = name, zone = zone })
 end
 
 -- The Decor list's one selected row; both nil = nothing selected. A click, the arrow
@@ -98,6 +76,13 @@ function Mech.AddToShoppingList(itemID, npcID, surface)
     if not _hasShoppingList(surface) then return end
     Mech.Dispatch(HDG.Constants.ACTIONS.SHOPPING_ITEM_ADD, { itemID = itemID, npcID = npcID, qty = 1 })
     HDG.Log:Success("shopping", HDG.UI.ItemName(itemID) .. " added to shopping list")
+end
+
+-- Onto the Wishlist, or off it.
+function Mech.SetOnWishlist(itemIDs, on)
+    Mech.Dispatch(HDG.Constants.ACTIONS.WISHLIST_SET, { itemIDs = itemIDs, on = on })
+    local what = #itemIDs == 1 and HDG.UI.ItemName(itemIDs[1]) or HDG.Locale:Get("DECOR_WHERE_COUNT"):format(#itemIDs)
+    HDG.Log:Success("shopping", HDG.Locale:Get(on and "WISHLIST_ADDED" or "WISHLIST_REMOVED"):format(what))
 end
 
 -- One of each onto the active shopping list. What is on it already, from any vendor,
@@ -135,50 +120,28 @@ function Mech.ConfirmDeleteVersion(houseID, versionID, name, afterAccept)
     })
 end
 
--- Buy All, shared by the shopping window and the vendor sidebar. A run in flight
--- is stopped; otherwise one confirm covers the whole run -- it replaces
--- Blizzard's per-item non-refundable nag -- and names every payment the run uses
--- more than half of. Enqueue re-checks vendor and wallet on accept, so a confirm
--- left open while the wallet moved cannot overspend.
-local BUY_ALL_CONFIRM = "HDGR_BUY_ALL_CONFIRM"
-
+-- Buy All, shared by the shopping window and the vendor sidebar. A run in flight is stopped.
+-- It asks nothing first (owner, 2026-12-31): the button says how many and what they cost, with
+-- what you have under it, and Stop takes its place while the run goes.
 function Mech.BuyAllOrStop()
     if HDG.BuyQueue:IsRunning() then HDG.BuyQueue:Cancel("stopped by user") return end
-    local state = Mech.GetState()
-    local rows  = HDG.Selectors:Call("merchant.purchasableFromList", state, {})
+    local rows = HDG.Selectors:Call("merchant.purchasableFromList", Mech.GetState(), {})
     if #rows == 0 then return end
-    HDG.UI.Confirm({
-        id       = BUY_ALL_CONFIRM,
-        text     = "%s",
-        accept   = HDG.Locale:Get("MERCHANT_CONFIRM_BUY"), cancel = _G.CANCEL,
-        textArg1 = HDG.Selectors:Call("merchant.buyAllConfirmText", state, {}),
-        data     = rows,
-        onAccept = function(_, data)
-            local ok, why = HDG.BuyQueue:Enqueue(data)
-            if not ok then HDG.Log:Warn("merchant_buy", why) end
-        end,
-    })
+    local ok, why = HDG.BuyQueue:EnqueueAll(rows)
+    if not ok then HDG.Log:Warn("merchant_buy", why) end
 end
 
--- The confirm belongs to the vendor it was asked at, so it goes when that vendor
--- closes -- as Blizzard's own purchase confirms do (MerchantFrame_OnHide). Left
--- open, accepting it at the next vendor bought by the first one's slot numbers
--- and prices.
-HDG.Store:Subscribe(function(actionType)
-    if actionType == HDG.Constants.ACTIONS.MERCHANT_SET_STATE
-       and not HDG.Store:GetState().session.merchant.open then
-        _G.StaticPopup_Hide(BUY_ALL_CONFIRM)
-    end
-end)
-
--- Open the main window on a view, with that view's filters reset so the
--- target is listed (a zone filter left on once hid the jumped-to vendor, and the
--- player landed on someone else's goods).
-local function _openViewReset(view)
+local function _openView(view)
     if Mech.GetState().account.ui.mainWindowShown ~= true then
         Mech.Dispatch(HDG.Constants.ACTIONS.MAIN_WINDOW_TOGGLE)
     end
     Mech.SetUIPersistent("view", view)
+end
+-- Open the main window on a view, with that view's filters reset so the
+-- target is listed (a zone filter left on once hid the jumped-to vendor, and the
+-- player landed on someone else's goods).
+local function _openViewReset(view)
+    _openView(view)
     Mech.Dispatch(HDG.Constants.ACTIONS.UI_FILTER_RESET, { tab = view })
 end
 
@@ -198,37 +161,61 @@ function Mech.JumpToVendor(npcID, name, zone)
     Mech.SelectVendor(npcID, name, zone)
 end
 
--- Recipe deep-link: Crafting > Recipes on this recipe (itemID = the crafted
--- decor, which is how recipes are keyed), its materials in the Materials list.
--- The reset puts the profession filter back to this character's professions,
--- which hides a recipe from any other profession -- so that one profession is
--- added to the filter (a toggle, so only when it is missing; the filter is
--- saved per character, so it stays added). An empty set means all professions.
+-- A recipe's page on Recipes (itemID = the crafted decor, which is how recipes are
+-- keyed). One the filters leave out of the list clears them, or the list would pick another.
+function Mech.ShowRecipe(itemID)
+    local isListed = false
+    for _, m in ipairs(HDG.Selectors:Call("recipes.shown", Mech.GetState(), {})) do isListed = isListed or m.itemID == itemID end
+    Mech.Dispatch(HDG.Constants.ACTIONS.RECIPES_SHOW_RECIPE, { recipeID = itemID, isHidden = not isListed })
+end
+
+-- Recipe deep-link: Crafting > Recipes on this recipe, from any window. Its filters are saved
+-- with the character, so only a recipe they hide clears them.
 function Mech.JumpToRecipe(itemID)
-    _openViewReset("recipes")
-    local state = Mech.GetState()
-    local profession = HDG.Selectors:Call("recipes.db", state, {})[itemID].profession
-    local shown = HDG.Selectors:Call("recipes.professionFilter", state, {})
-    if next(shown) ~= nil and not shown[profession] then
-        Mech.Dispatch(HDG.Constants.ACTIONS.RECIPES_TOGGLE_PROFESSION, { profession = profession })
-    end
-    Mech.Dispatch(HDG.Constants.ACTIONS.RECIPES_SHOW_RECIPE, { recipeID = itemID })
+    _openView("recipes")
+    Mech.ShowRecipe(itemID)
+end
+
+-- Recipe Sources on this recipe; its own filters give way when they hide it.
+function Mech.ShowWhereLearned(itemID)
+    local A = HDG.Constants.ACTIONS
+    local function read(name) return HDG.Selectors:Call(name, Mech.GetState(), {}) end
+    _openView("recipeSources")
+    local model, isListed = read("recipeSources.models").byItem[itemID], false
+    for _, listed in ipairs(read("recipeSources.filtered")) do isListed = isListed or listed == model end
+    if not isListed then Mech.Dispatch(A.RS_CLEAR_FILTERS, {}) end
+    Mech.Dispatch(A.RS_SELECT, { viewMode = "recipe", itemID = itemID, unfold = "P:" .. read("recipes.byItem")[itemID].profession })
+end
+
+-- Recipe Sources on a profession's recipes to learn (`missing` tiles, HDGR_Controller_DecorTiles.lua),
+-- of one expansion or of all. Not learned is ticked unless somebody else on the account knows
+-- one of them, which it would hide.
+function Mech.ShowToLearn(profession, expansion, missing)
+    local A, RF, isNew = HDG.Constants.ACTIONS, HDG.RecipeFilters, true
+    for _, tile in ipairs(missing) do isNew = isNew and tile.isUnknown end
+    _openView("recipeSources")
+    Mech.Dispatch(A.RS_CLEAR_FILTERS, {})
+    Mech.Dispatch(A.RS_TOGGLE_FILTER, { tick = RF.Tick("prof", profession) })
+    if expansion then Mech.Dispatch(A.RS_TOGGLE_FILTER, { tick = RF.Tick("exp", expansion) }) end   -- exception(optional): nil = every expansion
+    if isNew then Mech.Dispatch(A.RS_TOGGLE_UNLEARNED, {}) end
+    Mech.Dispatch(A.RS_SELECT, { viewMode = "recipe", itemID = missing[1].itemID, unfold = "P:" .. profession })
 end
 
 -- Decor deep-link: the Decor browser on this item's undyed row. The list
 -- selects by variantKey, and the undyed row's key is "<itemID>:base"
 -- (decor.items, HDGR_Selectors_Decor.lua); the reset clears the Dyed and
 -- Stored filters that could leave that row out.
+function Mech.OpenDecor() _openViewReset("decor") end
 function Mech.JumpToDecor(itemID)
     _openViewReset("decor")
     Mech.SelectDecor(itemID, tostring(itemID) .. ":base")
 end
 
 -- Decor Quests deep-link (the Quest Tracker's Open in HDG): the tab on what the tracker
--- follows, as DQ_SHOW's payload (decorQuests.trackerOpen) -- its view, its row, its
--- group unfolded, and a campaign's chapter open.
+-- follows, as DQ_SHOW's payload (decorQuests.trackerOpen) -- the filters cleared, its view,
+-- its row, its group unfolded, and a campaign's chapter open.
 function Mech.JumpToDecorQuests(show)
-    _openViewReset("decorQuests")
+    _openView("decorQuests")
     if show then Mech.Dispatch(HDG.Constants.ACTIONS.DQ_SHOW, show) end   -- exception(nullable): the empty tracker's Open has nothing to show, the tab opens as is
 end
 

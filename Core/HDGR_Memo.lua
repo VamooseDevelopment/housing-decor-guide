@@ -74,3 +74,25 @@ function M.Memo(spec)
 end
 
 -- ===== Helpers ============================================================
+
+-- ===== Rows reused across rebuilds ========================================
+-- A list's row cache is a memo { [key] = row }, so the window's close wipes it. Why reusing the
+-- rows is safe: recipeSources._rowCache.
+
+-- Writes v, but never nil over a field the row doesn't have: in WoW's Lua 5.1 that inserts
+-- the key (memory playbook, trap 4).
+function M.Put(row, k, v)
+    if v ~= nil or rawget(row, k) ~= nil then row[k] = v end
+end
+
+-- The cached row for key, cleared of SelectionBehavior's flag (the selection sync sets it
+-- again after the refill).
+function M.RowFor(cache, key, kind)
+    local row = cache[key]
+    if not row then
+        row = { kind = kind, key = key, isBand = kind == "header" }
+        cache[key] = row
+    end
+    M.Put(row, "selected", nil)
+    return row
+end

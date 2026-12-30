@@ -30,6 +30,7 @@ Browse the whole Housing Catalog in one list.
 - **3D preview:** rotate, zoom and try dyes.
 - **How to get it:** every vendor, quest, achievement, reputation and recipe behind a piece.
 - **Select several:** add them to a list, favorite them, tag them or queue their recipes together.
+- **Favorites and Wishlist:** mark what you love, and keep what you want for later.
 - **My Tags:** put your own tags on any decor, then search and filter by them.
 - **New in:** shows what the latest patch added.
 - **Destroy Decor:** clears out stored duplicates.
@@ -41,15 +42,15 @@ Find out where every piece comes from.
 
 - **Shop by Vendor:** every decor vendor, what they sell and what it costs, with a map and waypoint.
 - **Decor Quests:** every quest that rewards decor, with the full chain and your next step.
-- **Reputations:** what each reputation unlocks, and how much of it you have.
+- **Reputations:** what each standing unlocks, how much of it you have, and what you can buy now.
 - **Quest Tracker:** a small window that follows the decor quest you are on.
 
 ## Crafting
 
-- **Recipes:** see what you can craft now, preview it and queue it.
+- **Recipes:** see what you can craft now, queue it and craft it from the screen.
 - **Recipe Sources:** where to learn every decor recipe, and which alts still need it.
-- **Warehouse:** your lumber and reagents across bags, banks and alts, and what you still need.
-- **Alts:** every character's profession skills in one grid.
+- **Warehouse:** your lumber and reagents across bags, banks and alts, and the decor that needs them.
+- **Alts:** every character's profession skills, and the decor recipes they still have to learn.
 - **Lumber Tracker:** a radar of lumber nodes around you, with a count for each farming session.
 
 ## Mogul
@@ -63,6 +64,7 @@ Prices come from TradeSkillMaster, Auctionator or HDG's own auction house scan.
 
 ## Styles
 
+- **Browse:** every set as a card. One button puts what you are missing on your shopping list.
 - **Style Curator:** sort your decor into styles you name.
 - **Smart Sets:** pick tags and get a set that fills itself.
 - **Room Concepts:** ready-made sets for ideas.
@@ -97,7 +99,7 @@ A companion window opens beside Blizzard's House Editor.
 
 ## Tools
 
-- **Shopping List:** keep several lists, grouped by zone and vendor. **Buy All** buys your list at a vendor.
+- **Shopping List:** keep several lists, with the nearest vendor first and what it all costs. **Buy All** buys your list at a vendor.
 - **Zone Scanner:** tells you when a zone sells decor you are missing.
 - **Vendor and bag marks:** optional marks on decor you need and on crafting materials.
 - **Your Data:** your collecting, crafting and farming history.

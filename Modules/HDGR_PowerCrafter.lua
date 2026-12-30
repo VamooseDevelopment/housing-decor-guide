@@ -4,15 +4,15 @@
 --
 -- The "PowerCrafter" name follows the VPC heritage -- it's the engine that
 -- turns a queue snapshot into:
---   * a direct material list (one entry per slot, per queue row)
---   * a raw-DAG-expanded leaf list (intermediate crafted reagents expand down
---     to their root materials; the queue's whole demand on an intermediate is
+--   * a plan: the queued recipes in the order they come to the bench, each with its
+--     materials and what is left of the stock when its turn comes (one stack is
+--     counted once, however many recipes want it)
+--   * the queue's whole demand, direct or broken down (crafted parts expand to what
+--     they are made of; parts on hand are used first, and the demand on a part is
 --     added up, then divided by its outputQtyMin and rounded up once)
---   * a per-queue-entry rollup, direct or raw (no cross-row merging)
---   * a "Craft These First" list (subsidiary recipes the queue depends on)
 --
 -- Architecture rules (locked in):
---   * Pure functions. Inputs: (graph, queue, knownRecipeItemIDs). No Store
+--   * Pure functions. Inputs: (graph, queue, counts, makers). No Store
 --     reads, no Blizzard API. Selectors handle state-snapshotting -- this
 --     module just transforms data. (ADR-013 explicit-parameter substitution.)
 --   * `graph` is the craft graph: [outputItemID] = recipe record with
@@ -30,23 +30,20 @@
 --     cycle guard tripped (160k Mote of Light for 36 crafts; KevinW,
 --     CurseForge 2026-09-07). See _intermediateRecipe. A reagent ReagentsDB
 --     does not know still expands, so a freshly captured intermediate never
---     waits for a data regen. ACCEPTED divergence: GetCraftingOrder used to
---     list a ReagentsDB-"Crafted" intermediate as a placeholder row even with
---     no producing recipe on file; such a reagent is omitted until a scan
---     captures its recipe.
---   * knownRecipeItemIDs is a set: `{ [itemID] = true }`. The CALLER decides
---     whether to filter by recipes.knowledge mine, alts, or both -- PowerCrafter
---     just applies the set as the "auto-expand intermediate" gate.
+--     waits for a data regen.
+--   * `counts` is what is on hand, { [itemID] = qty } (sparse).
+--   * `makers` says who can craft a queued recipe: { [recipeID] = { rank, name } },
+--     rank 1 this character, 2 another character (`name`), 3 nobody.
 --
 -- Output schemas:
---   CalculateRawMaterials(graph, queue) ->
---     { [itemID] = qty }
---   AggregateByRecipe(graph, queue) ->
---     { [position] = { recipeID, materials = { [itemID] = qty } } }   (direct)
---   AggregateByRecipeRaw(graph, queue) -> same shape, raw-expanded (known-agnostic)
---   GetSubsidiaryRecipes(graph, recipeID, knownRecipeItemIDs) ->
---     { [itemID] = recipeID }   -- itemID is the intermediate; recipeID its
---                                  producing recipe (spell), for the UI panel
+--   A LINE is { itemID, name, need, have }: `name` the seed's, `have` what is left of the
+--   stock for it (more than `need` when there is plenty).
+--   Reagents(graph, recipeID, n)        -> lines without `have`, in the recipe's order
+--   Demand(graph, queue)                -> { [itemID] = qty }, the recipes' own materials
+--   CalculateRawMaterials(graph, queue, counts) -> { [itemID] = qty }, broken down
+--   Plan(graph, queue, counts, makers, isBrokenDown) -> entries in bench order:
+--     { recipeID, itemID, n, maker, turn = "ready"|"waiting"|"alt"|"none", lines,
+--       can = how many of the n the stock reaches }
 
 HDG = HDG or {}
 HDG.PowerCrafter = HDG.PowerCrafter or {}
@@ -63,56 +60,41 @@ local function basicSlots(recipe)
     return out
 end
 
--- ===== Per-queue-entry direct materials =====================================
+-- ===== What a recipe takes ==================================================
 
 -- Adds `qty` crafts of a recipe's basic slots to `into` ({ [itemID] = qty }).
--- The direct list and the raw walk's starting demand are both this sum.
 local function _addRecipeDemand(graph, into, recipeID, qty)
     for _, slot in ipairs(basicSlots(graph[recipeID])) do
         into[slot.itemID] = (into[slot.itemID] or 0) + slot.qty * qty
     end
 end
 
--- Direct mode: one entry per basic slot, qty = slot.qty * queueRow.remaining.
--- Returns { [itemID] = qty } keyed by reagent itemID.
-function PC:_DirectMaterialsForRow(graph, recipeID, qty)
-    local out = {}
-    _addRecipeDemand(graph, out, recipeID, qty)
-    return out
-end
-
--- ===== Public API ===========================================================
-
--- AggregateByRecipe: per-position rollup, no cross-row merging, direct depth (no expansion).
-function PC:AggregateByRecipe(graph, queue)
-    local out = {}
-    if type(queue) ~= "table" then return out end
-    for pos, row in ipairs(queue) do
-        if row.recipeID and (row.remaining or 0) > 0 then  -- exception(boundary): queue row from SVars may lack remaining
-            out[pos] = {
-                recipeID  = row.recipeID,
-                itemID    = row.itemID,
-                materials = self:_DirectMaterialsForRow(graph, row.recipeID, row.remaining),
-            }
+-- One line per material, in the recipe's order (two slots of one item are one line).
+function PC:Reagents(graph, recipeID, n)
+    local out, at = {}, {}
+    for _, slot in ipairs(basicSlots(graph[recipeID])) do
+        local line = at[slot.itemID]
+        if not line then
+            line = { itemID = slot.itemID, name = slot.name, need = 0 }
+            at[slot.itemID], out[#out + 1] = line, line
         end
+        line.need = line.need + slot.qty * n
     end
     return out
 end
 
--- AggregateByRecipeRaw: per-position rollup DAG-expanded to base mats (By-Recipe + Raw).
-function PC:AggregateByRecipeRaw(graph, queue)
-    local out = {}
-    if type(queue) ~= "table" then return out end
-    for pos, row in ipairs(queue) do
-        if row.recipeID and (row.remaining or 0) > 0 then  -- exception(boundary): queue row from SVars may lack remaining
-            out[pos] = {
-                recipeID  = row.recipeID,
-                itemID    = row.itemID,
-                materials = self:_RawMaterialsForRow(graph, row.recipeID, row.remaining),
-            }
-        end
+-- The queue's rows still to craft: visit(row, how many).
+local function _eachQueued(queue, visit)
+    for _, row in ipairs(queue) do
+        local n = row.remaining or 0  -- exception(boundary): queue row from SVars may lack remaining
+        if row.recipeID and n > 0 then visit(row, n) end
     end
-    return out
+end
+
+function PC:Demand(graph, queue)
+    local demand = {}
+    _eachQueued(queue, function(row, n) _addRecipeDemand(graph, demand, row.recipeID, n) end)
+    return demand
 end
 
 -- Milling/prospecting convert raw mats in BULK with RNG output -- there's no fixed
@@ -138,13 +120,20 @@ local function _intermediateRecipe(graph, itemID)
     return sub
 end
 
+-- What a crafted part is made of, for `qty` of it: lines, or nil for anything gathered,
+-- bought or dropped.
+function PC:PartReagents(graph, itemID, qty)
+    local sub = _intermediateRecipe(graph, itemID)
+    return sub and self:Reagents(graph, itemID, self:CraftsFor(sub, qty)), sub  -- exception(nullable): most materials are not crafted
+end
+
 -- Crafts needed to make `q` units of a producer's output. outputQtyMin is the
 -- per-craft yield the seed carries for multi-output recipes (Imbued Silkweave
 -- makes 10; bolts and bars make 2) and the scanner captures from the schematic.
-local function _craftsFor(sub, q)
-    local yield = sub.outputQtyMin or 1  -- exception(optional): sparse -- only multi-output recipes carry it; absent = one per craft
-    return math.ceil(q / yield)
+local function _yieldOf(sub)
+    return sub.outputQtyMin or 1  -- exception(optional): sparse -- only multi-output recipes carry it; absent = one per craft
 end
+function PC:CraftsFor(sub, q) return math.ceil(q / _yieldOf(sub)) end
 
 -- ===== Raw walk: pooled demand, rounded once per intermediate ===============
 -- Owner ruling 2026-10-31: an intermediate is crafted for ALL the demand on it --
@@ -176,160 +165,135 @@ local function _postOrder(graph, demand)
     return order
 end
 
--- Craft one intermediate's pooled demand: crafts rounded up once, its reagents'
--- demand raised. depth[x] is x's longest path from the queued recipe (its own
--- reagents are 1); past MAX_DEPTH an intermediate stays a leaf.
-local function _settle(graph, itemID, demand, depth)
-    local sub = graph[itemID]
-    local crafts = _craftsFor(sub, demand[itemID])
-    demand[itemID] = nil
-    for _, slot in ipairs(basicSlots(sub)) do
-        local id = slot.itemID
-        demand[id] = (demand[id] or 0) + slot.qty * crafts
+-- Craft what is short of one intermediate's pooled demand: the ones on hand are used
+-- first and stay in `demand`, then what earlier crafts made over (`spare`, whose materials
+-- are counted already), the crafts for the rest are rounded up once, and their reagents'
+-- demand is raised. depth[x] is x's longest path from the queued recipe (its own reagents
+-- are 1); past MAX_DEPTH an intermediate stays a leaf.
+local function _settle(graph, itemID, demand, depth, stock, spare)
+    local sub, need = graph[itemID], demand[itemID]
+    local used = math.min(need, stock[itemID])
+    demand[itemID] = used > 0 and used or nil
+    local left = need - used - (spare[itemID] or 0)   -- exception(nullable): nothing made over yet
+    local crafts = PC:CraftsFor(sub, math.max(0, left))
+    spare[itemID] = crafts * _yieldOf(sub) - left
+    if crafts == 0 then return end
+    for _, line in ipairs(PC:Reagents(graph, itemID, crafts)) do
+        local id = line.itemID
+        demand[id] = (demand[id] or 0) + line.need
         depth[id] = math.max(depth[id] or 0, depth[itemID] + 1)  -- exception(nullable): first consumer to reach id
     end
 end
 
--- Raw-expands `demand` ({ [itemID] = qty }) in place and returns it. Whatever is
--- not crafted stays: raw materials, intermediates past the depth cap, and demand
--- that reaches an intermediate already settled (a cycle).
-local function _expandDemand(graph, demand)
+-- Breaks `demand` ({ [itemID] = qty }) down in place and returns it. Whatever is not
+-- crafted stays: raw materials, parts on hand, intermediates past the depth cap, and
+-- demand that reaches an intermediate already settled (a cycle).
+local function _expandDemand(graph, demand, stock, spare)
     local depth = {}
     for itemID in pairs(demand) do depth[itemID] = 1 end
     local order = _postOrder(graph, demand)
     for i = #order, 1, -1 do
         local itemID = order[i]
         if demand[itemID] and depth[itemID] <= PC.MAX_DEPTH then
-            _settle(graph, itemID, demand, depth)
+            _settle(graph, itemID, demand, depth, stock, spare)
         end
     end
     return demand
 end
 
--- _RawMaterialsForRow: one row raw-expanded (By-Recipe + Raw). Known-agnostic.
-function PC:_RawMaterialsForRow(graph, recipeID, qty)
-    local demand = {}
-    _addRecipeDemand(graph, demand, recipeID, qty)
-    return _expandDemand(graph, demand)
+-- What is on hand, as a pool that reads 0 for what is not and can be drawn down without
+-- touching `counts`.
+local function _stockOf(counts)
+    return setmetatable({}, { __index = function(_, itemID) return counts[itemID] or 0 end })  -- exception(boundary): sparse bag map
 end
 
--- CalculateRawMaterials: the whole queue raw-expanded as ONE demand, so an
+-- CalculateRawMaterials: the whole queue broken down as ONE demand, so an
 -- intermediate two rows share is crafted (and rounded) once.
-function PC:CalculateRawMaterials(graph, queue)
-    local demand = {}
-    if type(queue) ~= "table" then return demand end
-    for _, row in ipairs(queue) do
-        if row.recipeID and (row.remaining or 0) > 0 then  -- exception(boundary): queue row from SVars may lack remaining
-            _addRecipeDemand(graph, demand, row.recipeID, row.remaining)
-        end
-    end
-    return _expandDemand(graph, demand)
+function PC:CalculateRawMaterials(graph, queue, counts)
+    return _expandDemand(graph, self:Demand(graph, queue), _stockOf(counts), {})
 end
 
--- GetSubsidiaryRecipes: intermediates the player can craft (knownRecipeItemIDs gate).
-function PC:GetSubsidiaryRecipes(graph, recipeID, knownRecipeItemIDs)
-    local out = {}
-    local recipe = graph[recipeID]
-    if not recipe then return out end
-    local knownSet = knownRecipeItemIDs or {}
-    for _, slot in ipairs(basicSlots(recipe)) do
-        if knownSet[slot.itemID] then
-            local sub = _intermediateRecipe(graph, slot.itemID)
-            if sub then out[slot.itemID] = sub.recipeID end
-        end
+-- ===== The plan: who gets the stock, in which order =========================
+-- Vamoose, 2026-12-29: a stack is counted once. What this character can make now takes its
+-- share first, then what is closest to ready, then what other characters make, then what
+-- nobody knows.
+
+-- The share of `lines` the stock holds, 0 to 1.
+function PC:Coverage(lines)
+    local have, need = 0, 0
+    for _, line in ipairs(lines) do
+        have, need = have + math.min(line.have, line.need), need + line.need
+    end
+    return need > 0 and have / need or 0
+end
+
+local function _measure(lines, stock)
+    for _, line in ipairs(lines) do line.have = stock[line.itemID] end
+    return lines
+end
+
+local function _isCovered(lines)
+    for _, line in ipairs(lines) do
+        if line.have < line.need then return false end
+    end
+    return #lines > 0   -- a recipe with no materials on file is not ready
+end
+
+local function _byTurn(a, b)
+    if a.maker.rank ~= b.maker.rank then return a.maker.rank < b.maker.rank end
+    if a.maker.name ~= b.maker.name then return a.maker.name < b.maker.name end
+    if a.near ~= b.near then return a.near > b.near end
+    return a.position < b.position
+end
+
+-- How many of the batch the lines reach.
+local function _reach(entry)
+    if entry.maker.rank ~= 1 or #entry.lines == 0 then return 0 end
+    local can = entry.n
+    for _, line in ipairs(entry.lines) do can = math.min(can, math.floor(line.have / (line.need / entry.n))) end
+    return can
+end
+
+-- The recipe's materials broken down, as lines.
+local function _brokenDown(graph, entry, stock, spare)
+    local demand, lines = {}, {}
+    _addRecipeDemand(graph, demand, entry.recipeID, entry.n)
+    for itemID, need in pairs(_expandDemand(graph, demand, stock, spare)) do
+        lines[#lines + 1] = { itemID = itemID, need = need }
+    end
+    table.sort(lines, function(a, b) return a.itemID < b.itemID end)
+    return lines
+end
+
+local TURN = { "waiting", "alt", "none" }
+
+-- `spare`: what the crafts so far made over, when the plan is broken down; nil when not.
+local function _takeTurn(graph, entry, stock, spare, turn)
+    _measure(entry.lines, stock)
+    entry.turn, entry.can = turn or TURN[entry.maker.rank], _reach(entry)  -- exception(optional): only the ready pass names it
+    if spare then entry.lines = _measure(_brokenDown(graph, entry, stock, spare), stock) end
+    for _, line in ipairs(entry.lines) do stock[line.itemID] = math.max(0, line.have - line.need) end
+end
+
+function PC:Plan(graph, queue, counts, makers, isBrokenDown)
+    local entries, stock, spare = {}, _stockOf(counts), isBrokenDown and {} or nil
+    _eachQueued(queue, function(row, n)
+        local lines = _measure(self:Reagents(graph, row.recipeID, n), stock)
+        entries[#entries + 1] = { recipeID = row.recipeID, itemID = row.itemID, n = n, position = #entries,
+                                  maker = makers[row.recipeID], lines = lines, near = self:Coverage(lines) }
+    end)
+    table.sort(entries, _byTurn)
+    local out, later = {}, {}
+    for _, entry in ipairs(entries) do
+        local isReady = entry.maker.rank == 1 and _isCovered(_measure(entry.lines, stock))
+        table.insert(isReady and out or later, entry)
+        if isReady then _takeTurn(graph, entry, stock, spare, "ready") end
+    end
+    for _, entry in ipairs(later) do
+        _takeTurn(graph, entry, stock, spare)
+        out[#out + 1] = entry
     end
     return out
-end
-
--- GetCraftingOrder: consolidated crafted sub-recipes across the queue (informational;
--- knownRecipeItemIDs gate is OPTIONAL). Output: { itemID, recipeID, name, qty } summed.
--- _addOrMergeSlotOrder: O(1) merge via `index` table.
-local function _addOrMergeSlotOrder(out, index, slot, addQty, subRecipe)
-    local existing = index[slot.itemID]
-    if existing then
-        out[existing].qty = out[existing].qty + addQty
-        return
-    end
-    out[#out + 1] = {
-        itemID   = slot.itemID,
-        recipeID = subRecipe and subRecipe.recipeID,
-        name     = (subRecipe and subRecipe.name)
-                or slot.name
-                or ("item " .. tostring(slot.itemID)),
-        qty      = addQty,
-    }
-    index[slot.itemID] = #out
-end
-
--- Collect craftable-basic slots into the order, weighted by multiplier.
--- Craftable = a crafted intermediate per _intermediateRecipe; a producer alone
--- is not enough (a mote with a transmute is gathered, not crafted first).
-function PC:_collectCraftSlots(graph, recipe, multiplier, out, index)
-    HDG.StaticData.Professions:VisitBasicSlots(recipe, function(slot)
-        if not (slot.itemID and slot.qty) then return end
-        local subRecipe = _intermediateRecipe(graph, slot.itemID)
-        if not subRecipe then return end
-        _addOrMergeSlotOrder(out, index, slot, slot.qty * multiplier, subRecipe)
-    end)
-end
-
-function PC:GetCraftingOrder(graph, queue, _knownRecipeItemIDs)
-    local out, index = {}, {}    -- index[itemID] = position in out (dedupe)
-    if type(queue) ~= "table" then return out end
-    for _, row in ipairs(queue) do
-        if row.recipeID and (row.remaining or 0) > 0 then  -- exception(boundary): queue row from SVars may lack remaining
-            local recipe = graph[row.recipeID]
-            self:_collectCraftSlots(graph, recipe, row.remaining or 1, out, index)  -- exception(boundary): queue row from SVars may lack remaining
-        end
-    end
-    return out
-end
-
--- GetCraftReadiness: 0..1 materials coverage ratio (drives the "Ready" filter bucket).
-function PC:GetCraftReadiness(graph, recipeID, bagCounts)
-    local recipe = graph[recipeID]
-    bagCounts = bagCounts or {}
-    local totalNeed, totalHave = 0, 0
-    HDG.StaticData.Professions:VisitBasicSlots(recipe, function(slot)
-        if not (slot.itemID and slot.qty) then return end
-        local have = bagCounts[slot.itemID] or 0  -- exception(boundary): sparse bag map
-        if have > slot.qty then have = slot.qty end
-        totalNeed = totalNeed + slot.qty
-        totalHave = totalHave + have
-    end)
-    if totalNeed == 0 then return 0 end
-    return totalHave / totalNeed
-end
-
--- GetRecipeShortage: coverage ratio + bottleneck reagent (largest absolute shortage).
--- qty multiplies every slot. Returns { pct, bottleneckItemID, missingQty }.
-function PC:GetRecipeShortage(graph, recipeID, qty, bagCounts)
-    local recipe = graph[recipeID]
-    qty       = qty or 1   -- exception(boundary): caller may omit qty for single-craft shortage check
-    bagCounts = bagCounts or {}
-    local totalNeed, totalHave = 0, 0
-    local worstShortageItem, worstShortageQty = nil, 0
-    HDG.StaticData.Professions:VisitBasicSlots(recipe, function(slot)
-        if not (slot.itemID and slot.qty) then return end
-        local need = slot.qty * qty
-        local have = bagCounts[slot.itemID] or 0  -- exception(boundary): sparse bag map
-        local cappedHave = have
-        if cappedHave > need then cappedHave = need end
-        totalNeed = totalNeed + need
-        totalHave = totalHave + cappedHave
-        local shortage = need - have
-        if shortage > worstShortageQty then
-            worstShortageQty  = shortage
-            worstShortageItem = slot.itemID
-        end
-    end)
-    local pct = 0
-    if totalNeed > 0 then pct = totalHave / totalNeed end
-    return {
-        pct              = pct,
-        bottleneckItemID = worstShortageItem,
-        missingQty       = worstShortageQty,
-    }
 end
 
 -- ===== Module registration ===================================================

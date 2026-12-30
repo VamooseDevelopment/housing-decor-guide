@@ -6,7 +6,7 @@
 HDG = HDG or {}
 local Selectors = HDG.Selectors
 local DF = HDG.DecorFilters
--- The ticks with a box of their own under the search (Constants.DECOR_QUICK_TICKS).
+-- The ticks with a switch of their own under the search (Constants.DECOR_QUICK_TICKS).
 local NEW_TICK, QUICK = DF.Tick("status", "new"), {}
 for _, tick in ipairs(HDG.Constants.DECOR_QUICK_TICKS) do QUICK[tick] = true end
 
@@ -583,7 +583,7 @@ Selectors:Register("decor.pickRows", {
                 out[#out + 1] = {
                     itemID = pick.itemID, variantKey = pick.variantKey,
                     name = row.name or "?",   -- exception(boundary): the catalog can answer a row before its name
-                    chip = kind and HDG.Format.SourceChip(kind.key) or "",
+                    chip = kind and HDG.Theme:SourceChip(kind.key) or "",
                 }
             end
         end
@@ -828,7 +828,8 @@ Selectors:Register("decor.selectedItem.vendorNote", {
 })
 
 -- Tags line: the player's own first, in the theme's gold, then the game's (Styles +
--- Factions, baked as row.tagsLabel at BuildRow). One line, cut at its end.
+-- Factions, baked as row.tagsLabel at BuildRow). One line, cut at its end. This, when it was
+-- acquired and its expansion are for the facts on the picture: colours for a dark ground.
 Selectors:Register("decor.selectedItem.tagsLabel", {
     reads = {"account.config.scheme", "account.myTags", "session.resolvers.catalog.tick"},
     calls = {"decor.selectedItemID"},
@@ -838,13 +839,13 @@ Selectors:Register("decor.selectedItem.tagsLabel", {
         local row = HDG.HousingCatalogObserver:GetRow(id)
         local parts, mine = {}, state.account.myTags[id]
         if mine then   -- exception(nullable): most decor carries no tag of the player's
-            parts[1] = HDG.Theme:ColorCode("semantic.warning") .. table.concat(_myTagNames(mine), ", ") .. "|r"
+            parts[1] = HDG.Theme:ColorCode("ondark.warning") .. table.concat(_myTagNames(mine), ", ") .. "|r"
         end
         if row and row.tagsLabel and row.tagsLabel ~= "" then
-            parts[#parts + 1] = HDG.Theme:GetTextStateColorToken("known_self") .. row.tagsLabel .. "|r"
+            parts[#parts + 1] = HDG.Theme:ColorCode("ondark.success") .. row.tagsLabel .. "|r"
         end
         if #parts == 0 then return "" end
-        return HDG.Theme:ColorCode("semantic.accent") .. "Tags:|r " .. table.concat(parts, ", ")
+        return HDG.Theme:ColorCode("ondark.accent") .. "Tags:|r " .. table.concat(parts, ", ")
     end,
 })
 
@@ -861,8 +862,8 @@ Selectors:Register("decor.selectedItem.acquiredLabel", {
         local Fmt = HDG.Format
         local when = Fmt.AcquiredSpan(row.earliestAcquiredDateTime, row.latestAcquiredDateTime,
                                       Fmt.DayStart(_G.time()))   -- exception(boundary): wall clock for today / yesterday
-        return HDG.Theme:ColorCode("semantic.accent") .. HDG.Locale:Get("DECOR_ACQUIRED") .. "|r "
-            .. HDG.Theme:ColorCode("text.primary") .. when .. "|r"
+        return HDG.Theme:ColorCode("ondark.accent") .. HDG.Locale:Get("DECOR_ACQUIRED") .. "|r "
+            .. HDG.Theme:ColorCode("ondark.text") .. when .. "|r"
     end,
 })
 
@@ -1138,6 +1139,14 @@ Selectors:Register("decor.onlyUncollected", {
     end,
 })
 
+-- The heart beside it: the Collection menu's Favorites tick.
+Selectors:Register("decor.onlyFavorites", {
+    calls = {"decor.filterTicks"},
+    fn = function(state, ctx)
+        return Selectors:Call("decor.filterTicks", state, ctx)[DF.Tick("status", "favorites")] == true
+    end,
+})
+
 Selectors:Register("decor.onlyStored", {
     reads = {"session.ui.decor.filters.onlyStored"},
     fn = function(state, ctx)
@@ -1338,7 +1347,7 @@ local function _newBuildLabel(state)
 end
 
 -- ===== The New in tick box ====================================================
--- Under the search beside Uncollected (owner 2026-12-02: in a menu it went unseen).
+-- Under the search, below Uncollected (owner 2026-12-02: in a menu it went unseen).
 -- Shown only while the catalog diff holds a batch.
 Selectors:Register("decor.onlyNew", {
     calls = {"decor.filterTicks"},
@@ -1482,8 +1491,8 @@ end
 
 -- How many values of each menu are ticked: { [menu id] = n }, for the closed
 -- buttons, and { [set id] = n } for the three buttons that open them. One walk of the
--- ticks serves them all. The two ticks with a box of their own are not counted: the
--- box shows them.
+-- ticks serves them all. The ticks with a switch of their own are not counted: the
+-- switch shows them.
 Selectors:Register("decor.filterMenuCounts", {
     memoized = true,
     calls = {"decor.filterTicks"},
@@ -1608,8 +1617,8 @@ local function _chipTicks(ticks)
     return byGroup
 end
 
--- One chip per tick, in menu order: { tick, label }; a click removes it. The two ticks
--- with a box of their own get none. Built from the ticks alone -- not from the menus'
+-- One chip per tick, in menu order: { tick, label }; a click removes it. The ticks
+-- with a switch of their own get none. Built from the ticks alone -- not from the menus'
 -- value lists, which would then be recounted on every catalog change for a row of chips.
 Selectors:Register("decor.filterChips", {
     memoized = true,

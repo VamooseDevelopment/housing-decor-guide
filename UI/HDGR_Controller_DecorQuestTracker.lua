@@ -27,7 +27,7 @@ local GAP = 4                    -- one column to the next; a link runs across i
 local BOX_DISC, BOX_RING = 16, 20   -- a disc in an any-order box
 local BOX_GAP, BOX_PAD = 2, 3       -- between a box's discs, and round them inside its edge
 local BOX_H = 2 * BOX_RING + BOX_GAP + 2 * BOX_PAD   -- two rows: 48, inside the selectors' TRACKER_STRIP_H.boxed
-local MORE_W = 26                 -- a "+k" label
+local STUB = 12                   -- a link off an end of the strip, where the steps go on
 local WPT_W, WPT_H = 40, 16       -- a next step's Wpt (the selectors' TRACKER_WPT.h)
 local RULE_AT = HDG.Constants.DQ_TRACKER.ruleAt   -- the rule's y in its row
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -180,14 +180,14 @@ end
 
 -- A row's button: Arrow (Blizzard's quest arrow) for a step in the log, else Map: a waypoint
 -- at where the step starts (or a done decor's vendor) and the world map open on it with the
--- step's numbered disc, in one click (owner pick C 10-29, the waypoint 10-30; a next step's
+-- quest pin and its number, in one click (owner pick C 10-29, the waypoint 10-30; a next step's
 -- waypoint alone landed off the map you had open, so it seemed to do nothing). Greyed when no
 -- spot is known, its tip saying why.
 local function _onArrow(self) HDG.Waypoints:FollowQuestStep(self._waySpec) end
 
 local function _onMap(self)
     local w = self._waySpec
-    HDG.Waypoints:SetAndShow(w.map, w.x, w.y, w.title, w.num, w.side)
+    HDG.Waypoints:SetAndShow(w.map, w.x, w.y, w.title, w.num, w.side, not w.vendor and "quest" or nil)   -- exception(optional): a done decor's vendor wears the bag
 end
 
 -- A Collected! card's decor quest in its zone: Track follows it instead (Place.zoneMore).
@@ -224,8 +224,6 @@ end
 local function _layoutRow(row)
     row._text  = HDG.UI.RowText(row, "caption", "Text", "LEFT")
     row._right = HDG.UI.RowText(row, "body", "Text", "RIGHT")
-    row._before = HDG.UI.RowText(row, "caption", "TextDim", "CENTER")
-    row._after  = HDG.UI.RowText(row, "caption", "TextDim", "CENTER")
     row._discs, row._links, row._boxes = {}, {}, {}
     row._wpt = HDG.UI.RowButton(row, "", WPT_W, WPT_H)
     row._wpt:RegisterForClicks("LeftButtonUp")
@@ -239,14 +237,14 @@ local function _layoutRow(row)
 end
 
 local function _resetRow(row)
-    for _, fs in ipairs({ row._text, row._right, row._before, row._after }) do
+    for _, fs in ipairs({ row._text, row._right }) do
         fs:SetText("")
         fs:ClearAllPoints()
         fs:SetWordWrap(false)
     end
     HDG.UI.applyFontRole(row._text, "caption")
     for _, disc in ipairs(row._discs) do disc:Hide(); disc:ClearAllPoints() end
-    for _, link in ipairs(row._links) do link:Hide(); link:ClearAllPoints() end
+    for _, link in pairs(row._links) do link:Hide(); link:ClearAllPoints() end   -- pooled by the column it runs to, so sparse
     for _, box in pairs(row._boxes) do box:Hide(); box:ClearAllPoints() end   -- pooled by column, so sparse
     row._wpt:Hide()
     row._wpt:ClearAllPoints()
@@ -284,15 +282,6 @@ local function _paintRule(row)
     row._rule:Show()
 end
 
--- "+k" off one end of the strip, at x; returns the x after it.
-local function _more(fs, row, x, k)
-    if k == 0 then return x end
-    fs:SetPoint("LEFT", row, "LEFT", x, 0)
-    fs:SetWidth(MORE_W)
-    fs:SetText("+" .. k)
-    return x + MORE_W
-end
-
 -- A lone step's disc at x; returns where a link meets it on the left and on the right, and
 -- the x after it.
 local function _placeDisc(row, ed, col, x)
@@ -323,15 +312,17 @@ local function _placeBox(row, ed, col, x, k)
     return x, x + w, x + w
 end
 
+-- Steps before the strip's first or after its last: a link runs off that end.
 local function _paintStrip(row, ed)
-    local x, linkFrom = _more(row._before, row, 0, ed.before), nil
+    local x, linkFrom = 0, nil
+    if ed.before > 0 then x, linkFrom = STUB, 0 end
     for k, col in ipairs(ed.cols) do
         local place = col.to > col.from and _placeBox or _placeDisc
         local xIn, xOut, xEnd = place(row, ed, col, x, k)
-        if linkFrom then _link(row, k - 1, linkFrom, xIn) end
+        if linkFrom then _link(row, k, linkFrom, xIn) end
         linkFrom, x = xOut, xEnd + GAP
     end
-    _more(row._after, row, x, ed.after)
+    if ed.after > 0 then _link(row, #ed.cols + 1, linkFrom, linkFrom + STUB) end
 end
 
 local PAINT = { text = _paintText, pair = _paintPair, strip = _paintStrip, rule = _paintRule }

@@ -392,24 +392,22 @@ local function _companionCellTooltipDef(self)
             lines[#lines + 1] = { text = "Placement cost: " .. self._placeCost, r = 0.78, g = 0.78, b = 0.6 }
         end
     end
-    -- Vendor source (when the catalog baked one): first vendor + overflow count.
+    -- Vendor source (when the catalog baked one): every vendor who sells it.
     -- Hover-time observer read; byItemID is O(1) (ADR-031 facade).
     if self._placeItemID then
         local row = HDG.HousingCatalogObserver:GetRow(self._placeItemID)
         local acquired = row and HDG.Format.AcquiredLine(row)   -- exception(nullable): unswept item / undated decor
         if acquired then lines[#lines + 1] = { text = acquired, r = 1, g = 1, b = 1 } end
         local vendors = row and row.vendors  -- exception(nullable): unswept item / no vendor source
-        if vendors and #vendors > 0 then
-            local v = vendors[1]
+        for _, v in ipairs(vendors or {}) do
             local where = (v.zone and v.zone ~= "" and (" -- " .. v.zone)) or ""
-            local more  = #vendors > 1 and ("  (+" .. (#vendors - 1) .. " more)") or ""
-            lines[#lines + 1] = { text = "Vendor: " .. v.name .. where .. more, r = 0.55, g = 0.78, b = 1 }
+            lines[#lines + 1] = { text = "Vendor: " .. v.name .. where, r = 0.55, g = 0.78, b = 1 }
         end
     end
     -- The catalog price, in the client's words ("Price: %s"), when right-click buys it.
     local price = self._placeItemID and _catalogPrice(self._placeItemID)   -- exception(nullable): not offered
     if price then
-        local text = #price > 0 and HDG.MerchantWallet.FormatCosts(price, 1) or _G.RETRIEVING_ITEM_INFO
+        local text = #price > 0 and HDG.MerchantWallet.FormatCosts(price, 1, HDG.Constants.MERCHANT_COST_TOOLTIP_TOKENS) or _G.RETRIEVING_ITEM_INFO
         lines[#lines + 1] = { text = _G.HOUSING_DECOR_PRICE_FORMAT:format(text), r = 1, g = 1, b = 1 }
     end
     -- Click hints with the housing-hotkey mouse glyphs (same source of truth

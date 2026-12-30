@@ -1,23 +1,18 @@
 -- HDGR_LayoutConfig_Shopping.lua
--- Standalone floating window (HDG.Window) for the Shopping List (HDG-ADR-025 step 5).
+-- The Shopping List: a floating window of its own (HDG.Window, HDG-ADR-025 step 5), built with
+-- the Decor screen's kit (HDG.StageLayout, HDGR_LayoutConfig_Decor.lua).
 --
--- View: shoppingList
---   columns: { 480 }
---   rows:    { 28 (header), 650 (body, until the player drags the window's bottom edge) }
---   cells:   header / body
+--   header  the title bar
+--   body    which list, where it came from, and the trip: a box per vendor
+--   foot    what the whole list comes to
 --
--- Panels:
---   shoppingHeaderPanel  -- floating-window chrome: title + close button
---   shoppingPanel        -- content: list switcher + entries + action bar
---
--- Sections (shopping.*):
---   shopping.body              vertical container (everything below header)
---   shopping.attribution       horizontal banner row (visible: shopping.hasAttribution)
---   shopping.entries           scrollbox container (height = fill)
---   shopping.actionBar         horizontal action row
+-- What the list draws is UI/HDGR_Selectors_ShoppingTrip.lua's, its rows
+-- UI/HDGR_Controller_ShoppingRows.lua's.
 
 HDG = HDG or {}
-local LC = HDG.LayoutConfig
+local LC  = HDG.LayoutConfig
+local Kit = HDG.StageLayout
+local MIN_HEIGHT = HDG.Constants.SHOP_TRIP.MIN_HEIGHT
 
 -- ===== View ==================================================================
 
@@ -25,17 +20,19 @@ LC.window.views.shoppingList = {
     controllers = { "shopping" },
     standalone  = true,        -- HDG.Window floating frame; not in main window
     width       = "auto",      -- 4 + 480 + 4 = 488
-    height      = "auto",      -- 4 + 28 + 4 + 650 + 4 = 690
+    height      = "auto",
     columns     = { 480 },
-    rows        = { 28, 650 },
+    rows        = { 28, 500, 146 },
     dynamicRows = "shopping.windowRows",
     cells       = {
         header = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
         body   = { col = 1, row = 2, colSpan = 1, rowSpan = 1 },
+        foot   = { col = 1, row = 3, colSpan = 1, rowSpan = 1 },
     },
 }
 
 -- ===== Panels ================================================================
+
 LC.panels.shoppingHeaderPanel = {
     kind = "panel",
     cell = { shoppingList = "header" },
@@ -48,75 +45,34 @@ LC.panels.shoppingHeaderPanel = {
         },
     },
 }
-
--- Content panel: list switcher + body sections.
 LC.panels.shoppingPanel = {
     kind = "panel",
     cell = { shoppingList = "body" },
     visibleInViews = { "shoppingList" },
-    slots = {
-        header = {
-            height = 34, layout = "horizontal", gap = "md",
-            padding = { top = 0, right = "xl", bottom = 0, left = "xl" },
-            chrome = "PanelHeader",
-        },
-    },
 }
+Kit.PanelsOf("shoppingList")("shoppingFootPanel", "foot", 4)
 
 -- ===== Sections ==============================================================
 
-LC.sections["shopping.body"] = {
-    ["in"]  = "shoppingPanel",
-    layout  = "vertical",
-    padding = "lg",
-    gap     = "sm",
-    order   = 10,
-}
+Kit.Section("shopping.body", "shoppingPanel", 10, { layout = "vertical", gap = 0 })
+Kit.Section("shopping.lists", "shopping.body", 10, { layout = "horizontal", height = 42, gap = 6,
+                                                     padding = { top = 8, right = 10, bottom = 6, left = 10 } })
+Kit.Section("shopping.from",  "shopping.body", 20, { layout = "horizontal", height = 27, gap = 7,
+                                                     padding = { top = 0, right = 12, bottom = 7, left = 12 } })
+Kit.Section("shopping.trip",  "shopping.body", 30, { layout = "fill", height = "fill", chrome = "inset",
+                                                     padding = { top = 6, right = 4, bottom = 4, left = 7 } })
+-- The dark well is over the panel's own edge: a line closes what is above it and below it.
+for id, order in pairs({ tripTop = 25, tripEnd = 35 }) do
+    LC.widgets["shoppingPanel." .. id] = { tooltip = false, kind = "divider", ["in"] = "shopping.body", height = 1, order = order }
+end
 
--- Attribution banner: visible when list has meta.source or meta.attribution (external sources).
-LC.sections["shopping.attribution"] = {
-    ["in"]   = "shopping.body",
-    layout   = "horizontal",
-    height   = 28,
-    gap      = "sm",
-    order    = 10,
-    chrome   = "card",
-    -- Left inset clears the card chrome's accent stripe so "Imported from ..."
-    -- doesn't clash with it (right "sm" keeps the Open button off the edge).
-    padding  = { top = 0, right = "sm", bottom = 0, left = "md" },
-    visible  = "shopping.hasAttribution",
-}
+Kit.Overlay("shopping.foot", "shoppingFootPanel", "plaque", { padding = { top = 8, right = 10, bottom = 10, left = 10 } })
+Kit.Section("shopping.footBody", "shopping.foot",     10, { layout = "vertical", gap = 0,
+                                                            padding = { top = 8, right = 10, bottom = 9, left = 10 } })
+Kit.Section("shopping.footHead", "shopping.footBody", 10, { layout = "horizontal", height = 24, gap = 8 })
+Kit.Section("shopping.footSums", "shopping.footBody", 20, { layout = "fill", height = "fill" })
 
-LC.sections["shopping.entries"] = {
-    ["in"]   = "shopping.body",
-    layout   = "fill",
-    height   = "fill",
-    order    = 20,
-    chrome   = "inset",
-}
-
--- Item/vendor counts under the list, in a 16px rail below the content it describes:
--- up in the header they competed for width with the list controls and truncated to
--- "5 ve...".
---
--- Above the action bar, not below it: the number describes the LIST, so it
--- belongs against the list rather than adrift under a row of buttons.
-LC.sections["shopping.statusRail"] = {
-    ["in"]   = "shopping.body",
-    layout   = "horizontal",
-    height   = 16,
-    order    = 25,
-}
-
-LC.sections["shopping.actionBar"] = {
-    ["in"]   = "shopping.body",
-    layout   = "horizontal",
-    height   = 24,
-    gap      = "md",
-    order    = 30,
-}
-
--- ===== Widgets -- window chrome header =======================================
+-- ===== The title bar =========================================================
 -- Icon mirrors NAV_TREE's "Shopping" launcher glyph.
 LC.widgets["shoppingHeaderPanel.icon"] = {
     tooltip = false,
@@ -161,168 +117,80 @@ LC.widgets["shoppingHeaderPanel.close"] = {
     iconSize = 14,
 }
 
--- ===== Widgets -- content panel header slot ==================================
-
--- (No panel title: the window titlebar already reads "Shopping List", so a
---  second "Shopping" heading in the content header was redundant.)
--- (The item/vendor summary moved to shopping.statusRail below the list.)
-
--- Slack absorber. The summary used to be width="fill" and did this job; with it
--- gone the header needs an explicit spacer, or the toggle, + New and the list
--- dropdown all pack against the left edge.
-LC.widgets["shoppingPanel.headerSpacer"] = {
+-- ===== Which list ============================================================
+-- The Wishlist, then the player's lists. Dispatches SHOPPING_LIST_ACTIVATE { id = value }.
+LC.widgets["shoppingPanel.listSwitcher"] = {
     tooltip = false,
-    kind = "spacer", ["in"] = "shoppingPanel", slot = "header",
-    width = "fill", height = 14, order = 16,
+    kind = "dropdown", ["in"] = "shopping.lists", variant = "menu", font = "subheading",
+    width = "fill", height = 28, order = 10, menuWidth = 290,
+    placeholder = "locale:SHOP_NO_LIST",
+    binding  = { menu = "shopping.shownListMenuItems", current = "shopping.shownListId" },
+    dispatch = { type = "SHOPPING_LIST_ACTIVATE", payloadKey = "id" },
 }
--- Neighborhood preference: which of the two housing neighborhoods to be sent to
--- when both sell the same decor. Sits with the list controls rather than in the
--- action bar below -- that row is all one-shot verbs (Buy All, Clear, Delete),
--- and a standing preference among them invites a mis-click.
+Kit.Button("shoppingPanel.newListBtn", "shopping.lists", 20, { tooltip = false, text = "locale:SHOP_NEW_LIST", height = 28 })
+Kit.Button("shoppingPanel.importBtn",  "shopping.lists", 30, { tooltip = false, text = "locale:COMMON_IMPORT", height = 28 })
+-- Its menu: HDGR_Controller_Shopping.lua.
+Kit.Button("shoppingPanel.editListBtn", "shopping.lists", 40, { tooltip = false, text = "locale:SHOP_EDIT_LIST", height = 28, width = 92, caret = true })
+
+-- ===== Where it came from, and where to shop =================================
+
+Kit.Label("shoppingPanel.metaText", "shopping.from", 10, { role = "Text", font = "small", justifyH = "LEFT", width = "fill", height = 14,
+                                                           binding = "shopping.metaText" })
+Kit.Button("shoppingPanel.copyLinkBtn", "shopping.from", 20, { tooltip = { recipe = "ShopCopyLink" }, text = "locale:SHOP_COPY_LINK",
+                                                               font = "small", height = 20, visible = "shopping.hasUrl" })
+Kit.Button("shoppingPanel.wishAddAllBtn", "shopping.from", 30, {
+    tooltip = { recipe = "WishAddAll" }, font = "small", height = 20, visible = "shopping.showsWishlist",
+    binding = { text = "shopping.addAllText", enabled = "shopping.canAddWishes" },
+})
+-- Which of the two housing neighborhoods to be sent to when both sell the same decor.
+Kit.Label("shoppingPanel.neighborhoodTitle", "shopping.from", 40, { role = "Text", font = "small", width = "auto", height = 14,
+                                                                    text = "locale:SHOP_NBHD_TITLE" })
 LC.widgets["shoppingPanel.neighborhoodToggle"] = {
     tooltip = { recipe = "ShopNeighborhood" },
-    kind = "factionToggle", ["in"] = "shoppingPanel", slot = "header",
+    kind = "factionToggle", ["in"] = "shopping.from",
     -- height 16 = round7.png's native height (margin 7 + 2px centre + margin 7),
     -- so the capsule is drawn rather than stretched. See FACTION_CAPSULE_HEIGHT.
-    width = 26, height = 16, order = 12,
+    width = 26, height = 16, order = 50,
     binding = { current = "shopping.neighborhood" },
 }
 -- Names the side the colour is showing (see shopping.neighborhoodLabel).
 LC.widgets["shoppingPanel.neighborhoodLabel"] = {
     tooltip = { recipe = "ShopNeighborhood" },
-    kind = "label", role = "Text", ["in"] = "shoppingPanel", slot = "header",
+    kind = "label", role = "Text", ["in"] = "shopping.from",
     text = "", font = "small", justifyH = "LEFT",
-    width = 52, height = 14, order = 14,
+    width = 48, height = 14, order = 60,
     binding = "shopping.neighborhoodLabel",
 }
 
--- List switcher dropdown. Dispatches SHOPPING_LIST_ACTIVATE { id = value }.
-LC.widgets["shoppingPanel.listSwitcher"] = {
+-- ===== The trip ==============================================================
+
+LC.widgets["shoppingPanel.trip"] = {
     tooltip = false,
-    kind = "dropdown", ["in"] = "shoppingPanel", slot = "header",
-    -- height=25: WowStyle2DropdownTemplate native height; shrinking misaligns the Background atlas.
-    width = 180, height = 25, order = 20, minWidth = 140,
-    placeholder = "locale:SHOP_NO_LIST",
-    binding  = { menu = "shopping.activeListMenuItems",
-                 current = "shopping.activeListId" },
-    dispatch = { type = "SHOPPING_LIST_ACTIVATE", payloadKey = "id" },
+    kind = "scrollbox", ["in"] = "shopping.trip",
+    binding = "shopping.tripRows",
+    rowKind = "shoppingRow", zebra = false,
+    order   = 10,
 }
 
--- ===== Widgets -- attribution banner =========================================
+-- ===== The whole list ========================================================
 
-LC.widgets["shoppingPanel.attributionText"] = {
-    tooltip = false,
-    kind = "label", role = "TextStatus", ["in"] = "shopping.attribution",
-    font = "small", text = "", width = "fill", height = 14, order = 10,
-    binding = "shopping.attributionText",
-}
-LC.widgets["shoppingPanel.attributionOpenBtn"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "shopping.attribution",
-    font = "small", text = "locale:SHOP_OPEN_BTN", width = "auto", height = 20,
-    order = 20, variant = "tertiary",
-    visible = "shopping.hasUrl",
-}
-
--- ===== Widgets -- status rail ================================================
-
--- "50 items - 5 vendors". TextInfo tone + a 16px rail, matching decorPanel.count.
-LC.widgets["shoppingPanel.summary"] = {
-    tooltip = false,
-    kind = "label", role = "TextInfo", ["in"] = "shopping.statusRail",
-    text = "", font = "small", justifyH = "LEFT",
-    width = "fill", height = 14, order = 10,
-    binding = "shopping.summaryText",
-}
-
--- ===== Widgets -- entries scrollbox ==========================================
-
-LC.widgets["shoppingPanel.entries"] = {
-    tooltip = false,
-    kind = "scrollbox", ["in"] = "shopping.entries",
-    binding = "shopping.entriesByZone",
-    -- Heterogeneous row factory (wishHeader/wishItem/zone/vendor/item).
-    rowKind   = "shoppingRow",
-    spacing   = 1,
-    order     = 10,
-}
-
--- ===== Widgets -- action bar =================================================
-
--- Buy All: leftmost, primary. Enabled only at a vendor stocking the list; label
--- flips to "Cancel (n/m)" while a buy runs. Both via bindings (Task 3/5 selectors).
-LC.widgets["shoppingPanel.buyAllBtn"] = {
-    tooltip = { recipe = "BuyAll" },
-    kind = "button", ["in"] = "shopping.actionBar",
-    font = "body", text = "locale:SHOP_BUY_ALL", width = "auto", height = 22,
-    order = 5, variant = "primary",
-    binding = { text = "merchant.buyAllLabel", enabled = "merchant.buyAllEnabled" },
-}
-LC.widgets["shoppingPanel.waypointAllBtn"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "shopping.actionBar",
-    font = "body", text = "locale:SHOP_WAYPOINT_ALL", width = "auto", height = 22,
-    order = 10, variant = "tertiary",
-}
-LC.widgets["shoppingPanel.clearBtn"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "shopping.actionBar",
-    font = "body", text = "locale:COMMON_CLEAR", width = "auto", height = 22,
-    order = 20, variant = "tertiary",
-}
-LC.widgets["shoppingPanel.exportBtn"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "shopping.actionBar",
-    font = "body", text = "locale:COMMON_EXPORT", width = "auto", height = 22,
-    order = 30, variant = "tertiary",
-}
-LC.widgets["shoppingPanel.importBtn"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "shopping.actionBar",
-    font = "body", text = "locale:COMMON_IMPORT", width = "auto", height = 22,
-    order = 40, variant = "tertiary",
-}
-LC.widgets["shoppingPanel.actionBarSpacer"] = {
-    tooltip = false,
-    kind = "spacer", ["in"] = "shopping.actionBar",
-    width = "fill", height = 22, order = 45,
-}
--- Delete the active list. Hidden when only one list exists (can't delete your
--- only list -> deleting always leaves >=1, so activeShoppingListId is never "").
-LC.widgets["shoppingPanel.deleteListBtn"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "shopping.actionBar",
-    font = "body", text = "locale:COMMON_DELETE", width = "auto", height = 22,
-    order = 48, variant = "tertiary",
-    visible = "shopping.hasMultipleLists",
-}
--- + New / Rename: the list-management pair, in the header row beside the list
--- they act on, NOT the action bar (which would overflow). headerSpacer is the
--- width="fill" slack absorber, so both buttons and the dropdown (order 20) are
--- pushed right together.
---
--- Delete stays down in the action bar deliberately: it is the destructive one,
--- and it is hidden entirely at one list, so pairing it with these two would put
--- a sometimes-there button between two always-there ones.
-LC.widgets["shoppingPanel.newListBtn"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "shoppingPanel", slot = "header",
-    font = "body", text = "locale:SHOP_NEW_LIST", width = "auto", height = 22,
-    order = 18, variant = "tertiary",
-}
-LC.widgets["shoppingPanel.renameListBtn"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "shoppingPanel", slot = "header",
-    font = "body", text = "locale:SHOP_RENAME_LIST", width = "auto", height = 22,
-    order = 19, variant = "tertiary",
+Kit.Label("shoppingFootPanel.title", "shopping.footHead", 10, { role = "TextHeading", font = "subheading", width = "auto", height = 18,
+                                                                binding = "shopping.footTitle" })
+Kit.Label("shoppingFootPanel.count", "shopping.footHead", 20, { role = "Text", font = "small", justifyH = "LEFT", width = "fill", height = 14,
+                                                                binding = "shopping.footCount" })
+Kit.Button("shoppingFootPanel.waypointAllBtn", "shopping.footHead", 30, { tooltip = false, text = "locale:SHOP_WAYPOINT_ALL",
+                                                                          binding = { enabled = "shopping.hasTripVendors" } })
+LC.widgets["shoppingFootPanel.sums"] = {
+    tooltip = false, kind = "payGrid", ["in"] = "shopping.footSums", order = 10,
+    binding = { info = "shopping.footInfo" },
 }
 
 -- ===== Satellite window (HDG-ADR-025 step 5) ===============================
 -- shown = shopping.windowVisible (SHOPPING_WIDGET_TOGGLE). No position persistence; the
--- height is kept. min leaves the list about five rows.
+-- height is kept.
 LC.windows.shoppingWindow = {
     slots    = { fill = "shoppingList" },
     shown    = "shopping.windowVisible",
     position = { default = { x = 250, y = -180 }, movable = true },
-    resize   = { binding = "shopping.listHeight", setAction = "SHOPPING_SET_LIST_HEIGHT", min = 260 },
+    resize   = { binding = "shopping.listHeight", setAction = "SHOPPING_SET_LIST_HEIGHT", min = MIN_HEIGHT },
 }

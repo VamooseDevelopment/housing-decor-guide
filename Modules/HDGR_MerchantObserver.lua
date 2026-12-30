@@ -296,6 +296,7 @@ end
 -- and an item moving from bags into storage nets out rather than counting twice.
 -- A claim that never lands lapses after MERCHANT_PURCHASE_CREDIT_SECS.
 MO._pending = MO._pending or {}   -- exception(false-positive): idempotent module-load init; itemID -> claim
+MO._creditedAt = MO._creditedAt or {}   -- exception(false-positive): idempotent module-load init; itemID -> when a sale of it was last credited
 
 -- Decor-storage count, or nil when there is none to watch: not decor, or the
 -- catalog is still cold. A nil baseline switches the storage side off for that
@@ -339,6 +340,7 @@ function MO:_CreditLanded()
         local fresh = _landed(itemID, claim) - claim.credited
         if fresh > 0 then
             claim.credited = claim.credited + fresh
+            self._creditedAt[itemID] = now
             HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.SHOPPING_ITEM_PURCHASED,
                 payload = { itemID = itemID, qty = fresh } })
         end
@@ -346,6 +348,31 @@ function MO:_CreditLanded()
             self._pending[itemID] = nil
         end
     end
+end
+
+-- What the bags may be showing because it was bought: the sales still on their way, and the
+-- ones credited a moment ago. Decor on its way to the chest shows in the bags too, and the
+-- chest's count can credit and close the sale before that copy's bag update comes: with only
+-- the open claims named, one purchase came off the list twice (review 2026-12-30).
+local function _bought(self)
+    local names, now = {}, GetTime()
+    for itemID in pairs(self._pending) do names[itemID] = true end
+    for itemID, at in pairs(self._creditedAt) do
+        if now - at > HDG.Constants.MERCHANT_SETTLE_SECS then
+            self._creditedAt[itemID] = nil
+        else
+            names[itemID] = true
+        end
+    end
+    return names
+end
+
+-- What is bought is credited here, and everything else that reached the bags by
+-- HDG.ListArrivals. The names are taken last: a sale credited just now is among them.
+function MO:OnBagUpdate()
+    HDG.BuyQueue:_Recount("BAG_UPDATE")
+    self:_CreditLanded()
+    HDG.ListArrivals:Credit(_bought(self))
 end
 
 -- A vendor opening re-arms the quantity picker after it was X'd away at the last
@@ -398,7 +425,7 @@ HDG.Modules:Declare({
     OnMerchantShow   = function(self) MO:OnMerchantShow() end,
     OnMerchantUpdate = function(self) MO:OnMerchantUpdate() end,
     OnMerchantClosed = function(self) MO:OnMerchantClosed() end,
-    OnBagUpdate      = function(self) HDG.BuyQueue:_Recount("BAG_UPDATE"); MO:_CreditLanded() end,
+    OnBagUpdate      = function(self) MO:OnBagUpdate() end,
     OnWalletChanged  = function(self) MO:RefreshWallet() end,
     onEnable = function(self)
         -- A post-hook: it runs after the buy call and never touches its arguments,

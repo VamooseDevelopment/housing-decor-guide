@@ -1,677 +1,526 @@
 -- HDG.RecipeSourcesController
 -- ============================================================================
--- Recipe Sources tab: Wire() for the list panel's controls, and two row factories
--- (selectors shape every row in HDGR_Selectors_RecipeSources.lua; these paint
--- through Theme / Palette and wire clicks off the row's own envelope):
---   recipeSourcesListRow   -- profHeader / recipe (By Recipe), expHeader / teacher (By Teacher)
---   recipeSourcesDetailRow -- the detail's flattened cards: info, section, reagents,
---                             cardHead, line, place, teach, blank, send (Auctionator)
--- Click and tooltip handlers are module-level and read what the paint stamped on
--- the frame (row._ed, button._place ...): rows repaint on every scroll, and a
--- closure per paint was garbage each time.
+-- Recipe Sources: the filters, the two lists, a recipe's page and a teacher's.
+-- Refresh picks the first of the list when what is picked falls outside it;
+-- _autoSelectPending guards re-entrancy across flush cycles, as in Shop by Vendor.
+-- Click and tooltip handlers are module-level and read what the paint stamped on the
+-- frame (row._ed, cell._ed): rows repaint on every scroll, and a closure per paint was
+-- garbage each time.
 
 HDG = HDG or {}
 HDG.RecipeSourcesController = HDG.RecipeSourcesController or {}
 
 local Controller = HDG.RecipeSourcesController
 local CH = HDG.ControllerHelpers
+local P  = HDG.Constants.RECIPE_STAGE
+local Pictures = HDG.DecorStageController.Pictures
 local VIEW = "recipeSources"
 
-local function L(key) return HDG.Locale:Get(key) end
+local function _text(key) return HDG.Locale:Get(key) end
+local function _read(selector) return HDG.Selectors:Call(selector, HDG.Store:GetState(), {}) end
+local function _dispatch(name, payload) CH.Mechanics.DispatchNamed(name, payload) end
 
--- ===== Shared paint ========================================================
+local _autoSelectPending = false   -- set before an auto-pick; cleared on the next Refresh
 
--- Source kind -> its Palette swatch (Constants.SOURCE_TYPE_COLOR names).
-local KIND_TOKEN = {
-    vendor = "VENDOR", trainer = "PROFESSION", drop = "DROP", quest = "QUEST",
-    discovery = "LEARNED", treasure = "TREASURE", event = "EVENT", fishing = "GATHERING",
-    auction = "GOLD_ONLY", profession = "CRAFTED", none = "UNKNOWN",
+-- ===== Picking ================================================================
+
+local function _pickRecipe(itemID) _dispatch("RS_SELECT", { viewMode = "recipe", itemID = itemID }) end
+local function _pickTeacher(key) _dispatch("RS_SELECT", { viewMode = "teacher", teacherKey = key }) end
+
+-- ===== Shared by the rows =====================================================
+
+local SIDE_SIZE = 15
+local SIDE_ATLAS = {   -- none for a teacher of both
+    A = "communities-create-button-wow-alliance",
+    H = "communities-create-button-wow-horde",
 }
-
-local function _chipText(kind, label)
-    return HDG.Palette:ColorCode("source." .. KIND_TOKEN[kind]) .. "[" .. label .. "]|r"
+local function _makeSide(row)
+    row._sideTex = row:CreateTexture(nil, "ARTWORK", nil, 2)   -- over the row's gloss
+    row._sideTex:SetSize(SIDE_SIZE, SIDE_SIZE)
+end
+local function _paintSide(row, side)
+    local atlas = SIDE_ATLAS[side or "N"]   -- exception(optional): a drop stands on no side
+    row._sideTex:SetShown(atlas ~= nil)
+    if atlas then row._sideTex:SetAtlas(atlas) end
+    return atlas ~= nil
 end
 
--- Learned state -> its Theme text state. An alt's state names the alts, each in its class
--- color; every piece is closed on its own, so no color code nests inside another.
-local KNOWN = { you = "known_self", alt = "known_alt", none = "error" }
-local function _altWord(text) return HDG.Theme:StateLabel(KNOWN.alt, text) end
-
--- A row's state: "Known" / "Not learned", or the first alt and how many more ("Ann +1").
-local function _knownText(ed, text)
-    if not ed.alts then return HDG.Theme:StateLabel(KNOWN[ed.known], text) end
-    local first = HDG.Theme:ClassName(ed.alts[1].name, ed.alts[1].classFile)
-    if #ed.alts == 1 then return first end
-    return first .. " " .. _altWord(L("RS_KNOWN_ALT_MORE"):format(#ed.alts - 1))
+-- As wide as its words, up to `cap`: what is beside it takes the rest.
+local function _fitText(fs, text, cap)
+    fs:SetText(text)
+    fs:SetWidth(math.min(cap, math.ceil(fs:GetUnboundedStringWidth()) + 1))
 end
 
--- The detail's state line: "Known by Ann, Bob" when alts know it.
-local function _knownLine(ed)
-    if ed.known ~= "alt" then return HDG.Theme:StateLabel(KNOWN[ed.known], ed.stateText) end
-    local names = {}
-    for i, a in ipairs(ed.alts) do names[i] = HDG.Theme:ClassName(a.name, a.classFile) end
-    return _altWord(L("RS_STATE_ALT")) .. " " .. table.concat(names, _altWord(", "))
-end
+-- ===== The lists' rows ========================================================
+-- A profession or a zone over its recipes or teachers.
 
--- A line's tone -> its color code (Theme for state colors, Palette for source swatches).
-local TONE = {
-    text  = function() return HDG.Theme:ColorCode("text.primary") end,
-    dim   = function() return HDG.Theme:ColorCode("text.dim") end,
-    met   = function() return HDG.Theme:GetTextStateColorToken("collected") end,
-    miss  = function() return HDG.Theme:ColorCode("semantic.error") end,
-    rep   = function() return HDG.Palette:ColorCode("source.REP") end,
-    quest = function() return HDG.Palette:ColorCode("source.QUEST") end,
-}
-
--- A line naming characters (the selector's `parts`): strings in the tone's color, each
--- character in its class color, every piece closed on its own.
-local function _partsText(parts, tone)
-    local out = {}
-    for i, p in ipairs(parts) do
-        out[i] = type(p) == "string" and (TONE[tone]() .. p .. "|r") or HDG.Theme:ClassName(p.name, p.classFile)
-    end
-    return table.concat(out)
-end
-
--- Faction badge: the side's letter or word in its brand color (Palette faction.*), and
--- for both sides "A/H" with each letter in its own color and the slash dim.
-local SIDE_TOKEN = { A = "faction.Alliance", H = "faction.Horde" }
-local SIDE_LONG  = { A = "RS_SIDE_ALLIANCE", H = "RS_SIDE_HORDE" }
-local function _sideText(side, short)
-    return HDG.Palette:ColorCode(SIDE_TOKEN[side]) .. (short and side or L(SIDE_LONG[side])) .. "|r"
-end
-
-local function _paintBadge(fs, side, short)
-    if not side then return end   -- exception(optional): drops and the like stand on no side
-    HDG.Theme:Register(fs, "TextDim")
-    if side == "N" then
-        fs:SetText(_sideText("A", true) .. "/" .. _sideText("H", true))
-        return
-    end
-    fs:SetText(_sideText(side, short))
-end
-
-local function _resetTexts(row, keys)
-    for _, k in ipairs(keys) do
-        local fs = row[k]
-        fs:SetText("")
-        fs:ClearAllPoints()
-        fs:SetWidth(0)
-        fs:SetWordWrap(false)
-        fs:SetJustifyV("MIDDLE")
-    end
-end
-
--- ===== Waypoint / Map on a place ===========================================
--- The place is stamped on the buttons; VendorNavTip names it, or says why the
--- buttons are greyed (no location yet).
-
-local function _onWaypoint(self)
-    local p = self._place
-    HDG.Waypoints:Set(p.mapID, p.x, p.y, p.name, p.side)
-end
-local function _onShowOnMap(self)
-    local p = self._place
-    HDG.Waypoints:ShowOnMap(p.mapID, p.x, p.y, p.name)
-end
-local function _wayTip(self) return HDG.TooltipRecipes.VendorNavTip(self._place, "VENDOR_WAY_TIP") end
-local function _mapTip(self) return HDG.TooltipRecipes.VendorNavTip(self._place, "VENDOR_MAP_TIP") end
-
-local function _placeButton(b, p, label, width, onClick, tip)
-    b._place = p
-    b:SetSize(width, 18)
-    b:SetText(L(label))
-    HDG.UI.SetEnabledLook(b, p.mappable)
-    HDG.TooltipEngine:Attach(b, tip)
-    b:SetScript("OnClick", onClick)
-    b:Show()
-end
-
-local function _wirePlaceButtons(row, p)
-    _placeButton(row._btnB, p, "RS_MAP", 36, _onShowOnMap, _mapTip)
-    row._btnB:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    _placeButton(row._btnA, p, "RS_WAYPOINT", 62, _onWaypoint, _wayTip)
-    row._btnA:SetPoint("RIGHT", row._btnB, "LEFT", -4, 0)
-end
-
--- ===== List rows ===========================================================
-
-local LIST_HEIGHT = { profHeader = 24, expHeader = 24, recipe = 34, teacher = 34 }
-local TEACHER_EXTRA_HEIGHT = 48   -- a trainer with alts needing training gets a third line
-local LIST_TEXTS = { "_caret", "_name", "_state", "_badge", "_chip", "_where", "_cost", "_extra" }
-
-local function _listRowHeight(_index, ed)
-    if ed.kind == "teacher" and ed.extra then return TEACHER_EXTRA_HEIGHT end
-    return LIST_HEIGHT[ed.kind]
-end
+local PIN = "Interface\\AddOns\\HousingDecorGuide\\textures\\hdg_vendorpin.tga"
 
 local function _layoutListRow(row)
-    row._icon  = HDG.UI.MakeCellIcon(row, 16)
-    row._caret = HDG.UI.RowText(row, "small", "TextDim", "LEFT")
-    row._name  = HDG.UI.RowText(row, "body", "Text", "LEFT")
-    row._state = HDG.UI.RowText(row, "caption", "Text", "RIGHT")
-    row._badge = HDG.UI.RowText(row, "caption", "TextDim", "LEFT")
-    row._chip  = HDG.UI.RowText(row, "caption", "Text", "LEFT")
-    row._where = HDG.UI.RowText(row, "caption", "TextDim", "LEFT")
-    row._cost  = HDG.UI.RowText(row, "caption", "Text", "RIGHT")
-    row._extra = HDG.UI.RowText(row, "caption", "TextDim", "LEFT")
+    row._nameFs = HDG.UI.RowText(row, "body", "Text", "LEFT")
+    row._howFs  = HDG.UI.RowText(row, "small", "Text", "RIGHT")
+    row._howFs:SetPoint("RIGHT", -8, 0)
+    row._foldFs = HDG.UI.RowText(row, "body", "TextStatus", "LEFT")
+    row._foldFs:SetPoint("LEFT", 6, 0)
+    row._iconTex = row:CreateTexture(nil, "ARTWORK", nil, 2)   -- over the row's gloss
+    row._iconTex:SetSize(18, 18)
+    row._iconTex:SetPoint("LEFT", 20, 0)
+    row._barTex = HDG.UI.FootBar(row, 1)
+    _makeSide(row)
 end
 
-local function _resetListRow(row)
-    _resetTexts(row, LIST_TEXTS)
-    row._icon:Hide()
-    row._icon:ClearAllPoints()
-    row._ed = nil
+-- A profession's icon, or the pin that marks the zone the player stands in.
+local function _paintHeadIcon(row, ed)
+    row._iconTex:SetShown(ed.atlas ~= nil or ed.isHere == true)
+    if ed.atlas then row._iconTex:SetAtlas(ed.atlas) elseif ed.isHere then
+        row._iconTex:SetTexture(PIN)
+        row._iconTex:SetTexCoord(0, 1, 0, 1)
+    end
+    return row._iconTex:IsShown()
 end
 
-local function _paintGroupHeader(row, ed, title, count)
+local function _paintHeader(row, ed)
     HDG.Theme:Register(row, "RowChrome", { header = true })
-    row._caret:SetPoint("LEFT", row, "LEFT", 6, 0)
-    row._caret:SetText(HDG.UI.CollapsePrefix(ed.collapsed))
-    row._state:SetPoint("RIGHT", row, "RIGHT", -8, 0)
-    row._state:SetText(HDG.Theme:ColorCode("text.dim") .. count .. "|r")
-    row._name:SetText(title)
+    row._foldFs:SetText(HDG.UI.CollapsePrefix(ed.collapsed))
+    row._nameFs:SetPoint("LEFT", _paintHeadIcon(row, ed) and 43 or 20, 0)
+    row._nameFs:SetText(HDG.Theme:ColorCode("semantic.accent") .. ed.label .. "|r")
+    HDG.UI.PaintFootBar(row._barTex, ed.part, HDG.Constants.DECOR_STAGE.LIST_WIDTH - 32, ed.part == 1)
 end
 
-local function _paintProfHeader(row, ed)
-    _paintGroupHeader(row, ed, HDG.Theme:ColorCode("semantic.accent") .. ed.profession .. "|r",
-        L("RS_GROUP_COUNT"):format(ed.shown, ed.known, ed.total))
-    row._icon:SetPoint("LEFT", row._caret, "RIGHT", 4, 0)
-    HDG.UI.PaintIcon(row._icon, ed.atlas, nil, HDG.Constants.PLACEHOLDER_ICON)
-    row._icon:Show()
-    row._name:SetPoint("LEFT", row._icon, "RIGHT", 6, 0)
+-- "You", an alt in the class colour, or how it is learned.
+local function _howText(ed)
+    return ed.alt and HDG.Theme:ClassName(ed.alt.name, ed.alt.classFile) or ed.how
 end
 
-local function _paintExpHeader(row, ed)
-    local color = ed.color or HDG.Theme:ColorCode("semantic.accent")   -- exception(optional): the drops group has no expansion color
-    _paintGroupHeader(row, ed, color .. ed.label .. "|r", ed.count)
-    row._name:SetPoint("LEFT", row._caret, "RIGHT", 4, 0)
+local function _paintEntry(row, ed)
+    row._foldFs:SetText("")
+    row._iconTex:Hide()
+    row._barTex:Hide()
+    row._nameFs:SetPoint("LEFT", 12, 0)
+    row._nameFs:SetText(HDG.Theme:CollectionLabel(ed.isKnown, ed.name))
 end
 
--- Line 1: name ... state; line 2: chip, where ... cost.
-local function _anchorLines(row)
-    row._state:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -4)
-    row._chip:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -19)
-    row._cost:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -19)
-    row._where:SetPoint("TOPLEFT", row._chip, "TOPRIGHT", 6, 0)
-    row._where:SetPoint("TOPRIGHT", row._cost, "TOPLEFT", -6, 0)
+local function _paintListRow(row, ed)
+    row._nameFs:ClearAllPoints()
+    local isHeader = ed.kind == "header"
+    if isHeader then _paintHeader(row, ed) else _paintEntry(row, ed) end
+    _fitText(row._howFs, isHeader and ed.count or _howText(ed), P.HOW_WIDTH)
+    local hasSide = _paintSide(row, ed.side)
+    row._sideTex:SetPoint("RIGHT", row._howFs, "LEFT", -5, 0)
+    row._nameFs:SetPoint("RIGHT", hasSide and row._sideTex or row._howFs, "LEFT", -6, 0)
+    row._nameFs:SetWordWrap(false)
 end
 
-local function _paintRecipe(row, ed)
-    HDG.UI.PaintRowChrome(row, ed.selected)
-    _anchorLines(row)
-    row._name:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -4)
-    row._name:SetPoint("TOPRIGHT", row._state, "TOPLEFT", -6, 0)
-    row._name:SetText(ed.name)
-    row._state:SetText(_knownText(ed, ed.stateShort))
-    row._chip:SetText(_chipText(ed.chipKind, ed.chipLabel))
-    row._where:SetText(ed.where)
-    row._cost:SetText(ed.cost)
+local LIST_CLICK = {
+    header  = function(ed) _dispatch("RS_TOGGLE_GROUP", { key = ed.key }) end,
+    recipe  = function(ed) if not HDG.UI.LinkedOnShift(ed.itemID) then _pickRecipe(ed.itemID) end end,
+    teacher = function(ed) _pickTeacher(ed.teacherKey) end,
+}
+local function _onListRowClick(self) LIST_CLICK[self._ed.kind](self._ed) end
+
+-- Every alt who knows it, when the row has room for the first alone.
+local function _whoTip(ed)
+    local names = {}
+    for i, alt in ipairs(ed.alts) do names[i] = HDG.Theme:ClassName(alt.name, alt.classFile) end
+    return { title = ed.name, body = _text("RS_STATE_ALT") .. " " .. table.concat(names, ", "), anchor = "ANCHOR_RIGHT" }
 end
 
--- A trainer listed for a skill line alone teaches no decor recipe: nothing to learn or
--- to have learned, so no state.
-local function _teacherState(ed)
-    if ed.skillOnly then return "" end
-    if ed.toLearn > 0 then return HDG.Theme:StateLabel("error", L("RS_TO_LEARN"):format(ed.toLearn)) end
-    return HDG.Theme:StateLabel("known_self", L("RS_ALL_LEARNED"))
-end
-
-local function _teacherWhere(ed)
-    if not ed.missing then return ed.zone end
-    return ed.zone .. "  " .. HDG.Theme:StateLabel("error", L("RS_NO_LOCATION_SHORT"))
-end
-
-local function _paintTeacher(row, ed)
-    HDG.UI.PaintRowChrome(row, ed.selected)
-    _anchorLines(row)
-    row._name:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -4)
-    row._badge:SetPoint("LEFT", row._name, "RIGHT", 6, 0)
-    row._name:SetText(ed.who)
-    _paintBadge(row._badge, ed.side, false)
-    row._state:SetText(_teacherState(ed))
-    row._chip:SetText(_chipText(ed.chipKind, ed.chipLabel))
-    row._where:SetText(_teacherWhere(ed))
-    row._cost:SetText(ed.teachesText)
-    if not ed.extra then return end
-    row._extra:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -33)
-    row._extra:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -33)
-    row._extra:SetText(_partsText(ed.extraParts, "dim"))
-end
-
-local function _toggleGroup(ed)
-    HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.RS_TOGGLE_GROUP, payload = { key = ed.key } })
-end
-local function _selectRecipe(ed)
-    -- Shift-click links the crafted decor in chat, as the other item lists do.
-    if IsShiftKeyDown() then HDG.UI.LinkItem(ed.itemID) return end
-    CH.Mechanics.SetUITransientView(VIEW, "selectedItemID", ed.itemID)
-end
-local function _selectTeacher(ed)
-    CH.Mechanics.SetUITransientView(VIEW, "selectedTeacherKey", ed.key)
-end
-
-local LIST_PAINT = { profHeader = _paintProfHeader, expHeader = _paintExpHeader,
-                     recipe = _paintRecipe, teacher = _paintTeacher }
-local LIST_CLICK = { profHeader = _toggleGroup, expHeader = _toggleGroup,
-                     recipe = _selectRecipe, teacher = _selectTeacher }
-
-local function _onListRowClick(self)
-    LIST_CLICK[self._ed.kind](self._ed)
+-- Who knows it, the whole of a name the row had to cut, and what the pin means.
+local function _listRowTip(self)
+    local ed = self._ed
+    if ed.isHere then return { title = ed.label, body = _text("RS_YOU_ARE_HERE"), anchor = "ANCHOR_RIGHT" } end
+    if ed.alts then return _whoTip(ed) end
+    if ed.kind == "header" or not self._nameFs:IsTruncated() then return nil end   -- exception(nullable): the row says it all
+    return { title = ed.name, anchor = "ANCHOR_RIGHT" }
 end
 
 local function _wireListRow(row, ed)
     row._ed = ed
-    row:RegisterForClicks("LeftButtonUp")
     row:SetScript("OnClick", _onListRowClick)
+    HDG.TooltipEngine:Attach(row, _listRowTip)
 end
 
-local function _listRowFactory(_template)
-    return {
-        Configure = function(row, ed)
-            HDG.UI:RowFirstPaint(row, "_rsListLaidOut", _layoutListRow)
-            _resetListRow(row)
-            LIST_PAINT[ed.kind](row, ed)
-            row:SetHeight(_listRowHeight(nil, ed))
-            _wireListRow(row, ed)
-        end,
-        Reset = function(row)
-            row:SetScript("OnClick", nil)
-            _resetListRow(row)
-        end,
-    }
-end
+local function _listRowHeight(_index, ed) return ed.kind == "header" and P.HEADER or P.ROW end
+
+local function _clearRowEd(row) row._ed = nil end   -- a pooled row keeps no envelope once released
 
 HDG.Rows:Register("recipeSourcesListRow", {
     font    = "body",
     height  = _listRowHeight,
-    factory = _listRowFactory,
-    key     = function(ed)
-        if ed.kind == "recipe" then return "r:" .. ed.itemID end
-        return ed.key   -- headers "P:"/"T:", teachers "npc:"/"at:"
-    end,
-})
-
--- ===== Detail rows =========================================================
-
-local DETAIL_HEIGHT = { info = 62, section = 24, reagents = 40, cardHead = 26, place = 24, teach = 36, blank = 60, send = 26 }
-local LINE_HEIGHT, LINE_PAD = 14, 6
-local DETAIL_TEXTS = { "_chip", "_badge", "_main", "_sub", "_third", "_right", "_main2", "_sub2" }
-local INFO_ICON, REAGENT_ICON, TEACH_ICON = 52, 30, 18   -- the info icon fills the 62px info row
-local INFO_BUTTON_W, CART_BUTTON_W = 100, 130
-local REAGENT_COL2_X = 222   -- the second reagent column, half the detail list's width
-local REAGENT_NAME_W = 180
-
-local function _detailRowHeight(_index, ed)
-    if ed.kind == "line" then return LINE_PAD + LINE_HEIGHT * ed.lines end
-    return DETAIL_HEIGHT[ed.kind]
-end
-
-local function _layoutDetailRow(row)
-    row._icon  = HDG.UI.MakeCellIcon(row, INFO_ICON)
-    row._icon2 = HDG.UI.MakeCellIcon(row, REAGENT_ICON)
-    row._chip  = HDG.UI.RowText(row, "caption", "Text", "LEFT")
-    row._badge = HDG.UI.RowText(row, "caption", "TextDim", "LEFT")
-    row._main  = HDG.UI.RowText(row, "body", "Text", "LEFT")
-    row._sub   = HDG.UI.RowText(row, "caption", "TextDim", "LEFT")
-    row._third = HDG.UI.RowText(row, "caption", "Text", "LEFT")
-    row._right = HDG.UI.RowText(row, "caption", "Text", "RIGHT")
-    row._main2 = HDG.UI.RowText(row, "body", "Text", "LEFT")
-    row._sub2  = HDG.UI.RowText(row, "caption", "TextDim", "LEFT")
-    row._btnA  = HDG.UI.RowButton(row, "")
-    row._btnB  = HDG.UI.RowButton(row, "")
-    row._btnC  = HDG.UI.RowButton(row, "")   -- the send row's third button
-end
-
-local function _resetButton(b)
-    b:Hide()
-    b:ClearAllPoints()
-    b:SetScript("OnClick", nil)
-    HDG.UI.SetEnabledLook(b, true)
-end
-
-local function _resetDetailRow(row)
-    _resetTexts(row, DETAIL_TEXTS)
-    HDG.UI.applyFontRole(row._main, "body")
-    row._main:SetJustifyH("LEFT")   -- the blank row centres it
-    row._icon:Hide()
-    row._icon:ClearAllPoints()
-    row._icon2:Hide()
-    row._icon2:ClearAllPoints()
-    _resetButton(row._btnA)
-    _resetButton(row._btnB)
-    _resetButton(row._btnC)
-    row:SetAlpha(1)
-    row._ed = nil
-end
-
-local function _showIcon(tex, size, atlas, texture)
-    tex:SetSize(size, size)
-    HDG.UI.PaintIcon(tex, atlas, texture, HDG.Constants.PLACEHOLDER_ICON)
-    if not atlas then tex:SetTexCoord(unpack(HDG.Constants.ICON_CROP)) end
-    tex:Show()
-end
-
--- ----- info -----
-
-local OPEN_TIP, WOWHEAD_TIP, CART_TIP = { recipe = "RsOpenInRecipes" }, { recipe = "WowheadLink" }, { recipe = "RecipesAddAllToAH" }
-
-local function _onOpenInRecipes(self) CH.Mechanics.JumpToRecipe(self._itemID) end
-local function _onWowhead(self)
-    ---@diagnostic disable-next-line: undefined-field
-    HDG.UI:UrlCopyPopup():ShowAt(self, self._url)   -- the popup frame carries ShowAt (Components.lua)
-end
-
-local function _wireInfoButtons(row, ed)
-    local open, wowhead = row._btnA, row._btnB
-    open._itemID, wowhead._url = ed.itemID, ed.wowheadUrl
-    open:SetSize(INFO_BUTTON_W, 18)
-    open:SetPoint("TOPRIGHT", row, "TOPRIGHT", -4, -4)
-    open:SetText(L("RS_OPEN_IN_RECIPES"))
-    open:SetScript("OnClick", _onOpenInRecipes)
-    HDG.TooltipEngine:Attach(open, OPEN_TIP)
-    wowhead:SetSize(INFO_BUTTON_W, 18)
-    wowhead:SetPoint("TOPRIGHT", open, "BOTTOMRIGHT", 0, -4)
-    wowhead:SetText(L("RS_WOWHEAD"))
-    wowhead:SetScript("OnClick", _onWowhead)
-    HDG.TooltipEngine:Attach(wowhead, WOWHEAD_TIP)
-    open:Show()
-    wowhead:Show()
-end
-
-local function _paintInfo(row, ed)
-    HDG.UI.PaintRowChrome(row, false)
-    row._icon:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -5)
-    _showIcon(row._icon, INFO_ICON, nil, ed.icon)
-    _wireInfoButtons(row, ed)
-    HDG.UI.applyFontRole(row._main, "subheading")
-    row._main:SetPoint("TOPLEFT", row._icon, "TOPRIGHT", 8, 0)
-    row._main:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(INFO_BUTTON_W + 12), -4)
-    row._sub:SetPoint("TOPLEFT", row._main, "BOTTOMLEFT", 0, -3)
-    row._sub:SetPoint("TOPRIGHT", row._main, "BOTTOMRIGHT", 0, -3)
-    row._third:SetPoint("TOPLEFT", row._sub, "BOTTOMLEFT", 0, -3)
-    row._main:SetText(ed.name)
-    row._sub:SetText(ed.meta)
-    row._third:SetText(_knownLine(ed))
-end
-
--- ----- section -----
-
-local function _onAddMissing(self)
-    local n, present = HDG.UI.SendReagentsToAuctionator("HDG Recipe Sources", self._missing)
-    if not present then return HDG.Log:Info("queue", L("RS_AUCTIONATOR_MISSING")) end
-    if n == 0 then return HDG.Log:Info("queue", L("RS_AUCTIONATOR_NONE")) end
-    HDG.Log:Info("queue", L("RS_AUCTIONATOR_SENT"):format(n))
-end
-
-local function _wireCartButton(row, missing)
-    local b = row._btnA
-    b._missing = missing
-    b:SetSize(CART_BUTTON_W, 18)
-    b:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    b:SetText(L("RS_SEND_TO_AUCTIONATOR"))
-    b:SetScript("OnClick", _onAddMissing)
-    HDG.TooltipEngine:Attach(b, CART_TIP)
-    b:Show()
-end
-
-local function _paintSection(row, ed)
-    HDG.Theme:Register(row, "RowChrome", { header = true })
-    row._main:SetPoint("LEFT", row, "LEFT", 6, 0)
-    row._main:SetText(HDG.Theme:ColorCode("semantic.accent") .. ed.label .. "|r")
-    row._sub:SetPoint("LEFT", row._main, "RIGHT", 8, 0)
-    row._sub:SetText(ed.count)
-    if ed.missing and #ed.missing > 0 then _wireCartButton(row, ed.missing) end   -- exception(optional): only the reagents header carries a missing list
-end
-
--- ----- reagents -----
-
-local function _paintReagentCell(row, icon, qty, name, cell, x)
-    icon:SetPoint("LEFT", row, "LEFT", x, 0)
-    _showIcon(icon, REAGENT_ICON, nil, cell.icon)
-    local count = cell.have .. "/" .. cell.need
-    qty:SetPoint("TOPLEFT", icon, "TOPRIGHT", 6, -1)
-    qty:SetText(cell.short and HDG.Theme:StateLabel("error", count) or count)   -- red when short
-    name:SetPoint("TOPLEFT", qty, "BOTTOMLEFT", 0, -2)
-    name:SetWidth(REAGENT_NAME_W)
-    name:SetText(cell.name)
-end
-
-local function _paintReagents(row, ed)
-    HDG.UI.PaintRowChrome(row, false)
-    _paintReagentCell(row, row._icon, row._main, row._sub, ed.a, 4)
-    if ed.b then _paintReagentCell(row, row._icon2, row._main2, row._sub2, ed.b, REAGENT_COL2_X) end   -- exception(optional): an odd reagent count leaves the last row half full
-end
-
--- ----- card head, line, place -----
-
-local function _paintCardHead(row, ed)
-    HDG.UI.PaintRowChrome(row, false)
-    row._chip:SetPoint("LEFT", row, "LEFT", 6, 0)
-    row._chip:SetText(_chipText(ed.chipKind, ed.chipLabel))
-    row._main:SetPoint("LEFT", row._chip, "RIGHT", 6, 0)
-    row._main:SetText(ed.title)
-    if ed.place then
-        row._badge:SetPoint("LEFT", row._main, "RIGHT", 6, 0)
-        _paintBadge(row._badge, ed.side, false)
-        _wirePlaceButtons(row, ed.place)
-        return
-    end
-    row._right:SetPoint("RIGHT", row, "RIGHT", -6, 0)
-    row._right:SetText(ed.cost)
-    row._main:SetPoint("RIGHT", row._right, "LEFT", -8, 0)
-end
-
-local function _paintLine(row, ed)
-    HDG.UI.PaintRowChrome(row, false)
-    local fs = row._sub
-    fs:SetPoint("TOPLEFT", row, "TOPLEFT", 16, -3)
-    fs:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, -3)
-    fs:SetWordWrap(true)
-    fs:SetJustifyV("TOP")
-    if ed.parts then fs:SetText(_partsText(ed.parts, ed.tone)) return end   -- exception(optional): only lines naming characters carry parts
-    fs:SetText(TONE[ed.tone]() .. ed.text .. "|r")
-end
-
-local function _placeText(ed)
-    if not ed.missing then return ed.detail end
-    return ed.detail .. "  " .. HDG.Theme:StateLabel("error", L("RS_NO_LOCATION_SHORT"))
-end
-
-local function _paintPlace(row, ed)
-    HDG.UI.PaintRowChrome(row, false)
-    _wirePlaceButtons(row, ed)
-    row._badge:SetPoint("LEFT", row, "LEFT", 16, 0)
-    _paintBadge(row._badge, ed.side, true)
-    row._main:SetPoint("LEFT", row._badge, "RIGHT", 6, 0)
-    row._main:SetText(ed.name)
-    row._sub:SetPoint("LEFT", row._main, "RIGHT", 8, 0)
-    row._sub:SetPoint("RIGHT", row._btnA, "LEFT", -6, 0)
-    row._sub:SetText(_placeText(ed))
-end
-
--- ----- teach, blank -----
-
-local function _onTeachClick(self)
-    CH.Mechanics.SetUITransientView(VIEW, "viewMode", "recipe")
-    CH.Mechanics.SetUITransientView(VIEW, "selectedItemID", self._ed.itemID)
-end
-
-local function _paintTeach(row, ed)
-    HDG.UI.PaintRowChrome(row, false)
-    row._icon:SetPoint("LEFT", row, "LEFT", 4, 0)
-    _showIcon(row._icon, TEACH_ICON, ed.atlas, nil)
-    row._right:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, -4)
-    row._right:SetText(_knownText(ed, ed.stateShort))
-    row._main:SetPoint("TOPLEFT", row, "TOPLEFT", 28, -4)
-    row._main:SetPoint("TOPRIGHT", row._right, "TOPLEFT", -6, 0)
-    row._main:SetText(ed.name)
-    row._third:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, -20)
-    row._third:SetText(ed.cost)
-    row._sub:SetPoint("TOPLEFT", row, "TOPLEFT", 28, -20)
-    row._sub:SetPoint("TOPRIGHT", row._third, "TOPLEFT", -6, 0)
-    row._sub:SetText(ed.line2)
-    row._ed = ed
-    row:RegisterForClicks("LeftButtonUp")
-    row:SetScript("OnClick", _onTeachClick)
-end
-
-local function _paintBlank(row, ed)
-    HDG.UI.PaintRowChrome(row, false)
-    row._main:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -20)
-    row._main:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -20)
-    row._main:SetJustifyH("CENTER")
-    row._main:SetText(HDG.Theme:ColorCode("text.dim") .. ed.text .. "|r")
-end
-
--- ----- send to Auctionator -----
--- The Auction House's detail: one button per list (selector: _sendRow), right-aligned in
--- the selector's order. A button at 0 stays, in the disabled look; its tooltip says why.
-
-local SEND_BUTTON_W = { none = 96, mine = 108, all = 60 }
-local SEND_LIST = "HDG Recipes"
-
-local function _onSend(self)
-    local scope = self._scope
-    local n, present = HDG.UI.SendReagentsToAuctionator(SEND_LIST, scope.items)
-    if not present then return HDG.Log:Info("queue", L("RS_AUCTIONATOR_MISSING")) end
-    if n > 0 then HDG.Log:Info("queue", L("RS_SEND_SENT"):format(n)) end
-    if scope.loading > 0 then HDG.Log:Info("queue", L("RS_SEND_LOADING"):format(scope.loading)) end
-end
-
-local function _sendTip(self)
-    return { title = self._title, body = self._scope.tipBody, anchor = "ANCHOR_TOP" }
-end
-
-local function _wireSendButton(b, scope, title)
-    b._scope, b._title = scope, title
-    b:SetSize(SEND_BUTTON_W[scope.key], 18)
-    b:SetText(scope.text)
-    HDG.UI.SetEnabledLook(b, scope.count > 0)
-    HDG.TooltipEngine:Attach(b, _sendTip)
-    b:SetScript("OnClick", _onSend)
-    b:Show()
-end
-
-local function _paintSend(row, ed)
-    HDG.UI.PaintRowChrome(row, false)
-    row._main:SetPoint("LEFT", row, "LEFT", 6, 0)
-    row._main:SetText(ed.label)
-    if not ed.ready then
-        row._right:SetPoint("RIGHT", row, "RIGHT", -6, 0)
-        row._right:SetText(ed.needsText)
-        return
-    end
-    local buttons = { row._btnA, row._btnB, row._btnC }
-    local anchor, point = row, "RIGHT"
-    for i = #ed.scopes, 1, -1 do
-        _wireSendButton(buttons[i], ed.scopes[i], ed.label)
-        buttons[i]:SetPoint("RIGHT", anchor, point, -4, 0)
-        anchor, point = buttons[i], "LEFT"
-    end
-end
-
-local DETAIL_PAINT = {
-    info = _paintInfo, section = _paintSection, reagents = _paintReagents,
-    cardHead = _paintCardHead, line = _paintLine, place = _paintPlace,
-    teach = _paintTeach, blank = _paintBlank, send = _paintSend,
-}
-
-local function _detailRowFactory(_template)
-    return {
-        Configure = function(row, ed)
-            HDG.UI:RowFirstPaint(row, "_rsDetailLaidOut", _layoutDetailRow)
-            row:SetScript("OnClick", nil)
-            _resetDetailRow(row)
-            DETAIL_PAINT[ed.kind](row, ed)
-            -- The other faction's NPCs read dimmed: a generic trainer's place, or a whole card.
-            if ed.other then row:SetAlpha(HDG.UI.DISABLED_ALPHA) end   -- exception(optional): only other-faction rows carry it; the reset set 1
-            row:SetHeight(_detailRowHeight(nil, ed))
-        end,
-        Reset = function(row)
-            row:SetScript("OnClick", nil)
-            _resetDetailRow(row)
-        end,
-    }
-end
-
-HDG.Rows:Register("recipeSourcesDetailRow", {
-    font    = "body",
-    height  = _detailRowHeight,
-    factory = _detailRowFactory,
+    factory = HDG.UI.MakeRowFactory({
+        layout     = _layoutListRow,
+        paint      = _paintListRow,
+        laidOutTag = "_rsListLaidOut",
+        selectable = true,
+        clicks     = "LeftButtonUp",
+        wire       = _wireListRow,
+        resetText  = { "_nameFs", "_howFs", "_foldFs" },
+        reset      = _clearRowEd,
+    }),
     key     = function(ed) return ed.key end,
 })
 
--- ===== Controller wiring ===================================================
+-- ===== Where a recipe is learned: its places, and what the picked one asks ====
 
-local function _setView(key, value)
-    return function() CH.Mechanics.SetUITransientView(VIEW, key, value) end
+local function _layoutWhereRow(row)
+    row._howFs = HDG.UI.RowText(row, "body", "TextStatus", "LEFT")
+    row._howFs:SetPoint("LEFT", 6, 0)
+    row._whereFs = HDG.UI.RowText(row, "small", "Text", "RIGHT")
+    row._whereFs:SetPoint("RIGHT", -6, 0)
+    row._nameFs = HDG.UI.RowText(row, "body", "Text", "LEFT")
+    row._nameFs:SetWordWrap(false)
+    row._lineFs = HDG.UI.RowText(row, "body", "Text", "LEFT")
+    row._lineFs:SetPoint("TOPLEFT", 6, -2)
+    row._lineFs:SetPoint("BOTTOMRIGHT", -6, 0)
+    row._lineFs:SetJustifyV("TOP")
+    row._lineFs:SetWordWrap(true)
+    _makeSide(row)
 end
 
-function Controller:_wireListChrome(rootFrame)
-    -- Active-filter tags overflow sideways (no wrap): clip at the panel edge rather
-    -- than bleed into the detail panel. Dropdown popups are top-level, never clipped.
-    rootFrame.panels.recipeSourcesListPanel:SetClipsChildren(true)
-    HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.byRecipe", _setView("viewMode", "recipe"))
-    HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.byTeacher", _setView("viewMode", "teacher"))
-    for _, p in ipairs(HDG.Constants.RS_PRESETS) do
-        HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.preset_" .. p.value, _setView("preset", p.value))
-    end
-    HDG.UI.WireSearchBox(rootFrame, "recipeSourcesListPanel.search", VIEW, "searchQuery")
+local function _paintPlace(row, ed)
+    row._lineFs:SetText("")
+    row._howFs:SetText(ed.how or "")   -- exception(optional): a place that goes by how it is learned needs no word before it
+    _fitText(row._whereFs, ed.where, 190)
+    local hasSide = _paintSide(row, ed.side)
+    row._sideTex:SetPoint("RIGHT", row._whereFs, "LEFT", -5, 0)
+    row._nameFs:SetPoint("LEFT", ed.how and row._howFs or row, ed.how and "RIGHT" or "LEFT", ed.how and 7 or 6, 0)
+    row._nameFs:SetPoint("RIGHT", hasSide and row._sideTex or row._whereFs, "LEFT", -6, 0)
+    row._nameFs:SetText(ed.name)
 end
 
-function Controller:_wireMapButtons(rootFrame)
-    -- Map N places: pin every place of the shown list with a location, open the map once.
-    HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.mapAllBtn", function()
-        local state = HDG.Store:GetState()
-        HDG.Waypoints:MapAll(HDG.Selectors:Call("recipeSources.mapPlaces", state, {}))
-    end)
-    HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.clearPinsBtn", function() HDG.Waypoints:ClearAllMapPins() end)
+local function _paintWhereRow(row, ed)
+    row._nameFs:ClearAllPoints()
+    row:EnableMouse(ed.kind == "place")
+    if ed.kind == "place" then return _paintPlace(row, ed) end
+    for _, part in ipairs({ "_howFs", "_whereFs", "_nameFs" }) do row[part]:SetText("") end
+    row._sideTex:Hide()
+    row._lineFs:SetText(ed.text)
 end
 
+local function _onPlaceClick(self)
+    _dispatch("RS_SELECT", { viewMode = "recipe", itemID = _read("recipeSources.selectedRecipe").itemID, placeKey = self._ed.key })
+end
+local function _whereRowHeight(_index, ed) return ed.kind == "place" and P.PLACE or ed.lines * P.LINE end
+
+HDG.Rows:Register("recipeWhereRow", {
+    font    = "body",
+    height  = _whereRowHeight,
+    factory = HDG.UI.MakeRowFactory({
+        layout     = _layoutWhereRow,
+        paint      = _paintWhereRow,
+        laidOutTag = "_rsWhereLaidOut",
+        selectedFn = function(ed) return ed.isPicked end,
+        clicks     = "LeftButtonUp",
+        wire       = function(row, ed)
+            row._ed = ed
+            row:SetScript("OnClick", ed.kind == "place" and _onPlaceClick or nil)
+        end,
+        resetText  = { "_howFs", "_whereFs", "_nameFs", "_lineFs" },
+        reset      = _clearRowEd,
+    }),
+    key     = function(ed) return ed.key end,
+})
+
+-- ===== A recipe's reagents ====================================================
+
+local function _reagentTip(self) return { itemID = self._ed.itemID, anchor = "ANCHOR_LEFT" } end
+
+local function _layoutReagent(cell)
+    cell.icon = HDG.UI.MakeCellIcon(cell, 22)
+    cell.icon:SetPoint("LEFT")
+    cell._countFs = HDG.UI.RowText(cell, "body", "Text", "RIGHT")
+    cell._countFs:SetPoint("RIGHT")
+    cell._nameFs = HDG.UI.RowText(cell, "body", "Text", "LEFT")
+    cell._nameFs:SetPoint("LEFT", cell.icon, "RIGHT", 7, 0)
+    cell._nameFs:SetPoint("RIGHT", cell._countFs, "LEFT", -6, 0)
+    cell._nameFs:SetWordWrap(false)
+    HDG.TooltipEngine:Attach(cell, _reagentTip)
+end
+
+HDG.CardGrid:RegisterCellKind("recipeReagent", {
+    template = "Button",
+    initFunc = function(cell, ed)
+        if not cell._laidOut then
+            _layoutReagent(cell)
+            cell._laidOut = true
+        end
+        cell._ed = ed
+        cell.icon:SetTexture(ed.icon)
+        cell._nameFs:SetText(ed.name)
+        local count = ed.have .. "/" .. ed.need
+        cell._countFs:SetText(ed.isShort and HDG.Theme:StateLabel("error", count) or count)
+    end,
+})
+
+-- ===== What a teacher teaches, in pictures ====================================
+
+-- The picked recipe, as last read from the Store: the pictures mark it.
+local _pickID
+local function _isPicked(ed) return ed.itemID ~= nil and ed.itemID == _pickID end
+
+local PICTURE_PARTS = { "bg", "icon", "_nameFs", "_check", "_countFs" }
+local PICTURE_PAD = 14
+
+local function _onPictureClick(self)
+    local ed = self._ed
+    if ed.isBand or HDG.UI.LinkedOnShift(ed.itemID) then return end
+    _dispatch("RS_SELECT", { viewMode = "teacher", teacherKey = _read("recipeSources.selectedTeacher").key, itemID = ed.itemID })
+end
+local function _pictureTip(self)
+    if self._ed.isBand or not self._nameFs:IsTruncated() then return nil end   -- exception(nullable): the name is all there under it
+    return { title = self._ed.name, anchor = "ANCHOR_RIGHT" }
+end
+
+local function _paintPicture(cell, ed, cfg)
+    Pictures.ShowParts(cell, cfg, PICTURE_PARTS)
+    local high = cfg.cellHeight - Pictures.NAME_HEIGHT   -- the tiles' size is the teacher's: a pooled cell takes the new one
+    cell.bg:SetHeight(high)
+    local edge = Pictures.Edge(cfg.cellSize)
+    HDG.StyleScene.PaintPiece(cell.icon, ed.itemID, cfg.cellSize - 2 * edge, high - 2 * edge)
+    cell._check:SetPoint("TOPRIGHT", cell.bg, "TOPRIGHT", -edge, -edge)
+    HDG.CardGrid:PaintSelected(cell, _isPicked(ed))
+    cell._nameFs:SetText(HDG.Theme:CollectionLabel(ed.isKnown, ed.name))
+    cell._check:SetShown(ed.isKnown)
+end
+
+HDG.CardGrid:RegisterCellKind("recipePicture", {
+    template = "Button",
+    initFunc = function(cell, ed, cfg)
+        if not cell._laidOut then
+            Pictures.LayoutPiece(cell, cfg)
+            cell:SetScript("OnClick", _onPictureClick)
+            HDG.TooltipEngine:Attach(cell, _pictureTip)
+            cell._laidOut = true
+        end
+        cell:Show()
+        cell._ed = ed
+        if ed.isBand then return Pictures.PaintHeading(cell, ed, PICTURE_PARTS) end
+        _paintPicture(cell, ed, cfg)
+    end,
+    resetFunc = function(_pool, cell) cell._ed = nil end,
+})
+
+-- The picked one in the box along the foot, beside small pictures.
+local function _onShowPickInDecor() CH.Mechanics.JumpToDecor(_read("recipeSources.teachPick.itemID")) end
+HDG.CardGrid:RegisterCellKind("recipePickPicture", {
+    template = "Button",
+    initFunc = function(cell, ed)
+        if not cell._laidOut then
+            Pictures.LayoutStrip(cell, function(self) CH.Mechanics.JumpToDecor(self._ed.itemID) end)
+            cell._laidOut = true
+        end
+        cell._ed, cell._itemID, cell._name = ed, ed.itemID, ed.name   -- the tooltip's
+        HDG.CardGrid:PaintSelected(cell, false)
+        HDG.StyleScene.PaintPiece(cell.icon, ed.itemID, P.PICTURE - PICTURE_PAD, P.PICTURE - PICTURE_PAD)
+    end,
+})
+
+-- ===== Filters ================================================================
+
+-- One chip per tick, under the search: a click takes it off.
+HDG.ChipStrip:RegisterCellKind("recipeFilterChip", {
+    constructor = function(parent, cfg) return HDG.ChipStrip:DefaultChipConstructor(parent, cfg) end,
+    binder = function(chip, item)
+        if not item then
+            chip:Hide()
+            chip:SetScript("OnClick", nil)
+            return
+        end
+        HDG.UI:EnsureChipChrome(chip)
+        chip:Show()
+        chip:SetText(item.label)
+        HDG.Theme:Register(chip, "Button", { variant = "chip", active = true })
+        chip:RegisterForClicks("LeftButtonUp")
+        chip:SetScript("OnClick", function() _dispatch("RS_TOGGLE_FILTER", { tick = item.tick }) end)
+    end,
+    sizer = function(item, cfg) return HDG.ChipStrip:DefaultChipSizer({ label = item.label }, cfg) end,
+})
+
+local SEARCH_BOX = "recipeSourcesListPanel.search"
+
+-- Clear all blanks the box itself: a focused box is left alone by UI.ReconcileSearchBox.
 function Controller:_wireFilters(rootFrame)
-    local A = HDG.Constants.ACTIONS
-    -- Here: the Zone filter, set to where the player stands. A copy goes into state:
-    -- the toggle action mutates the set in place, and this one is a memoized result.
-    HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.here", function()
-        local state = HDG.Store:GetState()
-        local zones = {}
-        for z in pairs(HDG.Selectors:Call("recipeSources.currentZones", state, {})) do zones[z] = true end
-        CH.Mechanics.SetUITransientView(VIEW, "zoneFilter", zones)
+    local onClick = HDG.UI.OnClick
+    HDG.UI.WireSearchBox(rootFrame, SEARCH_BOX, VIEW, "searchQuery")
+    onClick(rootFrame, "recipeSourcesListPanel.filtersBtn", function()
+        CH.Mechanics.SetUITransientView(VIEW, "menusOpen", not _read("recipeSources.menusOpen"))
     end)
-    HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.resetFilters", function()
-        HDG.Store:Dispatch({ type = A.UI_FILTER_RESET, payload = { tab = VIEW } })
+    HDG.UI.W(rootFrame, "recipeSourcesListPanel.filtersBtn"):SetLinkTarget(rootFrame.panels.recipeSourcesBarPanel)
+    for _, mode in ipairs({ "recipe", "teacher" }) do
+        onClick(rootFrame, "recipeSourcesListPanel.mode_" .. mode, function() CH.Mechanics.SetUITransientView(VIEW, "viewMode", mode) end)
+    end
+    onClick(rootFrame, "recipeSourcesListPanel.unlearned", function() _dispatch("RS_TOGGLE_UNLEARNED") end)
+    onClick(rootFrame, "recipeSourcesListPanel.currentZone", function() _dispatch("RS_TOGGLE_CURRENT_ZONE") end)
+    onClick(rootFrame, "recipeSourcesListPanel.resetFilters", function()
+        _dispatch("RS_CLEAR_FILTERS", {})
+        HDG.UI.W(rootFrame, SEARCH_BOX):SetText("")
     end)
-    HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.tag_preset", _setView("preset", "all"))
-    -- A tag clears its axis ("all" wipes the set).
-    for _, a in ipairs(HDG.Constants.RS_FILTER_AXES) do
-        local payload = { [a.axis] = "all" }
-        HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.tag_" .. a.axis, function()
-            HDG.Store:Dispatch({ type = A.RS_TOGGLE_FILTER, payload = payload })
+end
+
+-- ===== Wiring =================================================================
+
+local function _isRecipe(ed, itemID) return itemID ~= nil and ed.kind == "recipe" and ed.itemID == itemID end
+local function _isTeacher(ed, key) return key ~= nil and ed.kind == "teacher" and ed.teacherKey == key end
+
+-- The arrow keys walk what is listed.
+local function _walker(rows, picked, matches, pick)
+    return function(dir)
+        local id = HDG.Store:GetState().session.ui.recipeSources[picked]
+        local next = HDG.ListWalk.Step(_read(rows), dir, function(ed) return matches(ed, id) end)
+        if next then pick(next) end   -- exception(nullable): an empty list has no next
+    end
+end
+
+local PICK_PATHS = { "session.ui.recipeSources", "session.resolvers.catalog.tick", "account.characters" }
+
+-- The pictures' mark follows the Store: a click, another teacher, a filter that changes
+-- which of them stands first.
+local function _markPictures(rootFrame)
+    local grid = HDG.UI.W(rootFrame, "recipeSourcesTeacherPanel.pictures")
+    local mark = HDG.UI.SelectionMarks(grid, grid._scrollBox, _isPicked)
+    _pickID = _read("recipeSources.teachPick.itemID")
+    HDG.Store:Subscribe(function(_, invalidation)
+        if not HDG.Paths.MatchesAny(PICK_PATHS, invalidation) then return end
+        local itemID = _read("recipeSources.teachPick.itemID")
+        if itemID == _pickID then return end
+        _pickID = itemID
+        mark(itemID, true)
+    end)
+end
+
+function Controller:_wireLists(rootFrame)
+    local recipes, teachers = HDG.UI.W(rootFrame, "recipeSourcesListPanel.recipeList"), HDG.UI.W(rootFrame, "recipeSourcesListPanel.teacherList")
+    recipes:WireStoreSelectionSync("session.ui.recipeSources.selectedItemID", _isRecipe)
+    teachers:WireStoreSelectionSync("session.ui.recipeSources.selectedTeacherKey", _isTeacher)
+    HDG.UI.WireArrowKeys(recipes, _walker("recipeSources.recipeRows", "selectedItemID", _isRecipe, function(ed) _pickRecipe(ed.itemID) end))
+    HDG.UI.WireArrowKeys(teachers, _walker("recipeSources.teacherRows", "selectedTeacherKey", _isTeacher, function(ed) _pickTeacher(ed.teacherKey) end))
+    _markPictures(rootFrame)
+end
+
+-- Map N places: pin every place of the shown list with a location, open the map once.
+function Controller:_wireMaps(rootFrame)
+    HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.mapAllBtn", function() HDG.Waypoints:MapAll(_read("recipeSources.mapPlaces")) end)
+    HDG.UI.OnClick(rootFrame, "recipeSourcesListPanel.clearPinsBtn", function() HDG.Waypoints:ClearAllMapPins() end)
+    HDG.UI.WireVendorNav(rootFrame, "recipeSourcesPickPanel.waypointBtn", "recipeSourcesPickPanel.mapBtn",
+        function() return _read("recipeSources.spot.nav") end)
+    HDG.UI.WireVendorNav(rootFrame, "recipeSourcesTeacherPanel.waypointBtn", "recipeSourcesTeacherPanel.mapBtn",
+        function() return _read("recipeSources.teacher.nav") end)
+end
+
+-- ----- Auctionator -----
+
+local SEND_LIST = "HDG Recipes"
+
+local function _sendMissing()
+    local n, isPresent = HDG.UI.SendReagentsToAuctionator("HDG Recipe Sources", _read("recipeSources.recipe.missing"))
+    if not isPresent then return HDG.Log:Info("queue", _text("RS_AUCTIONATOR_MISSING")) end
+    HDG.Log:Info("queue", _text("RS_AUCTIONATOR_SENT"):format(n))
+end
+
+local function _sendRecipes(items, loading)
+    local n, isPresent = HDG.UI.SendReagentsToAuctionator(SEND_LIST, items)
+    if not isPresent then return HDG.Log:Info("queue", _text("RS_AUCTIONATOR_MISSING")) end
+    if n > 0 then HDG.Log:Info("queue", _text("RS_SEND_SENT"):format(n)) end
+    if loading > 0 then HDG.Log:Info("queue", _text("RS_SEND_LOADING"):format(loading)) end
+end
+
+local function _sendSpot()
+    _sendRecipes({ { id = _read("recipeSources.recipe.spot").source.recipeItem, qty = 1 } }, 0)
+end
+
+-- ----- The pages' buttons -----
+
+-- To a recipe or a teacher from the other page. One the filters hide has to be listed first,
+-- or the list would pick another.
+local function _goTo(isListed, payload)
+    if not isListed then _dispatch("RS_CLEAR_FILTERS", {}) end
+    _dispatch("RS_SELECT", payload)
+end
+local function _seeAll()
+    local t, isListed = _read("recipeSources.spot.teacher"), false
+    for _, listed in ipairs(_read("recipeSources.teachers")) do isListed = isListed or listed.key == t.key end
+    _goTo(isListed, { viewMode = "teacher", teacherKey = t.key, itemID = _read("recipeSources.selectedRecipe").itemID,
+                      unfold = "T:" .. HDG.RecipeModels.Spot(t) })
+end
+-- The recipe opens at the teacher it was seen at.
+local function _seeRecipe()
+    local m, t, isListed = _read("recipeSources.teachPick").model, _read("recipeSources.selectedTeacher"), false
+    for _, listed in ipairs(_read("recipeSources.filtered")) do isListed = isListed or listed == m end
+    _goTo(isListed, { viewMode = "recipe", itemID = m.itemID, placeKey = t.kind .. "|" .. t.key, unfold = "P:" .. m.profession })
+end
+local function _recipeID() return _read("recipeSources.selectedRecipe").itemID end
+local function _toggleFold() _dispatch("RS_TOGGLE_PICK") end
+
+local PAGE_CLICKS = {
+    ["recipeSourcesRecipePanel.showInDecorBtn"] = function() CH.Mechanics.JumpToDecor(_recipeID()) end,
+    ["recipeSourcesRecipePanel.openRecipeBtn"]  = function() CH.Mechanics.JumpToRecipe(_recipeID()) end,
+    ["recipeSourcesRecipePanel.auctionatorBtn"] = _sendMissing,
+    ["recipeSourcesPickPanel.hideBtn"]          = _toggleFold,
+    ["recipeSourcesPickPanel.showBtn"]          = _toggleFold,
+    ["recipeSourcesPickPanel.sendBtn"]          = _sendSpot,
+    ["recipeSourcesPickPanel.seeAllBtn"]        = _seeAll,
+    ["recipeSourcesPickPanel.seeRecipeBtn"]     = _seeRecipe,
+    ["recipeSourcesPickPanel.showInDecorBtn"]   = _onShowPickInDecor,
+}
+
+function Controller:_wirePages(rootFrame)
+    for id, onClick in pairs(PAGE_CLICKS) do HDG.UI.OnClick(rootFrame, id, onClick) end
+    for panel, url in pairs({ recipeSourcesRecipePanel = "recipeSources.recipe.wowheadUrl", recipeSourcesTeacherPanel = "recipeSources.teacher.wowheadUrl" }) do
+        HDG.UI.OnClick(rootFrame, panel .. ".wowheadBtn", function(btn)
+            ---@diagnostic disable-next-line: undefined-field
+            HDG.UI:UrlCopyPopup():ShowAt(btn, _read(url))   -- the popup frame carries ShowAt (Components.lua)
+        end)
+    end
+    for _, key in ipairs({ "none", "mine", "all" }) do
+        HDG.UI.OnClick(rootFrame, "recipeSourcesTeacherPanel.send_" .. key, function()
+            local scope = _read("recipeSources.teacher.sendScopes")[key]
+            _sendRecipes(scope.items, scope.loading)
         end)
     end
 end
 
--- Selection highlight follows state (selectedItemID / selectedTeacherKey); header
--- rows never match.
-function Controller:_wireLists(rootFrame)
-    HDG.UI.W(rootFrame, "recipeSourcesListPanel.recipeList"):WireStoreSelectionSync(
-        "session.ui.recipeSources.selectedItemID",
-        function(ed, id) return id ~= nil and ed.kind == "recipe" and ed.itemID == id end)
-    HDG.UI.W(rootFrame, "recipeSourcesListPanel.teacherList"):WireStoreSelectionSync(
-        "session.ui.recipeSources.selectedTeacherKey",
-        function(ed, key) return key ~= nil and ed.kind == "teacher" and ed.key == key end)
-end
-
 function Controller:Wire(rootFrame)
-    self:_wireListChrome(rootFrame)
-    self:_wireMapButtons(rootFrame)
     self:_wireFilters(rootFrame)
     self:_wireLists(rootFrame)
+    self:_wireMaps(rootFrame)
+    self:_wirePages(rootFrame)
 end
 
-function Controller:Refresh(rootFrame, ctx)
-    -- Every widget paints through its binding; nothing imperative.
+-- ===== Refresh ================================================================
+
+-- By Recipe: what is picked if it is listed, else the first by profession, then name.
+local function _recipeToPick(ui)
+    local first
+    for _, m in ipairs(_read("recipeSources.filtered")) do
+        if m.itemID == ui.selectedItemID then return nil end
+        if not first or m.profession < first.profession then first = m end   -- the list is by name already
+    end
+    return first
+end
+-- By Teacher: likewise, the first as the list has them, folded groups and all.
+local function _teacherToPick(ui)
+    for _, t in ipairs(_read("recipeSources.teachers")) do
+        if t.key == ui.selectedTeacherKey then return nil end
+    end
+    for _, ed in ipairs(_read("recipeSources.teacherRows")) do
+        if ed.kind == "teacher" then return ed.teacherKey end
+    end
+    local first = _read("recipeSources.teachers")[1]   -- exception(nullable): no teacher fits
+    return first and first.key
+end
+
+function Controller:Refresh(rootFrame, _ctx)
+    if _autoSelectPending then
+        _autoSelectPending = false
+        return
+    end
+    local ui = HDG.Store:GetState().session.ui.recipeSources
+    HDG.UI.ReconcileSearchBox(rootFrame, SEARCH_BOX, ui.searchQuery)
+    local isTeacher = ui.viewMode == "teacher"
+    local pick = isTeacher and _teacherToPick(ui) or not isTeacher and _recipeToPick(ui)
+    if not pick then return end
+    _autoSelectPending = true
+    if isTeacher then _pickTeacher(pick) else _pickRecipe(pick.itemID) end
 end
 
 HDG.Controllers:Register("recipeSources", Controller)

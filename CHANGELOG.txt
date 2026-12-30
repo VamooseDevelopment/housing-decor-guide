@@ -1,3 +1,47 @@
+## [3.59.0] - 2026-12-31 (December 2026)
+
+### Changed
+- A new look for Recipes, Shop by Vendor, Decor Quests, Recipe Sources, Reputations, Styles, Goblin,
+  Optimizer, Warehouse, Alts and the Shopping List: bigger pictures, clearer prices, and the details
+  beside what you pick.
+- Filters on most of these screens now work together, several at once, and each choice shows its count.
+- The vendor sidebar and the window for buying several are redrawn.
+- The sidebar, title bar and bottom bar are repainted in every theme. Light themes have their own buttons,
+  menus and tick boxes.
+- Buy All buys straight away, with no popup.
+- Each click on + Shopping list adds one more.
+- Recipes: queued recipes share your materials, so two no longer count on the same lumber.
+- Goblin and Optimizer: profit takes off the 5% the Auction House keeps, so it is lower than before.
+- Vendors on the world map are blue pins. Recipe teachers show a book, and quests show their number.
+- Maps in HDG's window appear whole, instead of filling in piece by piece.
+- HDG does much less work in the background, and clicks and tab switches are quicker.
+
+### Added
+- Recipes: craft one or all from the screen. HDG opens the right profession and a bar counts along.
+- Wishlist: a list of its own for decor you want later, kept apart from your shopping lists.
+- Shopping List: see what the whole list costs and how much you are short.
+- Shopping List: what you craft, loot or buy at the Auction House comes off when it reaches your bags.
+- Styles and Reputations: one button puts a set's missing decor, or everything you can buy from a
+  reputation, on your shopping list.
+- Styles: search also finds sets by the decor in them.
+- Optimizer: plan only decor with 5 or more on the Auction House, and see each character's share.
+- Warehouse: click a lumber to see the uncollected decor that needs it.
+- Alts: click a profession to see which recipes are missing, and when you last played each character.
+
+### Fixed
+- An empty dark box the size of the Shopping List could be left on screen.
+- Shopping List: adding decor in combat could save a blank entry that gave errors. Saved blanks are removed.
+- Craft Max closed its popup without crafting.
+- Hard-to-read words are now readable in every theme.
+- Decor: the Durotar background was blank.
+- Goblin: closing the Auction House during a refresh no longer leaves half the prices, and every column sorts.
+- Optimizer: the profits in the plan add up to its total.
+- Warehouse: the materials no longer follow the filters picked on Recipes.
+- The first map opened after logging in could show another zone's vendor pins.
+- Dennia Silvertongue: 22 more items are listed with prices, and three prices are corrected.
+- Six decor now name the achievement that unlocks them, and the Horde's Brawler's Guild decor names Paul
+  North as its seller.
+
 ## [3.58.0] - 2026-12-29 (December 2026)
 
 ### Added

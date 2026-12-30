@@ -21,6 +21,7 @@ HDG.Actions:Register{ name = "MERCHANT_SET_STATE",
         -- same vendor (MERCHANT_UPDATE) is not an opening and leaves it dismissed.
         if m.open and not wasOpen then m.sidebarDismissed = false end
         if not m.open then m.buying = nil end -- vendor gone -> any in-flight queue state is moot
+        if m.open ~= wasOpen then m.bought = nil end
     end }
 
 -- The wallet snapshot for the open vendor (MerchantObserver, on money / currency /
@@ -41,11 +42,9 @@ HDG.Actions:Register{ name = "MERCHANT_SIDEBAR_DISMISS",
 
 HDG.Actions:Register{ name = "MERCHANT_BUY_PROGRESS",
     persists = false, combatUnsafe = false,
-    invalidates = { "session.merchant.buying" },
+    invalidates = { "session.merchant.buying", "session.merchant.bought" },
     reduce = function(state, payload)
-        if payload.total then
-            state.session.merchant.buying = { total = payload.total, done = payload.done }  -- every _dispatchProgress(total, done) passes both -- strict
-        else
-            state.session.merchant.buying = nil
-        end
+        local m = state.session.merchant
+        m.buying = payload.total and { total = payload.total, done = payload.done } or nil
+        m.bought = payload.bought   -- exception(nullable): only the end of a whole Buy All has it
     end }

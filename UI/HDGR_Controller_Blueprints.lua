@@ -291,8 +291,7 @@ local function _layoutLibraryRow(row)
         return fs
     end
     row._nameFs    = col("name",    "body",    "Text")
-    local tick = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
-    tick:SetSize(LIB_TICK_SIZE, LIB_TICK_SIZE)
+    local tick = HDG.UI.TickBox(row, LIB_TICK_SIZE)
     tick:SetPoint("LEFT", row, "LEFT", LIB_COL_X.name.x - 2, 0)
     tick:SetScript("OnClick", function(self)
         HDG.Controller_Blueprints:_ToggleCompareTick(self._shareCode)

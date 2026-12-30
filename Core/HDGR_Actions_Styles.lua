@@ -4,7 +4,6 @@
 HDG = HDG or {}
 
 local P = HDG.Paths   -- payload-keyed invalidates
-local _toggleSetMember = HDG.StoreShared.ToggleSetMember
 local SwitchView = HDG.StoreShared.SwitchView
 local DeleteShoppingList = HDG.StoreShared.DeleteShoppingList
 
@@ -82,52 +81,61 @@ HDG.Actions:Register{ name = "STYLES_LANDING_SET_FILTER",
         state.session.ui.styles.landing.filter = payload.filter
     end }
 
-HDG.Actions:Register{ name = "STYLES_LANDING_TOGGLE_SECTION",
-    persists = true,  combatUnsafe = false,  -- writes account.ui -> must QueueSave
-    retainsScroll = true,  -- collapsing a section halfway down must not yank the list to the top
-    invalidates = function(action) return { HDG.Paths.Join("account.ui.styles.landing.expandedSections", action.payload.type) } end,
-    reduce = function(state, payload)
-        -- payload.type comes off a header row the selector emitted a frame earlier.
-        _toggleSetMember(state.account.ui.styles.landing.expandedSections, payload.type)
-    end }
-
-HDG.Actions:Register{ name = "STYLES_LANDING_TOGGLE_CATEGORY",
-    persists = true,  combatUnsafe = false,  -- writes account.ui -> must QueueSave
-    retainsScroll = true,  -- a fold is clicked mid-list; yanking to the top loses the user's place
-    invalidates = function(action) return { HDG.Paths.Join("account.ui.styles.landing.expandedCategories", action.payload.key) } end,
-    reduce = function(state, payload)
-        -- key is a categoryID or "loose"; sparse set, present = open.
-        _toggleSetMember(state.account.ui.styles.landing.expandedCategories, payload.key)
-    end }
-
 HDG.Actions:Register{ name = "STYLES_LANDING_SET_SEARCH",
-    persists = false, combatUnsafe = false, noisy = true,   -- per keystroke; stays out of the dispatch log like STYLES_DETAIL_SET_SEARCH
+    persists = false, combatUnsafe = false, noisy = true,   -- per keystroke; stays out of the dispatch log like STYLES_DETAIL_SET
     invalidates = { "session.ui.styles.landing.search" },
     reduce = function(state, payload)
         state.session.ui.styles.landing.search = payload.text
     end }
 
+-- Opens a set. From a card on the browse page `group` comes with it and names the list to
+-- lay beside it; from that list it stays away, so the list keeps its search and its place.
+-- `find` carries a browse search on into the set.
+local OPEN_SET_PATHS = { "session.ui.styles.view", "session.ui.styles.selectedID",
+                         "session.ui.styles.detail.selectedItemID", "session.ui.styles.detail.search",
+                         "session.ui.styles.detail.part", "session.ui.styles.detail.showLoose" }
+local OPEN_FROM_CARD_PATHS = { "session.ui.styles.detail.group", "session.ui.styles.detail.sideSearch" }
+for _, path in ipairs(OPEN_SET_PATHS) do OPEN_FROM_CARD_PATHS[#OPEN_FROM_CARD_PATHS + 1] = path end
 HDG.Actions:Register{ name = "STYLES_SELECT_COLLECTION",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.styles.selectedID" },
+    persists = false, combatUnsafe = false,
+    invalidates = function(action) return action.payload.group and OPEN_FROM_CARD_PATHS or OPEN_SET_PATHS end,
     reduce = function(state, payload)
-        state.session.ui.styles.selectedID = payload.collectionID
+        local ui = state.session.ui.styles
+        local detail = ui.detail
+        ui.view, ui.selectedID = "detail", payload.collectionID
+        detail.selectedItemID, detail.part, detail.showLoose = nil, nil, false
+        detail.search = payload.find or ""   -- exception(optional): only a card found by its decor carries a search
+        if payload.group then detail.group, detail.sideSearch = payload.group, "" end
     end }
 
 HDG.Actions:Register{ name = "STYLES_DETAIL_SELECT_ITEM",
     persists = false, combatUnsafe = false, retainsScroll = true,
     invalidates = { "session.ui.styles.detail.selectedItemID" },
     reduce = function(state, payload)
-        state.session.ui.styles.detail.selectedItemID = payload.itemID
+        state.session.ui.styles.detail.selectedItemID = payload.itemID   -- nil shuts the box
     end }
 
-HDG.Actions:Register{ name = "STYLES_DETAIL_SET_SEARCH",
+-- A search box, a part or the Uncollected tick of the opened set: one key of its bucket.
+-- Another part lets the picked piece go: it may not be in that part.
+local SET_PART_PATHS = { "session.ui.styles.detail.part", "session.ui.styles.detail.selectedItemID" }
+HDG.Actions:Register{ name = "STYLES_DETAIL_SET",
     persists = false, combatUnsafe = false, noisy = true,
-    invalidates = { "session.ui.styles.detail.search" },
+    invalidates = function(action)
+        if action.payload.key == "part" then return SET_PART_PATHS end
+        return { P.Join("session.ui.styles.detail", action.payload.key) }
+    end,
     reduce = function(state, payload)
-        state.session.ui.styles.detail.search = payload.text
+        local detail = state.session.ui.styles.detail
+        detail[payload.key] = payload.value
+        if payload.key == "part" then detail.selectedItemID = nil end
+    end }
 
-    -- ===== 14.3 Curator =====================================================
+HDG.Actions:Register{ name = "STYLES_DETAIL_TOGGLE_LOOSE",
+    persists = false, combatUnsafe = false, retainsScroll = true,   -- the button sits under the pictures it adds to
+    invalidates = { "session.ui.styles.detail.showLoose" },
+    reduce = function(state)
+        local detail = state.session.ui.styles.detail
+        detail.showLoose = not detail.showLoose
     end }
 
 HDG.Actions:Register{ name = "STYLES_CREATE_STYLE",
@@ -215,12 +223,13 @@ HDG.Actions:Register{ name = "STYLES_DELETE_STYLE",
     invalidates = { "account.collections",
                                                "account.vendorShoppingLists",   -- shopping lists live here; deleted via the "vsl:" id prefix
                                                "account.activeShoppingListId", "account.shoppingListSeq",  -- DeleteShoppingList repoints + seeds
+                                               "session.ui.styles.view",
                                                "session.ui.styles.curator.selectedTargetID" },
     reduce = function(state, payload)
         -- Delete any user-authored collection -- style / smartset / snapshot
         -- live in account.collections; SHOPPING LISTS live in the separate
         -- account.vendorShoppingLists slot, keyed WITHOUT the "vsl:" prefix the
-        -- landing card carries. Route by prefix so shopping-list deletes hit the
+        -- Browse card carries. Route by prefix so shopping-list deletes hit the
         -- right slot (the old account.collections-only path silently no-op'd them
         -- -- cols["vsl:L1"] is always nil). Pre-authored concept/collection sets
         -- aren't deletable (canDelete=false), so they never reach here. Clears
@@ -240,12 +249,14 @@ HDG.Actions:Register{ name = "STYLES_DELETE_STYLE",
         if cur and cur.selectedTargetID == id then
             cur.selectedTargetID = nil
         end
+        local ui = state.session.ui.styles
+        if ui.view == "detail" and ui.selectedID == id then ui.view = "landing" end   -- the set on show is gone
     end }
 
 -- ===== Style categories (spec HDGR_STYLE_CATEGORIES_SPEC_2026-09-04 s2.2 / s3.1) =====
 
 -- The ONE code path that writes a style's categoryID. Strict on purpose: every
--- collectionID that reaches it came off a landing row or the loose-styles menu a
+-- collectionID that reaches it came off an opened style or the loose-styles menu a
 -- frame earlier, so a nil index here is a bug to surface, not a boundary.
 local function _setStyleCategory(state, collectionID, categoryID)
     state.account.collections[collectionID].categoryID = categoryID
@@ -265,7 +276,7 @@ end
 HDG.Actions:Register{ name = "STYLE_CATEGORY_CREATE",
     persists = true,  combatUnsafe = false,  -- writes account.* -> must QueueSave
     invalidates = { "account.styleCategories", "account.styleCategorySeq",
-                    "account.ui.styles.landing.expandedCategories", "account.collections" },
+                    "account.collections" },
     reduce = function(state, payload)
         local cats = state.account.styleCategories
         local id = _findStyleCategoryByName(cats, payload.name)
@@ -276,8 +287,6 @@ HDG.Actions:Register{ name = "STYLE_CATEGORY_CREATE",
             cats[id] = { id = id, seq = seq, name = payload.name,
                          createdAt = (_G.time and _G.time()) or 0 }  -- exception(boundary): time() absent in headless tests
         end
-        -- Born (or re-targeted) expanded so what the user just did is visible.
-        state.account.ui.styles.landing.expandedCategories[id] = true
         if payload.fileStyleID then _setStyleCategory(state, payload.fileStyleID, id) end
     end }
 
@@ -292,7 +301,6 @@ HDG.Actions:Register{ name = "STYLE_CATEGORY_RENAME",
 HDG.Actions:Register{ name = "STYLE_CATEGORY_DELETE",
     persists = true,  combatUnsafe = false,  -- writes account.* -> must QueueSave
     invalidates = { "account.styleCategories", "account.collections",
-                    "account.ui.styles.landing.expandedCategories",
                     "account.ui.companion.collapsedGroups" },
     reduce = function(state, payload)
         local id = payload.categoryID
@@ -301,9 +309,7 @@ HDG.Actions:Register{ name = "STYLE_CATEGORY_DELETE",
             if coll.categoryID == id then _setStyleCategory(state, collID, nil) end
         end
         state.account.styleCategories[id] = nil
-        state.account.ui.styles.landing.expandedCategories[id] = nil
-        -- The Companion sidebar keeps its OWN fold set, so it needs its own line
-        -- here; without it a deleted category leaves an orphan key in SavedVariables
+        -- The Companion sidebar keeps a fold per category; without this line a deleted category leaves an orphan key in SavedVariables
         -- that nothing will ever read or clear again.
         state.account.ui.companion.collapsedGroups[id] = nil
     end }
@@ -312,14 +318,10 @@ HDG.Actions:Register{ name = "STYLE_SET_CATEGORY",
     persists = true,  combatUnsafe = false,  -- writes account.* -> must QueueSave
     retainsScroll = true,  -- filed from a row menu; don't yank the list to the top
     invalidates = function(action)
-        return { HDG.Paths.Join("account.collections", action.payload.collectionID),
-                 "account.ui.styles.landing.expandedCategories" }
+        return { P.Join("account.collections", action.payload.collectionID) }
     end,
     reduce = function(state, payload)
         _setStyleCategory(state, payload.collectionID, payload.categoryID)
-        if payload.categoryID then
-            state.account.ui.styles.landing.expandedCategories[payload.categoryID] = true
-        end
     end }
 
 -- An empty builder. The name stays blank: opening the view seeds "<Char> Style <N>"
@@ -453,8 +455,10 @@ local function _writeSmartsetRecord(state, id, displayName, description, rules)
         for tag, sev in pairs(tags) do copy[axis][tag] = sev end
     end
     state.account.collections = state.account.collections or {}  -- exception(boundary): lazily-created collections map
+    local before = state.account.collections[id]   -- exception(nullable): nil for a new set
     state.account.collections[id] = { id = id, type = "smartset", displayName = displayName,
-                                      description = description, rules = copy }
+                                      description = description, rules = copy,
+                                      createdAt = before and before.createdAt or _G.time() }  -- exception(boundary): wall-clock stamp; Smart Sets had none before v3.59.0
     return id
 end
 
@@ -749,7 +753,6 @@ HDG.Actions:Register{ name = "STYLES_INVALIDATE_CACHE",
     persists = false, combatUnsafe = false, 
     invalidates = { "session.styles.changeSeq" },
     reduce = function(state, payload)
-        -- Tick bump; actual cache clear runs via Store subscriber -> StyleEngine:InvalidateCache.
         state.session.styles.changeSeq =
             (state.session.styles.changeSeq or 0) + 1
     end }

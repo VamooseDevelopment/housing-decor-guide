@@ -15,7 +15,8 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.72, g = 0.53, b = 0.33 },
         description = "All types of chairs, benches, stools, thrones, and seating furniture for your home.",
-        namePatterns = { "Chair", "Bench", "Stool", "Throne", "Bean Bag" },
+        cover = { 250402 },  -- Vrykul Lord's Throne
+        namePatterns = { "Chair", "Bench", "Stool", "Throne", "Bean Bag", "Couch", "Divan", "Chaise" },
         excludePatterns = { "Grindstone", "Workbench" },
     },
 
@@ -25,8 +26,9 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.65, g = 0.50, b = 0.35 },
         description = "Tables, desks, counters, and flat work surfaces of every shape and culture.",
+        cover = { 245260 },  -- Kaldorei Chef's Table
         namePatterns = { "Table", "Desk" },
-        excludePatterns = { "Stable", "Adjustable", "Turntable", "Notable" },
+        excludePatterns = { "Stable", "Adjustable", "Turntable", "Notable", "Tablet", "Table Lamp", "Table Saw" },
     },
 
     ["beds-bedding"] = {
@@ -35,7 +37,8 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.55, g = 0.45, b = 0.65 },
         description = "Beds, cots, hammocks, bunk beds, and sleeping furniture.",
-        namePatterns = { " Bed", "Bunkbed", "Hammock", "Cot ", "Sleeping Cot", "Divan", "Couch" },
+        cover = { 238860 },  -- Deluxe Val'sharah Bed
+        namePatterns = { " Bed", "Bunkbed", "Hammock", "Cot ", "Sleeping Cot" },
     },
 
     ["shelves-storage"] = {
@@ -44,7 +47,9 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.58, g = 0.44, b = 0.30 },
         description = "Shelving, bookcases, cabinets, dressers, wardrobes, and display storage.",
+        cover = { 246411 },  -- Ironforge Bookcase
         namePatterns = { "Shelf", "Shelves", "Bookcase", "Cabinet", "Dresser", "Wardrobe", "Armoire", "Hutch" },
+        excludePatterns = { "Shelfcap" },
     },
 
     ["barrels-crates"] = {
@@ -53,6 +58,7 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.60, g = 0.45, b = 0.28 },
         description = "Barrels, crates, kegs, and bulk storage containers.",
+        cover = { 248617 },  -- Stormwind Keg Stand
         namePatterns = { "Barrel", "Crate", "Keg" },
     },
 
@@ -62,7 +68,9 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.70, g = 0.55, b = 0.70 },
         description = "Throw pillows, seat cushions, blankets, and other soft furnishings.",
+        cover = { 264243 },  -- Firm Haranir Pillow
         namePatterns = { "Cushion", "Pillow", "Blanket" },
+        excludePatterns = { "Cushioned" },
     },
 
     -- ========================================================================
@@ -75,7 +83,9 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.90, g = 0.65, b = 0.20 },
         description = "Candles, braziers, torches, candelabras, and open-flame light sources.",
+        cover = { 257399 },  -- Zandalari War Brazier
         namePatterns = { "Candle", "Brazier", "Torch", "Candelabra" },
+        excludePatterns = { "Candlecooker", "Awning" },
     },
 
     ["lamps-lanterns"] = {
@@ -84,7 +94,9 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.85, g = 0.75, b = 0.40 },
         description = "Lamps, lanterns, sconces, lampposts, and enclosed light sources.",
+        cover = { 248939 },  -- Stormwind Lamppost
         namePatterns = { "Lamp", "Lantern", "Sconce", "Lamppost" },
+        excludePatterns = { "Painting", "Blossom" },
     },
 
     ["chandeliers"] = {
@@ -93,6 +105,7 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.80, g = 0.70, b = 0.50 },
         description = "Overhead chandeliers and hanging light fixtures.",
+        cover = { 244533 },  -- Iron Chain Chandelier
         namePatterns = { "Chandelier" },
     },
 
@@ -106,7 +119,10 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.72, g = 0.28, b = 0.28 },
         description = "Floor rugs, carpets, mats, and textile floor coverings.",
+        cover = { 276667 },  -- Large Ornate Khanam's Rug
         namePatterns = { "Rug", "Carpet" },
+        excludePatterns = { "Rugged", "Net" },
+        addTag = "rug",
     },
 
     ["banners-flags"] = {
@@ -115,7 +131,9 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.75, g = 0.35, b = 0.25 },
         description = "Wall banners, flags, standards, pennants, and hanging displays.",
+        cover = { 247759 },  -- Horde Battlefield Banner
         namePatterns = { "Banner", "Flag", "Standard", "Pennant" },
+        excludePatterns = { "Ivy" },
     },
 
     ["curtains-drapes"] = {
@@ -124,6 +142,7 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.50, g = 0.40, b = 0.60 },
         description = "Window curtains, drapes, and hanging fabric dividers.",
+        cover = { 288021 },  -- Admiralty Theater Curtains
         namePatterns = { "Curtain", "Drape" },
     },
 
@@ -137,8 +156,9 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.50, g = 0.55, b = 0.70 },
         description = "Books, scrolls, tomes, manuscripts, scriptures, and written works.",
+        cover = { 250113 },  -- Ebon Blade Tome
         namePatterns = { "Book", "Scroll", "Tome", "Manuscript", "Scripture", "Literature" },
-        excludePatterns = { "Bookcase", "Bookshelf" },
+        excludePatterns = { "Bookcase", "Bookshelf", "Painting", "Bookshel" },
     },
 
     ["paintings-art"] = {
@@ -147,6 +167,7 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.60, g = 0.45, b = 0.55 },
         description = "Paintings, portraits, tapestries, and wall-mounted artwork.",
+        cover = { 245383 },  -- "Sunrise Canyon" Painting
         namePatterns = { "Painting", "Portrait", "Tapestry" },
     },
 
@@ -160,9 +181,11 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.35, g = 0.70, b = 0.35 },
         description = "Living plants, trees, bushes, vines, ferns, flowers, cacti, and greenery.",
+        cover = { 284112 },  -- Highmaul Sentinel Tree
         namePatterns = { "Plant", "Tree", "Bush", "Shrub", "Vine", "Fern",
             "Flower", "Cactus", " Ivy", "Palm", "Moss", "Sapling" },
-        excludePatterns = { "Treeline" },
+        excludePatterns = { "Treeline", "Rock", "Fence", "Lamp" },
+        addTag = "plant",
     },
 
     ["rocks-stone"] = {
@@ -171,9 +194,10 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.55, g = 0.55, b = 0.55 },
         description = "Natural rocks, boulders, stone formations, and geological features.",
+        cover = { 248337 },  -- Round-Top Boulder
         namePatterns = { "Rock", "Stone", "Boulder" },
-        excludePatterns = { "Fireplace", "Fountain", "Grindstone", "Keystone",
-            "Bookcase", "Stonework Fireplace", "Hearthstone" },
+        excludePatterns = { "Fireplace", "Fountain", "Grindstone", "Keystone", "Bookcase", "Stonework Fireplace", "Hearthstone", "Lamp", "Table", "Rocket" },
+        needTags = { "outdoor", "structural" },
     },
 
     ["fountains-water"] = {
@@ -182,6 +206,7 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.30, g = 0.55, b = 0.80 },
         description = "Fountains, water basins, wells, and decorative water features.",
+        cover = { 245657 },  -- Stonework Fountain
         namePatterns = { "Fountain", "Basin" },
     },
 
@@ -191,7 +216,10 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.45, g = 0.65, b = 0.35 },
         description = "Planters, garden fixtures, hedges, trellises, and topiary.",
+        cover = { 271162 },  -- Sin'dorei Garden Swing
         namePatterns = { "Planter", "Garden", "Hedge", "Trellis", "Topiary" },
+        needTags = { "plant", "outdoor" },
+        keepPatterns = { "Planter", "Swing", "Arch" },
     },
 
     -- ========================================================================
@@ -204,7 +232,9 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.85, g = 0.45, b = 0.20 },
         description = "Fireplaces, hearths, and indoor heating fixtures.",
+        cover = { 245549 },  -- Trueshot Lodge Fireplace
         namePatterns = { "Fireplace", "Hearth" },
+        excludePatterns = { "Armillary" },
     },
 
     ["food-drink"] = {
@@ -213,7 +243,10 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.75, g = 0.55, b = 0.25 },
         description = "Platters, mugs, goblets, bottles, cheese, fruit, and food displays.",
+        cover = { 272443 },  -- Suramar Arcfruit Bowl
         namePatterns = { "Platter", "Mug", "Goblet", "Bottle", "Cheese", "Fruit", "Takeout", "Snack", "Pie", "Brew" },
+        excludePatterns = { "Painting", "Lamp", "Banner", "Fence", "Wreath", "Ship-in", "Lapis" },
+        addTag = "food-drink",
     },
 
     ["weapon-displays"] = {
@@ -222,6 +255,7 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.60, g = 0.30, b = 0.30 },
         description = "Weapon racks, weapon stands, shield mounts, and martial displays.",
+        cover = { 248801 },  -- Stormwind Weapon Rack
         namePatterns = { "Weapon Rack", "Weapon Stand", "Shield Mount", "Sword" },
     },
 
@@ -231,7 +265,9 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.60, g = 0.50, b = 0.40 },
         description = "Anvils, forges, workbenches, looms, and profession-themed furniture.",
+        cover = { 257419 },  -- Sin'dorei Crafter's Forge
         namePatterns = { "Anvil", "Forge", "Workbench", "Loom", "Grinding" },
+        excludePatterns = { "Looming", "Weaponry", "Spear" },
     },
 
     -- ========================================================================
@@ -244,8 +280,9 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.65, g = 0.60, b = 0.50 },
         description = "Signs, plaques, notice boards, and informational displays.",
+        cover = { 277925 },  -- Blue Tortollan Signpost
         namePatterns = { "Sign", "Plaque", "Notice" },
-        excludePatterns = { "Design", "Insignia", "Signed" },
+        excludePatterns = { "Design", "Insignia", "Signed", "Signal" },
     },
 
     ["walls-dividers"] = {
@@ -254,8 +291,11 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.50, g = 0.50, b = 0.50 },
         description = "Interior walls, room dividers, partitions, and structural screens.",
+        cover = { 249466 },  -- Valarjar Shield Wall
         namePatterns = { "Wall", "Partition", "Divider", "Room Screen" },
         excludePatterns = { "Sconce", "Drape" },
+        needTags = { "structural" },
+        keepPatterns = { "Shield Wall", "Stone Wall", "Bookcase Wall" },
     },
 
     ["spooky-macabre"] = {
@@ -264,6 +304,7 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.45, g = 0.55, b = 0.35 },
         description = "Skulls, coffins, bones, skeletons, graves, and eerie decor.",
+        cover = { 284502 },  -- Maldraxxi Horned Beast Skull
         namePatterns = { "Skull", "Coffin", "Bone", "Skeleton", "Grave", "Tombstone" },
         excludePatterns = { "Backbone" },
     },
@@ -278,6 +319,7 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.40, g = 0.80, b = 1.00 },
         description = "All decor items that can be customized with dyes at the Dye Studio.",
+        cover = { 280635 },  -- Maxwell Stables Saddle
         resolver = "dyeable",
     },
 
@@ -287,6 +329,7 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 1.00, g = 0.78, b = 0.30 },
         description = "Unique-trophy decor and Preyseeker effigies -- the rare trophies earned through hard PVE content (raids, dungeons, prey hunts).",
+        cover = { 265950 },  -- Dreamrift Vanquisher's Aureate Trophy
         resolver = "trophies",
     },
 
@@ -296,6 +339,7 @@ HDGR_CollectionDefinitions = {
         tier = "collection",
         color = { r = 0.55, g = 0.80, b = 0.45 },
         description = "Decor sold by vendors in the housing neighborhoods, Founder's Point and Razorwind Shores.",
+        cover = { 266240 },  -- Founder's Point Large Garden Cluster
         resolver = "neighborhood",
     },
 
@@ -308,27 +352,9 @@ HDGR_CollectionDefinitions = {
         color = { r = 0.9, g = 0.7, b = 0.2 },
         description = HDG.Constants.IS_122 and "The decor you got most recently, newest first."
             or "Decor items recently added to your house chest.",
+        cover = { 246871 },  -- Hay-Filled Sturdy Feeding Trough
         resolver = "recently-learned",
     },
 }
 
 -- Display order for minicard grid
-HDGR_CollectionOrder = {
-    -- Special (most useful first)
-    "recently-learned", "dyeable", "trophies", "neighborhood",
-    -- Furniture
-    "chairs-seating", "tables-desks", "beds-bedding",
-    "shelves-storage", "barrels-crates", "cushions-pillows",
-    -- Lighting
-    "candles-braziers", "lamps-lanterns", "chandeliers",
-    -- Textiles
-    "rugs-carpets", "banners-flags", "curtains-drapes",
-    -- Knowledge & Art
-    "books-scrolls", "paintings-art",
-    -- Nature & Outdoor
-    "plants-trees", "rocks-stone", "fountains-water", "garden-planting",
-    -- Functional
-    "fireplaces", "food-drink", "weapon-displays", "workshop-craft",
-    -- Decor & Thematic
-    "signs-plaques", "walls-dividers", "spooky-macabre",
-}

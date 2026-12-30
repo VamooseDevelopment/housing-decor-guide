@@ -255,27 +255,26 @@ end
 -- binding a widget twice would hook its OnShow twice, so a bound one is skipped.
 function Engine:Build(rootFrame, config)
     if not (rootFrame and rootFrame.widgets and config and config.widgets) then return end
+    if not rootFrame._hdgrReaders then rootFrame._hdgrReaders = HDG.Paths.NewReaderIndex() end
     for id, spec in pairs(config.widgets) do
         local widget = rootFrame.widgets[id]
         if widget and spec.binding and not widget._hdgrBound then
             _bindWidget(widget, id, spec)
+            rootFrame._hdgrReaders:Add(widget, widget._hdgrReadsClosure)
         end
     end
 end
 
--- Per-widget Apply step. Returns "refreshed" / "skipped" / nil (not bound).
-local function _applyWidget(widget, state, invalidation, dispatchCtx)
-    if not (widget._hdgrBound and widget._hdgrBinding and widget._hdgrDispatcher) then return nil end
-    local readsClosure = widget._hdgrReadsClosure   -- _bindWidget always sets this (strict read)
-    if not HDG.Paths.MatchesAny(readsClosure, invalidation) then return "skipped" end
+-- Per-widget Apply step, for a widget the change touches. True when it was pushed.
+local function _applyWidget(widget, state, dispatchCtx)
     -- Skip hidden widgets (zero cost) and mark them stale: the Layout pass that
     -- reveals them pushes them (Engine:PushIfStale).
     if widget.IsShown and not widget:IsShown() then  -- exception(boundary): IsShown absent in headless test mock; FrameXML-only
         widget._hdgrStale = true
-        return "skipped"
+        return false
     end
     pushOne(widget, state, dispatchCtx)
-    return "refreshed"
+    return true
 end
 
 -- True when `invalidation` is PURELY log-subtree churn (every path under
@@ -295,8 +294,8 @@ local function _isLogChurnInvalidation(invalidation)
     return invalidation[1] ~= nil
 end
 
--- Push state to every bound widget. `invalidation` (path list or "*") scopes
--- the walk; nil defaults to "*".
+-- Push state to the bound widgets that read what changed. `invalidation`: path list
+-- or "*"; nil defaults to "*".
 function Engine:Apply(rootFrame, state, ctx, invalidation)
     self._showingForPipeline = false   -- see ShowForPipeline
     self._revealing = false            -- see SetRevealing
@@ -308,18 +307,15 @@ function Engine:Apply(rootFrame, state, ctx, invalidation)
     -- it can't drive a self-sustaining 100s/sec spam loop.
     local traceActive = HDG.Log:IsTraceActive("invalidations")
                         and not _isLogChurnInvalidation(invalidation)
-    local refreshed, skipped = 0, 0
+    local refreshed = 0
 
     -- dispatchCtx.actionType lets scrollbox-style widgets read retainsScroll
     -- (keep vs reset scroll on re-push).
     local dispatchCtx = { actionType = ctx and ctx.actionType }
 
-    for _, widget in pairs(rootFrame.widgets) do
-        local outcome = _applyWidget(widget, state, invalidation, dispatchCtx)
-        if traceActive and outcome then
-            if outcome == "refreshed" then refreshed = refreshed + 1
-            else skipped = skipped + 1 end
-        end
+    local readers = rootFrame._hdgrReaders
+    for _, widget in ipairs(readers:ReadersOf(invalidation)) do
+        if _applyWidget(widget, state, dispatchCtx) then refreshed = refreshed + 1 end
     end
 
     if traceActive then
@@ -333,6 +329,6 @@ function Engine:Apply(rootFrame, state, ctx, invalidation)
         end
         HDG.Log:Debug("invalidations",
             ("apply: invalidation=%s refreshed=%d skipped=%d"):format(
-                invStr, refreshed, skipped))
+                invStr, refreshed, readers.count - refreshed))
     end
 end

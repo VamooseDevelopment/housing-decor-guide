@@ -58,12 +58,6 @@ end
 -- slots via Environment:Declare in their onInitialize.
 HDG.Environment.SLOTS = {
     {
-        name        = "scheme",
-        default     = (HDG.Theme:GetScheme()) or {},
-        validator   = function(v) return type(v) == "table" end,
-        description = "Active colour scheme + fonts + backdrops",
-    },
-    {
         name        = "locale",
         default     = HDG.L or {},
         validator   = function(v) return type(v) == "table" end,
@@ -303,6 +297,8 @@ SlashCmdList["HDG"] = function(msg)
         D:DumpDecor(rest)
     elseif first == "tipdump" then
         D:TipDump(rest)
+    elseif lower == "repprobe" then
+        HDG.RepProbe.Run()
     elseif lower == "petscale" then
         D:PetScale()
     elseif lower == "winterveil" then

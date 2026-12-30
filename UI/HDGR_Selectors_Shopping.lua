@@ -2,15 +2,18 @@
 --
 -- Selector graph:
 --   shopping.activeList          -> active list record or nil
---   shopping.activeListId        -> primitive id ("" or "Lnnn")
---   shopping.activeListMenuItems -> dropdown menu items for the switcher
---   shopping.summary             -> { itemCount, vendorCount, wishCount, ahCount, goldCost }
---   shopping.summaryText         -> display text for header
+--   shopping.showsWishlist       -> the window shows the Wishlist, not the active list
+--   shopping.shownListId         -> what the window shows ("" / "Lnnn" / WISHLIST_ID)
+--   shopping.activeListMenuItems -> the player's lists, by name
+--   shopping.shownListMenuItems  -> the switcher's menu: the Wishlist, then the player's lists
 --   shopping.attribution         -> { source, url, desc, date, author } from list.meta
---   shopping.hasAttribution      -> bool (visibility gate for banner)
---   shopping.attributionText     -> display text for banner
+--   shopping.metaText            -> the line under the switcher: where the list came from
 --   shopping.activeListEntries   -> flat list enriched with vendor info
---   shopping.entriesByZone       -> tree-via-flat-projection for scrollbox
+--   shopping.wishlistEntries     -> the same for the Wishlist
+--   shopping.shownEntries        -> whichever the window shows
+--
+-- What the window draws from them (the boxes, the prices, the foot) is
+-- UI/HDGR_Selectors_ShoppingTrip.lua's.
 --
 -- Vendor coords from VendorAugment:Get(npcID). All selectors strict-read.
 
@@ -49,24 +52,17 @@ Selectors:Register("shopping.neighborhood", {
     end,
 })
 
--- The window's two rows: its title bar, and the list at the height the player dragged it to.
-local TITLE_BAR_H = 28
+-- Everything under the title bar, at the height the player dragged it to. A height kept from
+-- before the window had its foot can be too short for it.
 Selectors:Register("shopping.listHeight", {
     reads = { "account.ui.shoppingListHeight" },
-    fn = function(state) return state.account.ui.shoppingListHeight end,
-})
-Selectors:Register("shopping.windowRows", {
-    calls = { "shopping.listHeight" },
-    fn = function(state, ctx)
-        return { TITLE_BAR_H, Selectors:Call("shopping.listHeight", state, ctx) }
-    end,
+    fn = function(state) return math.max(state.account.ui.shoppingListHeight, HDG.Constants.SHOP_TRIP.MIN_HEIGHT) end,
 })
 
 -- The word beside the toggle. The switch carries the choice in colour, which
 -- is exactly what a colour-blind player cannot read -- so the side is also
 -- named. account.config.locale is declared because this sits on the shopping
--- SATELLITE window, which RefreshMainWindow does not repaint on a locale swap
--- (same reason merchant.buyAllLabel declares it).
+-- SATELLITE window, which RefreshMainWindow does not repaint on a locale swap.
 Selectors:Register("shopping.neighborhoodLabel", {
     calls = { "shopping.neighborhood" },
     reads = { "account.config.locale" },
@@ -99,15 +95,55 @@ Selectors:Register("shopping.activeListItemIDs", {
     end,
 })
 
--- Active list ID as bare primitive for dropdown binding.current.
-Selectors:Register("shopping.activeListId", {
-    reads = { "account.activeShoppingListId" },
-    fn = function(state) return state.account.activeShoppingListId end,
+-- The active list's name, for the words that say where "+ Shopping list" puts things.
+Selectors:Register("shopping.activeListName", {
+    reads = { "account.activeShoppingListId", "account.config.locale" },
+    calls = { "shopping.activeListMenuItems" },
+    fn = function(state, ctx)
+        local id = state.account.activeShoppingListId
+        for _, item in ipairs(Selectors:Call("shopping.activeListMenuItems", state, ctx)) do
+            if item.value == id then return item.text end
+        end
+        return HDG.Locale:Get("SHOP_NO_LIST")   -- no list is active
+    end,
 })
 
--- True when the account has >1 shopping list -> gates the Delete-List button
--- (you can't delete your only list, which keeps activeShoppingListId non-empty
--- so "Add to Cart" never dead-ends).
+-- ===== What the window shows: the Wishlist, or the active list ===============
+-- Everything the window draws reads the shown* selectors; buying, the zone popup and
+-- "+ Shopping list" read the active* ones, which never hold the Wishlist.
+
+Selectors:Register("shopping.showsWishlist", {
+    reads = { "account.ui.shoppingShowsWishlist" },
+    fn = function(state) return state.account.ui.shoppingShowsWishlist end,
+})
+
+-- Bare primitive for the switcher's binding.current.
+Selectors:Register("shopping.shownListId", {
+    reads = { "account.activeShoppingListId" },
+    calls = { "shopping.showsWishlist" },
+    fn = function(state, ctx)
+        if Selectors:Call("shopping.showsWishlist", state, ctx) then return HDG.Constants.WISHLIST_ID end
+        return state.account.activeShoppingListId
+    end,
+})
+
+-- The Wishlist is always there under its own name.
+Selectors:Register("shopping.canRename", {
+    calls = { "shopping.showsWishlist" },
+    fn = function(state, ctx) return not Selectors:Call("shopping.showsWishlist", state, ctx) end,
+})
+
+-- Neither the Wishlist nor the only shopping list can go: with a list always left,
+-- activeShoppingListId is never "" and "+ Shopping list" always has somewhere to add.
+Selectors:Register("shopping.canDelete", {
+    calls = { "shopping.showsWishlist", "shopping.hasMultipleLists" },
+    fn = function(state, ctx)
+        return not Selectors:Call("shopping.showsWishlist", state, ctx)
+            and Selectors:Call("shopping.hasMultipleLists", state, ctx)
+    end,
+})
+
+-- True when the account has >1 shopping list.
 Selectors:Register("shopping.hasMultipleLists", {
     reads = { "account.vendorShoppingLists" },
     fn = function(state)
@@ -120,7 +156,14 @@ Selectors:Register("shopping.hasMultipleLists", {
     end,
 })
 
--- Menu items for the list-switcher dropdown. Alphabetical by name.
+-- A list made later has the longer or the greater id: "L9" before "L10".
+local function _byNameThenAge(a, b)
+    if a.name ~= b.name then return a.name < b.name end
+    if #a.id ~= #b.id then return #a.id < #b.id end
+    return a.id < b.id
+end
+-- Menu items for the list-switcher dropdown. Alphabetical by name; of two with one name the
+-- later says so: "Void Collection (2)".
 Selectors:Register("shopping.activeListMenuItems", {
     reads = { "account.vendorShoppingLists" },
     fn = function(state)
@@ -129,58 +172,47 @@ Selectors:Register("shopping.activeListMenuItems", {
         for id, list in pairs(state.account.vendorShoppingLists) do
             sorted[#sorted + 1] = { id = id, name = list.name or "Unnamed" }
         end
-        table.sort(sorted, function(a, b) return a.name < b.name end)
+        table.sort(sorted, _byNameThenAge)
+        local seen = {}
         for _, entry in ipairs(sorted) do
-            items[#items + 1] = { text = entry.name, value = entry.id }
+            local nth = (seen[entry.name] or 0) + 1   -- exception(false-positive): count accumulator
+            seen[entry.name] = nth
+            items[#items + 1] = { text = nth > 1 and ("%s (%d)"):format(entry.name, nth) or entry.name, value = entry.id }
         end
         return items
     end,
 })
 
--- Summary stats for the header. goldCost = 0 (cost integration deferred;
--- VendorDB lookup per item would couple this to the static data tick).
-Selectors:Register("shopping.summary", {
-    -- Counts from FILTERED entries (decor-only) so header tallies match shown rows.
-    -- Raw list.items may carry non-decor stacks from pre-decor-filter imports.
-    calls = { "shopping.activeListEntries" },
-    fn = function(state, ctx)
-        local entries = Selectors:Call("shopping.activeListEntries", state, ctx)
-        local out = { itemCount = 0, vendorCount = 0, wishCount = 0, ahCount = 0, goldCost = 0 }
-        local vendors = {}
-        for _, entry in ipairs(entries) do
-            local qty = entry.qty or 1   -- migration: legacy imports may omit qty
-            out.itemCount = out.itemCount + qty
-            -- Three lanes (mirrors _bucketShoppingEntries): vendor (RESOLVED
-            -- vendor) | AH (no resolved vendor + tradeable BoE/crafted) | wishlist.
-            -- A bare npcID that isn't a real vendor (imported drop) is NOT a vendor.
-            if entry.vendor then
-                vendors[entry.npcID] = true
-            elseif entry.isTradeable then
-                out.ahCount = out.ahCount + qty
-            else
-                out.wishCount = out.wishCount + qty
-            end
-        end
-        for _ in pairs(vendors) do out.vendorCount = out.vendorCount + 1 end
-        return out
-    end,
-})
+-- What a list holds, its quantities added up: Buy all, the foot box and the menus count alike.
+local function _quantity(list)
+    local n = 0
+    for _, entry in ipairs(list.items) do n = n + (entry.qty or 1) end   -- migration: legacy imports may omit qty
+    return n
+end
 
--- Display text: "12 items - 3 vendors - 2 AH - 5 wish" or "0 items". Reads scheme for future color.
-Selectors:Register("shopping.summaryText", {
-    reads = { "account.config.scheme" },
-    calls = { "shopping.summary" },
+-- "17 here  94": at a vendor, how much of the list it sells comes first.
+local function _listCount(total, here)
+    if here == 0 then return tostring(total) end
+    return HDG.Theme:ColorCode("semantic.success") .. HDG.Locale:Get("VSIDE_HERE"):format(here) .. "|r  " .. total
+end
+
+-- The switcher's menu: the Wishlist first, then the player's own lists, those with items at
+-- the vendor you are at before the rest.
+Selectors:Register("shopping.shownListMenuItems", {
+    reads = { "account.wishlist", "account.vendorShoppingLists", "account.config.locale", "account.config.scheme" },
+    calls = { "merchant.sidebarLists" },
     fn = function(state, ctx)
-        local s = Selectors:Call("shopping.summary", state, ctx)
-        if s.itemCount == 0 then return "0 items" end
-        local parts = { string.format("%d items", s.itemCount) }
-        if s.vendorCount > 0 then
-            parts[#parts + 1] = string.format("%d vendor%s",
-                s.vendorCount, s.vendorCount == 1 and "" or "s")
+        local wishes = 0
+        for _ in pairs(state.account.wishlist) do wishes = wishes + 1 end
+        local out = {
+            { text = HDG.Locale:Get("WISHLIST_TITLE"), value = HDG.Constants.WISHLIST_ID, right = tostring(wishes) },
+            { kind = "divider" },
+        }
+        for _, list in ipairs(Selectors:Call("merchant.sidebarLists", state, ctx)) do
+            out[#out + 1] = { text = list.name, value = list.id,
+                              right = _listCount(_quantity(state.account.vendorShoppingLists[list.id]), list.here) }
         end
-        -- AH/wish counts intentionally dropped from the header line to make room
-        -- for the + New button now living beside the list dropdown.
-        return table.concat(parts, "  -  ")
+        return out
     end,
 })
 
@@ -203,38 +235,36 @@ Selectors:Register("shopping.attribution", {
     end,
 })
 
--- "player" lists are author-created and don't show the attribution banner.
-Selectors:Register("shopping.hasAttribution", {
-    calls = { "shopping.attribution" },
-    fn = function(state, ctx)
-        local a = Selectors:Call("shopping.attribution", state, ctx)
-        return a.source ~= nil and a.source ~= "" and a.source ~= "player"
-    end,
-})
-
--- URL gate: Open button hidden when no source URL (banner text still shows).
+-- Copy link shows only for a list that came with an address.
 Selectors:Register("shopping.hasUrl", {
-    calls = { "shopping.attribution" },
+    calls = { "shopping.attribution", "shopping.showsWishlist" },
     fn = function(state, ctx)
+        if Selectors:Call("shopping.showsWishlist", state, ctx) then return false end
         local a = Selectors:Call("shopping.attribution", state, ctx)
         return type(a.url) == "string" and a.url ~= ""
     end,
 })
 
--- Banner text: "Imported from <Source>: <desc>  <date>".
-Selectors:Register("shopping.attributionText", {
-    calls = { "shopping.attribution" },
+-- "From Wowhead, 9 March 2026"; nothing for a list the player made.
+local function _fromText(a)
+    if not a.source or a.source == "" or a.source == "player" then return "" end
+    local text = HDG.Locale:Get("SHOP_FROM"):format(a.source:sub(1, 1):upper() .. a.source:sub(2))
+    local date = HDG.Format.LongDate(a.date)
+    return date and text .. ", " .. date or text   -- exception(nullable): not every source dates its lists
+end
+Selectors:Register("shopping.metaText", {
+    reads = { "account.config.locale" },
+    calls = { "shopping.attribution", "shopping.showsWishlist" },
     fn = function(state, ctx)
-        local a = Selectors:Call("shopping.attribution", state, ctx)
-        if not a.source or a.source == "" or a.source == "player" then return "" end
-        local sourceName = a.source:sub(1, 1):upper() .. a.source:sub(2)
-        local label = "Imported from " .. sourceName
-        if a.desc and a.desc ~= "" and a.desc:lower() ~= a.source:lower() then
-            label = label .. ": " .. a.desc
-        end
-        local d = HDG.Format.FriendlyDate(a.date)
-        if d then label = label .. "  " .. d end
-        return label
+        if Selectors:Call("shopping.showsWishlist", state, ctx) then return HDG.Locale:Get("WISHLIST_SAVED") end
+        return _fromText(Selectors:Call("shopping.attribution", state, ctx))
+    end,
+})
+Selectors:Register("shopping.addAllText", {
+    reads = { "account.config.locale" },
+    calls = { "shopping.activeListName" },
+    fn = function(state, ctx)
+        return HDG.Locale:Get("WISHLIST_ADD_ALL_TO"):format(Selectors:Call("shopping.activeListName", state, ctx))
     end,
 })
 
@@ -247,7 +277,7 @@ local function resolveIconID(itemID)
 end
 
 -- (gateFlagsForItem retired: replaced by HousingCatalogObserver._bakeSourceFlags.
---  Chip rendering reads row.sourceFlags via UI.GateChips(itemID).)
+--  Chip rendering reads row.sourceFlags via UI.UnlockChips(itemID).)
 
 -- What a shopping list carries: catalog decor, plus the nine Housing Dyes a
 -- blueprint's list needs (they have no catalog row). ADR-003a: byItemID is
@@ -295,6 +325,45 @@ local function _opensTo(itemID)
     return "decor"
 end
 
+-- One entry ({ itemID, npcID?, qty, addedAt }) with everything a row says about it. `where`:
+-- { side, map }, the character's faction and the neighborhood they shop in.
+local function _enrichEntry(entry, where)
+    -- Vendor coords from VendorAugment; wishlist (no npcID) meta is nil.
+    local meta = entry.npcID and HDG.StaticData.VendorAugment:Get(entry.npcID) or nil
+    return {
+        itemID      = entry.itemID,
+        npcID       = entry.npcID,
+        qty         = entry.qty or 1,   -- migration (legacy import tolerance)
+        addedAt     = entry.addedAt,
+        iconID      = resolveIconID(entry.itemID),
+        -- VendorAugment row: name/zone/mapID/x/y/faction per npcID.
+        -- nil when entry is wishlist (no npcID) or npcID not yet in augment.
+        vendor = meta and {
+            name    = meta.name,
+            zone    = meta.zone,
+            mapID   = meta.mapID,
+            x       = meta.x,
+            y       = meta.y,
+            faction = meta.faction,
+            note    = meta.note,   -- exception(nullable): a curated note, on some vendors only
+            otherSide = HDG.VendorRank.OtherSide(meta.faction, where.side),
+        } or nil,
+        -- Wishlist (no npcID) render hint: where the catalog says it sells.
+        availableFrom = (not entry.npcID) and _resolveWishlistVendor(entry.itemID, where.map, where.side) or nil,
+        -- BoE = crafted (Professions) = the only AH-tradeable decor -> Auction House
+        -- lane. Housing dyes never bind, and the AH is where they are bought.
+        isTradeable = HDG.Constants.HOUSING_DYE_ITEM_IDS[entry.itemID] == true
+            or HDG.HousingCatalogObserver:GetBindTypeForItem(entry.itemID) == "BoE",
+        opens = _opensTo(entry.itemID),
+    }
+end
+
+local function _where(state, ctx)
+    local faction = Selectors:Call("shopping.neighborhood", state, ctx)
+    return { side = state.session.identity.factionGroup,
+             map  = faction and HDG.Constants.NEIGHBORHOOD_MAP_BY_FACTION[faction] or nil }   -- exception(nullable): no neighborhood preferred
+end
+
 Selectors:Register("shopping.activeListEntries", {
     reads = {"session.resolvers.staticData.tick",  "session.itemNames.names", "session.resolvers.catalog.tick",
              "session.identity.factionGroup" },
@@ -303,95 +372,76 @@ Selectors:Register("shopping.activeListEntries", {
         local list = Selectors:Call("shopping.activeList", state, ctx)
         if not list then return {} end
         local sweep = state.session.resolvers.catalog.tick
-        -- Only the wishlist hint below needs this. Entries that already carry an
+        -- Only the wishlist hint needs the neighborhood. Entries that already carry an
         -- npcID render the vendor they were resolved to -- ShoppingController
         -- rewrites those on the store when the preference changes, so the
         -- grouping and this hint stay in step without resolving twice.
-        local prefFaction  = Selectors:Call("shopping.neighborhood", state, ctx)
-        local preferredMap = prefFaction
-            and HDG.Constants.NEIGHBORHOOD_MAP_BY_FACTION[prefFaction] or nil
-        local out = {}
+        local where, out = _where(state, ctx), {}
         for _, entry in ipairs(list.items) do
             -- Drop non-housing items (reagents, crafting mats) that may have
             -- been imported via Wowdb or pushed from the Recipes materials panel.
             -- The shopping list is decor and housing dyes; anything else is noise.
             -- Cold-start (sweep == 0): pass through until catalog loads.
-            if _isShoppable(entry.itemID, sweep) then
-                -- Vendor coords from VendorAugment; wishlist (no npcID) meta is nil.
-                local meta = entry.npcID and HDG.StaticData.VendorAugment:Get(entry.npcID) or nil
-                out[#out + 1] = {
-                    itemID      = entry.itemID,
-                    npcID       = entry.npcID,
-                    qty         = entry.qty or 1,   -- migration (legacy import tolerance)
-                    addedAt     = entry.addedAt,
-                    iconID      = resolveIconID(entry.itemID),
-                    gold        = 0,  -- cost not derivable from catalog alone
-                    -- VendorAugment row: name/zone/mapID/x/y/faction per npcID.
-                    -- nil when entry is wishlist (no npcID) or npcID not yet in augment.
-                    vendor = meta and {
-                        name    = meta.name,
-                        zone    = meta.zone,
-                        mapID   = meta.mapID,
-                        x       = meta.x,
-                        y       = meta.y,
-                        faction = meta.faction,
-                        note    = meta.note,   -- exception(nullable): a curated note, on some vendors only
-                        otherSide = HDG.VendorRank.OtherSide(meta.faction, state.session.identity.factionGroup),
-                    } or nil,
-                    -- Wishlist (no npcID) render hint: where the catalog says it sells.
-                    availableFrom = (not entry.npcID)
-                        and _resolveWishlistVendor(entry.itemID, preferredMap, state.session.identity.factionGroup) or nil,
-                    -- BoE = crafted (Professions) = the only AH-tradeable decor -> Auction House
-                    -- lane. Housing dyes never bind, and the AH is where they are bought.
-                    isTradeable = HDG.Constants.HOUSING_DYE_ITEM_IDS[entry.itemID] == true
-                        or HDG.HousingCatalogObserver:GetBindTypeForItem(entry.itemID) == "BoE",
-                    opens = _opensTo(entry.itemID),
-                }
-            end
+            if _isShoppable(entry.itemID, sweep) then out[#out + 1] = _enrichEntry(entry, where) end
         end
         return out
     end,
 })
 
--- Bucket entries into three lanes: vendor (RESOLVED vendor -> zone>vendor>items),
--- Auction House (no resolved vendor but BoE/crafted), and wishlist (everything else
--- -- non-purchasable drops/quests/achievements). Routing keys on a RESOLVED vendor,
--- not a bare npcID: an imported drop/quest can carry an npcID that ISN'T a real
--- vendor in VendorAugment, and those belong in wishlist, not a bogus "Unknown" zone
--- (you can't buy a world-drop from a vendor). Vendor wins over AH.
-local function _bucketShoppingEntries(entries)
-    local wish, ah, zones, zoneOrder = {}, {}, {}, {}
-    for _, entry in ipairs(entries) do
-        if not entry.vendor then
-            if entry.isTradeable then ah[#ah + 1] = entry else wish[#wish + 1] = entry end
-        else
-            local zoneName = entry.vendor and entry.vendor.zone or "Unknown"
-            local z = zones[zoneName]
-            if not z then
-                z = { _vendors = {}, _vendorList = {} }
-                zones[zoneName] = z
-                zoneOrder[#zoneOrder + 1] = zoneName
-            end
-            local v = z._vendors[entry.npcID]
-            if not v then
-                v = { vendor = entry.vendor, items = {} }
-                z._vendors[entry.npcID] = v
-                z._vendorList[#z._vendorList + 1] = entry.npcID
-            end
-            v.items[#v.items + 1] = entry
-        end
-    end
-    table.sort(zoneOrder)
-    for _, zoneName in ipairs(zoneOrder) do
-        local z = zones[zoneName]
-        table.sort(z._vendorList, function(a, b)
-            local va = z._vendors[a].vendor
-            local vb = z._vendors[b].vendor
-            return (va and va.name or "") < (vb and vb.name or "")
-        end)
-    end
-    return wish, ah, zones, zoneOrder
+-- The Wishlist's itemIDs, oldest first.
+local function _wishedInOrder(wishlist)
+    local ids = {}
+    for itemID in pairs(wishlist) do ids[#ids + 1] = itemID end
+    table.sort(ids, function(a, b)
+        if wishlist[a] ~= wishlist[b] then return wishlist[a] < wishlist[b] end
+        return a < b
+    end)
+    return ids
 end
+
+-- The Wishlist as entries: one of each, under the vendor the catalog names. `saved` marks a
+-- Wishlist row: whether the player has the piece, and whether the active list does.
+Selectors:Register("shopping.wishlistEntries", {
+    reads = { "account.wishlist", "session.resolvers.staticData.tick", "session.itemNames.names",
+              "session.resolvers.catalog.tick", "session.identity.factionGroup" },
+    calls = { "shopping.neighborhood", "shopping.activeListItemIDs", "decor.isCollected" },
+    fn = function(state, ctx)
+        local where, wishlist = _where(state, ctx), state.account.wishlist
+        local listed      = Selectors:Call("shopping.activeListItemIDs", state, ctx)
+        local isCollected = Selectors:Call("decor.isCollected", state, ctx)
+        local out = {}
+        for _, itemID in ipairs(_wishedInOrder(wishlist)) do
+            local vendor = HDG.VendorRank.Pick(HDG.HousingCatalogObserver:GetRow(itemID), where.map, where.side)
+            local entry = _enrichEntry({ itemID = itemID, qty = 1, addedAt = wishlist[itemID],
+                                         npcID = vendor and vendor.npcID or nil }, where)   -- exception(nullable): no vendor sells it
+            entry.saved = { collected = isCollected(itemID), listed = listed[itemID] == true }
+            out[#out + 1] = entry
+        end
+        return out
+    end,
+})
+
+Selectors:Register("shopping.shownEntries", {
+    calls = { "shopping.showsWishlist", "shopping.wishlistEntries", "shopping.activeListEntries" },
+    fn = function(state, ctx)
+        local wishlist = Selectors:Call("shopping.showsWishlist", state, ctx)
+        return Selectors:Call(wishlist and "shopping.wishlistEntries" or "shopping.activeListEntries", state, ctx)
+    end,
+})
+
+-- Whether Add all has anything to add.
+Selectors:Register("shopping.canAddWishes", {
+    calls = { "shopping.wishlistEntries" },
+    fn = function(state, ctx)
+        for _, entry in ipairs(Selectors:Call("shopping.wishlistEntries", state, ctx)) do
+            if not entry.saved.listed then return true end
+        end
+        return false
+    end,
+})
+
+local function _itemsText(n)   return n == 1 and HDG.Locale:Get("SHOP_ITEMS_ONE")   or HDG.Locale:Get("SHOP_ITEMS"):format(n) end
+local function _vendorsText(n) return n == 1 and HDG.Locale:Get("SHOP_VENDORS_ONE") or HDG.Locale:Get("SHOP_VENDORS"):format(n) end
 
 -- What a vendor still wants before it sells an item, in words, by source tag kind.
 -- Whether it still wants it is Requirements' answer.
@@ -413,57 +463,15 @@ function NEED.ACH(tag)
 end
 
 -- The first thing standing between the player and buying this item from its vendor, or
--- nil, and the achievement when that is what it is. With nothing of the player's own in the
+-- nil, the achievement when that is what it is, and the need's kind. With nothing of the player's own in the
 -- way, the holiday or garrison building it waits for.
 local function _needsText(item)
     local catRow = HDG.HousingCatalogObserver:GetRow(item.itemID)
     if not catRow then return nil end  -- exception(nullable): the catalog has not loaded yet
     local tag, at = HDG.Requirements.FirstNeed(catRow, item.vendor.mapID)
     if not tag then return HDG.DecorFormat:Condition(catRow) end   -- exception(nullable): nothing in the way
-    return NEED[tag.kind](tag, catRow.questID, at)
-end
-
--- Per-item row envelope. Source chips via GateChips(itemID); no per-source flags in envelope.
-local function _buildShoppingItemRow(item, npcID)
-    local needs, needsAchievementID = _needsText(item)
-    return {
-        kind   = "item", itemID = item.itemID, npcID = npcID,
-        qty    = item.qty,
-        opens  = item.opens,
-        iconID = item.iconID,
-        gold   = item.gold,
-        needs  = needs,
-        needsAchievementID = needsAchievementID,
-    }
-end
-
--- Append wishlist header (always) + items (when expanded).
--- Even empty wishlist shows a header so the user knows where items would land.
-local function _appendWishSection(rows, wish, wishCollapsed)
-    rows[#rows + 1] = { kind = "wishHeader", collapsed = wishCollapsed, count = #wish }
-    if wishCollapsed then return end
-    for _, w in ipairs(wish) do
-        rows[#rows + 1] = {
-            kind = "wishItem", itemID = w.itemID, qty = w.qty,
-            addedAt = w.addedAt, iconID = w.iconID, opens = w.opens,
-            availableFrom = w.availableFrom,   -- catalog "where to buy" hint (display only)
-        }
-    end
-end
-
--- Append Auction House header + items (when expanded). Crafted/BoE decor: bought
--- off the AH (or crafted). Header omitted entirely when empty (unlike wishlist,
--- which has a manual add button -- the AH lane is purely auto-populated).
-local function _appendAhSection(rows, ah, ahCollapsed)
-    if #ah == 0 then return end
-    rows[#rows + 1] = { kind = "ahHeader", collapsed = ahCollapsed, count = #ah }
-    if ahCollapsed then return end
-    for _, a in ipairs(ah) do
-        rows[#rows + 1] = {
-            kind = "ahItem", itemID = a.itemID, qty = a.qty,
-            addedAt = a.addedAt, iconID = a.iconID, opens = a.opens,
-        }
-    end
+    local text, achievementID = NEED[tag.kind](tag, catRow.questID, at)
+    return text, achievementID, tag.kind
 end
 
 -- What to know before travelling to a vendor: it belongs to the other side (nothing else
@@ -473,69 +481,6 @@ local function _vendorNeedsText(vendor)
     if vendor.otherSide then return HDG.Locale:Get(ONLY_SIDE[vendor.faction]) end
     return vendor.note
 end
-
--- Append vendor header + (when expanded) per-item rows for one vendor.
-local function _appendVendorSection(rows, npcID, v, zoneName, vendorCollapsed)
-    local vCollapsed = vendorCollapsed[npcID] == true
-    rows[#rows + 1] = {
-        kind = "vendor", npcID = npcID,
-        name = v.vendor.name,
-        zone = zoneName, collapsed = vCollapsed,
-        itemCount = #v.items,
-        needs = _vendorNeedsText(v.vendor),
-    }
-    if vCollapsed then return end
-    for _, item in ipairs(v.items) do
-        rows[#rows + 1] = _buildShoppingItemRow(item, npcID)
-    end
-end
-
--- Append zone header + (when expanded) per-vendor sections for one zone.
-local function _appendZoneSection(rows, zoneName, z, zoneCollapsed, vendorCollapsed)
-    local zCollapsed = zoneCollapsed[zoneName] == true
-    rows[#rows + 1] = {
-        kind = "zone", zone = zoneName, collapsed = zCollapsed,
-        vendorCount = #z._vendorList,
-    }
-    if zCollapsed then return end
-    for _, npcID in ipairs(z._vendorList) do
-        _appendVendorSection(rows, npcID, z._vendors[npcID], zoneName, vendorCollapsed)
-    end
-end
-
--- Tree-via-flat-projection: wishHeader -> wishItem* -> zone* -> vendor* -> item*.
--- Collapsed state from session.ui.shoppingList.expanded (zones/vendors map; wishList scalar).
-Selectors:Register("shopping.entriesByZone", {
-    reads = {
-        "session.ui.shoppingList.expanded",
-        "session.itemNames.names",
-        "session.resolvers.catalog.tick",
-        -- An item row's "Needs ..." line. questLog too: a quest's flag can land after its
-        -- turn-in, and leaving the log asks again.
-        "session.resolvers.rep.tick", "session.resolvers.questStatus.tick", "session.resolvers.questLog.tick",
-        "session.resolvers.achievementStatus.tick", "session.resolvers.questTitles.tick", "account.config.locale",
-    },
-    calls = { "shopping.activeListEntries" },
-    fn = function(state, ctx)
-        local entries  = Selectors:Call("shopping.activeListEntries", state, ctx)
-        local expanded = state.session.ui.shoppingList.expanded
-        local wishCollapsed   = expanded.wishList == true
-        local ahCollapsed     = expanded.ahList   == true
-        local zoneCollapsed   = expanded.zones    -- map
-        local vendorCollapsed = expanded.vendors  -- map
-
-        local wish, ah, zones, zoneOrder = _bucketShoppingEntries(entries)
-
-        -- Order: Wishlist -> Auction House -> vendor zones.
-        local rows = {}
-        _appendWishSection(rows, wish, wishCollapsed)
-        _appendAhSection(rows, ah, ahCollapsed)
-        for _, zoneName in ipairs(zoneOrder) do
-            _appendZoneSection(rows, zoneName, zones[zoneName], zoneCollapsed, vendorCollapsed)
-        end
-        return rows
-    end,
-})
 
 -- ===== Vendor buying (spec docs/HDGR_VENDOR_BUYING_SPEC.md s4) ===============
 -- Join key = "itemID stocked at the OPEN merchant", NOT the list entry's stored
@@ -599,77 +544,16 @@ Selectors:Register("merchant.buyAllSummary", {
     end,
 })
 
-local function _countLine(n, oneKey, manyKey)
-    if n == 1 then return HDG.Locale:Get(oneKey) end
-    return HDG.Locale:Get(manyKey):format(n)
-end
+-- ===== The lists at this vendor, and the sidebar beside it ===================
+-- What the sidebar says is UI/HDGR_Selectors_VendorSidebar.lua's.
 
--- The Buy All confirm's body: "Buy 18 items?", what it spends of each payment,
--- every payment it uses more than half of (warning colour), and the locked items
--- it leaves out. account.config.scheme / locale: colour codes and words baked in.
-Selectors:Register("merchant.buyAllConfirmText", {
-    reads = { "account.config.scheme", "account.config.locale" },
-    calls = { "merchant.buyAllSummary" },
-    fn = function(state, ctx)
-        local s = Selectors:Call("merchant.buyAllSummary", state, ctx)
-        local lines = { _countLine(s.totalQty, "MERCHANT_CONFIRM_ONE", "MERCHANT_CONFIRM_MANY"),
-                        W.SpendLine(s.spend) }
-        local warn = W.WarnLines(s.spend)
-        if #warn > 0 then
-            lines[#lines + 1] = HDG.Theme:ColorCode("semantic.warning") .. table.concat(warn, "\n") .. "|r"
-        end
-        if s.lockedCount > 0 then
-            lines[#lines + 1] = _countLine(s.lockedCount, "MERCHANT_LOCKED_ONE", "MERCHANT_LOCKED_MANY")
-        end
-        return table.concat(lines, "\n")
-    end,
-})
-
--- Buy All button (shopping window and vendor sidebar): while a run is going it is
--- the Stop button, so it stays live; otherwise it needs something to buy and a
--- wallet that covers all of it -- the sidebar's footer names what's short.
-Selectors:Register("merchant.buyAllEnabled", {
-    reads = { "session.merchant.open", "session.merchant.buying" },
-    calls = { "merchant.buyAllSummary" },
-    fn = function(state, ctx)
-        local m = state.session.merchant
-        if not m.open then return false end
-        if m.buying then return true end
-        local s = Selectors:Call("merchant.buyAllSummary", state, ctx)
-        return s.totalQty > 0 and s.short == nil
-    end,
-})
-
--- Shopping window's Buy All label: "Stop (done/total)" while a run goes -- this
--- window has no other progress readout -- else "Buy All (N)", or plain "Buy All"
--- with nothing here to buy.
-Selectors:Register("merchant.buyAllLabel", {
-    -- account.config.locale: the idle label is localized, and this button lives on
-    -- the shopping SATELLITE window, which RefreshMainWindow doesn't repaint on a
-    -- locale switch -- so declare the dependency to invalidate the label directly.
-    reads = { "session.merchant.buying", "account.config.locale" },
-    calls = { "merchant.buyAllSummary" },
-    fn = function(state, ctx)
-        local b = state.session.merchant.buying
-        if b then return HDG.Locale:Get("SHOP_BUY_ALL_STOP"):format(b.done, b.total) end
-        local n = Selectors:Call("merchant.buyAllSummary", state, ctx).totalQty
-        if n == 0 then return HDG.Locale:Get("SHOP_BUY_ALL") end
-        return HDG.Locale:Get("SHOP_BUY_ALL_COUNT"):format(n)
-    end,
-})
-
--- ===== Vendor sidebar (UI/HDGR_Controller_VendorSidebar.lua) =================
--- Beside Blizzard's merchant window: every list with how many of its items this
--- vendor sells, the active list's items here with their prices, the run's spend
--- against the wallet, and Buy All. Mockup docs/mockups/vendor_sidebar.html.
-
--- How many of a list's items this vendor sells -- the same items
--- shopping.activeListEntries keeps (catalog decor and housing dyes), so the
+-- How much of a list this vendor sells, quantities added up as Buy All (N) adds them -- the
+-- same items shopping.activeListEntries keeps (catalog decor and housing dyes), so the
 -- active list's count and its item rows agree.
 local function _countHere(list, byItemID, sweep)
     local n = 0
     for _, entry in ipairs(list.items) do
-        if byItemID[entry.itemID] and _isShoppable(entry.itemID, sweep) then n = n + 1 end
+        if byItemID[entry.itemID] and _isShoppable(entry.itemID, sweep) then n = n + (entry.qty or 1) end   -- migration: legacy imports may omit qty
     end
     return n
 end
@@ -703,17 +587,20 @@ Selectors:Register("merchant.sidebarLists", {
 })
 
 -- Shown at an open vendor that sells something on any list, unless the setting
--- is off or the X hid it for this visit. Kept up while a run goes: the purchase
+-- is off or the X hid it for this visit. It steps aside for the Shopping List window,
+-- which has the same vendor on top. Kept up while a run goes: the purchase
 -- credit takes bought items off the list, and the last one landing would
--- otherwise pull the sidebar away from under its own progress bar.
+-- otherwise pull the sidebar away from under its own progress bar. And after a whole
+-- Buy All, to say what it bought.
 Selectors:Register("merchant.sidebarShown", {
     reads = { "session.merchant.open", "session.merchant.sidebarDismissed", "session.merchant.buying",
-              "account.config.merchantVendorSidebar" },
-    calls = { "merchant.sidebarLists" },
+              "session.merchant.bought", "account.config.merchantVendorSidebar" },
+    calls = { "merchant.sidebarLists", "shopping.windowVisible" },
     fn = function(state, ctx)
         local m = state.session.merchant
         if not (m.open and state.account.config.merchantVendorSidebar) or m.sidebarDismissed then return false end
-        if m.buying then return true end
+        if Selectors:Call("shopping.windowVisible", state, ctx) then return false end
+        if m.buying or m.bought then return true end
         for _, list in ipairs(Selectors:Call("merchant.sidebarLists", state, ctx)) do
             if list.here > 0 then return true end
         end
@@ -721,143 +608,6 @@ Selectors:Register("merchant.sidebarShown", {
     end,
 })
 
-local function _activeListName(state, ctx)
-    local list = Selectors:Call("shopping.activeList", state, ctx)
-    if not list then return HDG.Locale:Get("SHOP_NO_LIST") end   -- exception(nullable): no list is active
-    return list.name
-end
-
--- "<list> at this vendor".
-Selectors:Register("merchant.sidebarHeading", {
-    reads = { "account.config.locale" },
-    calls = { "shopping.activeList" },
-    fn = function(state, ctx)
-        return HDG.Locale:Get("VSIDE_AT_VENDOR"):format(_activeListName(state, ctx))
-    end,
-})
-
--- One cost per line, for the item row's right column ("120g" over "20 Undercoin").
-local function _costLines(costs, qty)
-    local lines = {}
-    for _, cost in ipairs(costs) do lines[#lines + 1] = W.FormatAmount(cost, cost.amount * qty) end
-    return table.concat(lines, "\n")
-end
-
-local function _sidebarItem(s)
-    local e, stock = s.entry, s.stock
-    local ed = { itemID = e.itemID, npcID = e.npcID, icon = stock.icon, buyable = s.buyable,
-                 name = stock.name or "?" }   -- exception(boundary): MerchantItemInfo.name is nilable while a slot streams in
-    if s.buyable then
-        ed.sub  = HDG.Locale:Get("VSIDE_WANT"):format(e.qty, W.FormatCosts(stock.costs, 1))
-        ed.cost = _costLines(stock.costs, e.qty)
-    else
-        ed.sub  = HDG.Locale:Get("VSIDE_LOCKED")
-        ed.cost = HDG.Locale:Get("VSIDE_NOT_IN_BUY_ALL")
-    end
-    return ed
-end
-
--- The active list's items at this vendor, as row envelopes: { itemID, npcID,
--- icon, name, buyable, sub, cost }. sub/cost carry their colour codes.
-Selectors:Register("merchant.sidebarItems", {
-    reads = { "account.config.scheme", "account.config.locale" },
-    calls = { "merchant.stockedFromList" },
-    fn = function(state, ctx)
-        local out = {}
-        for _, s in ipairs(Selectors:Call("merchant.stockedFromList", state, ctx)) do
-            out[#out + 1] = _sidebarItem(s)
-        end
-        return out
-    end,
-})
-
-Selectors:Register("merchant.sidebarHasItems", {
-    calls = { "merchant.stockedFromList" },
-    fn = function(state, ctx) return #Selectors:Call("merchant.stockedFromList", state, ctx) > 0 end,
-})
-
-Selectors:Register("merchant.sidebarEmpty", {
-    calls = { "merchant.sidebarHasItems" },
-    fn = function(state, ctx) return not Selectors:Call("merchant.sidebarHasItems", state, ctx) end,
-})
-
--- "Nothing on <list> is sold here." and where to look instead.
-Selectors:Register("merchant.sidebarEmptyText", {
-    reads = { "account.config.locale" },
-    calls = { "shopping.activeList" },
-    fn = function(state, ctx)
-        return HDG.Locale:Get("VSIDE_EMPTY"):format(_activeListName(state, ctx))
-            .. "\n\n" .. HDG.Locale:Get("VSIDE_EMPTY_HINT")
-    end,
-})
-
--- One wallet line: "Undercoin: 320 of 400  .  80%". The amount keeps its
--- payment's colour; a payment the run uses more than half of reads in the
--- warning colour, one it cannot cover in the error colour.
-local function _walletLine(e)
-    local text = HDG.Locale:Get("VSIDE_WALLET_LINE"):format(W.Name(e), W.FormatAmount(e, e.amount),
-                                                         W.PlainAmount(e, e.have))
-    if e.short then
-        return HDG.Theme:ColorCode("semantic.error") .. HDG.Locale:Get("VSIDE_WALLET_SHORT"):format(text) .. "|r"
-    end
-    if e.flagged then
-        return HDG.Theme:ColorCode("semantic.warning") .. HDG.Locale:Get("VSIDE_WALLET_PCT"):format(text, e.pct) .. "|r"
-    end
-    return text
-end
-
--- The footer's spend, one line per payment, or "0 items" with nothing to buy.
-Selectors:Register("merchant.sidebarWalletText", {
-    reads = { "account.config.scheme", "account.config.locale" },
-    calls = { "merchant.buyAllSummary" },
-    fn = function(state, ctx)
-        local spend = Selectors:Call("merchant.buyAllSummary", state, ctx).spend
-        if #spend == 0 then return HDG.Locale:Get("VSIDE_ZERO") end
-        local lines = {}
-        for _, e in ipairs(spend) do lines[#lines + 1] = _walletLine(e) end
-        return table.concat(lines, "\n")
-    end,
-})
-
-Selectors:Register("merchant.isBuying", {
-    reads = { "session.merchant.buying" },
-    fn = function(state) return state.session.merchant.buying ~= nil end,
-})
-
-Selectors:Register("merchant.notBuying", {
-    reads = { "session.merchant.buying" },
-    fn = function(state) return state.session.merchant.buying == nil end,
-})
-
--- "Bought 4 of 18" while a run goes.
-Selectors:Register("merchant.sidebarProgressText", {
-    reads = { "session.merchant.buying", "account.config.locale" },
-    fn = function(state)
-        local b = state.session.merchant.buying
-        if not b then return "" end
-        return HDG.Locale:Get("VSIDE_BOUGHT"):format(b.done, b.total)
-    end,
-})
-
-Selectors:Register("merchant.sidebarProgress", {
-    reads = { "session.merchant.buying" },
-    fn = function(state)
-        local b = state.session.merchant.buying
-        if not b then return 0 end
-        -- total >= 1: the queue refuses a run with nothing to buy.
-        return b.done / b.total
-    end,
-})
-
--- The sidebar's Buy All: "Stop" while a run goes -- the progress line above it
--- carries the count -- else "Buy All (N)", or plain "Buy All" with nothing here.
-Selectors:Register("merchant.sidebarBuyLabel", {
-    reads = { "session.merchant.buying", "account.config.locale" },
-    calls = { "merchant.buyAllSummary" },
-    fn = function(state, ctx)
-        if state.session.merchant.buying then return HDG.Locale:Get("MERCHANT_STOP") end
-        local n = Selectors:Call("merchant.buyAllSummary", state, ctx).totalQty
-        if n == 0 then return HDG.Locale:Get("SHOP_BUY_ALL") end
-        return HDG.Locale:Get("SHOP_BUY_ALL_COUNT"):format(n)
-    end,
-})
+-- What the boxes of the Shopping List and the vendor sidebar say of an item and of a vendor
+-- (UI/HDGR_Selectors_ShoppingTrip.lua, UI/HDGR_Selectors_VendorSidebar.lua).
+HDG.ShoppingWords = { Needs = _needsText, VendorNeeds = _vendorNeedsText, Items = _itemsText, Vendors = _vendorsText }

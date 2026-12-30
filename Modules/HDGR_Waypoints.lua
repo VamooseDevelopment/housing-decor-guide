@@ -81,7 +81,7 @@ end
 local function successLine(msg)
     HDG.Log:Success("waypoints_user", msg)
     if not HDG.Store:GetState().account.ui.mainWindowShown then
-        print(HDG.Theme:GetTextStateColorToken("success") .. "[HDG]|r " .. msg)  -- exception(boundary): rail not visible; chat is the only feedback surface
+        print(HDG.Theme:ColorCode("ondark.success") .. "[HDG]|r " .. msg)  -- exception(boundary): rail not visible; chat is the only feedback surface
     end
 end
 
@@ -273,9 +273,11 @@ end
 -- A MAP ONLY (owner 2026-10-15) -- it leaves your waypoint alone; Set is the waypoint.
 -- Coords are zone-pct (0-100). Says what happened either way, so no caller hand-rolls
 -- it and none stays silent (combat and a missing location used to be).
--- stepNum: a Decor Quests step's pin, a disc with its number; nil pins a vendor.
-function HDG.Waypoints:ShowOnMap(mapID, pctX, pctY, title, stepNum)
-    local ok, reason = self:_doShowOnMap(mapID, pctX, pctY, title, stepNum)
+-- stepNum: a Decor Quests step's pin carries its number; nil pins a place.
+-- face: what a place's pin carries -- "recipe" where one is learned, "quest" where one starts;
+-- nil a decor vendor's bag.
+function HDG.Waypoints:ShowOnMap(mapID, pctX, pctY, title, stepNum, face)
+    local ok, reason = self:_doShowOnMap(mapID, pctX, pctY, title, stepNum, face)
     if ok then
         successLine(L("WPT_SHOWING"):format(title or L("WPT_NAME_VENDOR")))
     else
@@ -287,9 +289,9 @@ end
 -- The Quest Tracker's place line: a waypoint at the spot AND the map open on it with HDG's
 -- pin, in one click (owner 10-30: the map alone isn't much help there). Every other Map
 -- stays map only. One chat line, the waypoint's; a map that can't open says why instead.
--- faction: Set's, for its other-faction warning (a done decor's vendor).
-function HDG.Waypoints:SetAndShow(mapID, pctX, pctY, title, stepNum, faction)
-    local ok, reason = self:_doShowOnMap(mapID, pctX, pctY, title, stepNum)
+-- faction: Set's, for its other-faction warning (a done decor's vendor); face: ShowOnMap's.
+function HDG.Waypoints:SetAndShow(mapID, pctX, pctY, title, stepNum, faction, face)
+    local ok, reason = self:_doShowOnMap(mapID, pctX, pctY, title, stepNum, face)
     if not ok then
         self:PrintResult(false, reason)
         return ok, reason
@@ -297,18 +299,20 @@ function HDG.Waypoints:SetAndShow(mapID, pctX, pctY, title, stepNum, faction)
     return self:Set(mapID, pctX, pctY, title, faction)
 end
 
-function HDG.Waypoints:_doShowOnMap(mapID, pctX, pctY, title, stepNum)
+function HDG.Waypoints:_doShowOnMap(mapID, pctX, pctY, title, stepNum, face)
     if InCombatLockdown() then return false, "combat" end
     local uiMapID, mapX, mapY = HDG.Waypoints.ZonePctToMap(mapID, pctX, pctY)
     if not uiMapID then return false, "no_map" end
-    HDG.Waypoints:AddMapPin(uiMapID, mapX, mapY, title or L("WPT_PIN_VENDOR"), stepNum)
+    HDG.Waypoints:AddMapPin(uiMapID, mapX, mapY, title or L("WPT_PIN_VENDOR"), stepNum, face)
     HDG.Waypoints:OpenWorldMapAt(uiMapID)
     return true, "native"
 end
 
+local _pendingPins = {}     -- [mapID] = { {mapID,x,y,title,num}, ... }
+
 -- "Map all" -- ONE meaning for every list that has it (owner 2026-10-15): pin every
--- vendor in `vendors` that has a location, open the map once at the first, touch no
--- waypoint. Vendors records are { mapID, x, y, name } in zone-pct. Returns the count.
+-- vendor in `vendors` that has a location, open the map once, touch no waypoint. It opens
+-- where you stand when that zone has a pin, else at the first vendor (owner 12-29). Vendors records are { mapID, x, y, name [, face] } in zone-pct. Returns the count.
 function HDG.Waypoints:MapAll(vendors)
     if InCombatLockdown() then
         self:PrintResult(false, "combat")
@@ -319,7 +323,8 @@ function HDG.Waypoints:MapAll(vendors)
         warnLine(L("WPT_MAP_ALL_NONE"))
         return 0
     end
-    self:OpenWorldMapAt(firstMapID)
+    local here = MapUtil.GetDisplayableMapForPlayer()   -- the zone the world map itself opens on
+    self:OpenWorldMapAt(_pendingPins[here] and here or firstMapID)
     successLine(L(placed == 1 and "WPT_MAPPED_ONE" or "WPT_MAPPED"):format(placed))
     return placed
 end
@@ -381,7 +386,6 @@ HDGR_VendorPinMixin = HDGR_VendorPinMixin or {}
 local _mapFrame
 local _pinPool
 local _currentMapID
-local _pendingPins = {}     -- [mapID] = { {mapID,x,y,title,num}, ... }
 local _mapPinsInitialized = false
 
 local function _getCanvasParent()
@@ -395,53 +399,76 @@ local function _onPinReleased(_, pin)
     pin:OnReleased()
 end
 
--- A pin is a vendor's (Blizzard's decor-vendor icon) or a Decor Quests step's: the tracker's
--- disc for the step to head for -- accent ring, filled in the text colour, its number in the
--- sunken one (review G1). Blizzard's quest "!" read as a quest on offer there (owner 10-29).
-local PIN_SIZE, PIN_DISC = 20, 16   -- the ring, and the disc in it (the tracker's 26 / 22)
-local VENDOR_ATLAS = "housing-decor-vendor_32"
+-- What a pin carries. The small maps in HDG's window draw the same pins.
+--   vendor  a blue drop with Blizzard's decor-vendor bag on its white disc, its tip on the
+--           spot: the bag alone is brown and was lost on most zone maps (owner 12-29). Blue
+--           in every scheme, because the maps under it do not change with the scheme.
+--   recipe  the same drop with a book on it, for where a recipe is learned (owner 12-29)
+--   quest   the drop with a deep blue disc: a step's number in white, or a gold mark where a
+--           quest without one starts (owner 12-29; it was a gold disc centred on the spot)
+local PIN_LEVELS = 100              -- a pin further south draws over one behind it
 
-local function _pinDiscTexture(pin, layer, size, token)
-    local tex = pin:CreateTexture(nil, layer)
-    tex:SetPoint("CENTER")
+local PIN = {
+    WIDTH = 24, HEIGHT = 30,
+    BAG = 14, BOOK = 13, MARK = 13,   -- their sizes: the book's corners stay on the white disc
+    ICON_Y = -11.5,                   -- their centre down from the top, the disc's
+    WIDE_NUM = 0.85,                  -- a number of three digits, to stay on the disc
+}
+local PLACE_ICON = { [false] = "_bag", recipe = "_book", quest = "_mark" }
+
+-- art: a texture file, or an atlas.
+local function _faceTexture(frame, layer, size, art)
+    local tex = frame:CreateTexture(nil, layer)
+    if art:find("^Interface") then tex:SetTexture(art) else tex:SetAtlas(art) end
+    if not size then
+        tex:SetAllPoints()
+        return tex
+    end
     tex:SetSize(size, size)
-    tex:SetTexture("Interface\\Buttons\\WHITE8X8")
-    HDG.UI.CircleMask(tex)
-    HDG.UI.ToneTexture(tex, token)
+    tex:SetPoint("CENTER", frame, "TOP", 0, PIN.ICON_Y)
     return tex
+end
+
+-- The drop and all it can carry, on a frame of its own; PaintFace shows one of them.
+function HDG.Waypoints.BuildFace(frame)
+    local ART = HDG.Constants.MAP_PIN
+    frame:SetSize(PIN.WIDTH, PIN.HEIGHT)
+    frame._drop      = _faceTexture(frame, "BACKGROUND", nil, ART.DROP)
+    frame._questDrop = _faceTexture(frame, "BACKGROUND", nil, ART.QUEST_DROP)
+    frame._bag       = _faceTexture(frame, "ARTWORK", PIN.BAG, ART.BAG_ATLAS)
+    frame._book      = _faceTexture(frame, "ARTWORK", PIN.BOOK, ART.BOOK)
+    frame._mark      = _faceTexture(frame, "ARTWORK", PIN.MARK, ART.QUEST_MARK)
+    frame._num = HDG.UI.RowText(frame, "caption", "MapPinNumber", "CENTER")
+    frame._num:SetPoint("CENTER", frame, "TOP", 0, PIN.ICON_Y)
+end
+
+function HDG.Waypoints.PaintFace(frame, num, face)
+    local isQuest = num ~= nil or face == "quest"
+    frame._drop:SetShown(not isQuest)
+    frame._questDrop:SetShown(isQuest)
+    local shown = num == nil and PLACE_ICON[face or false]   -- exception(optional): a decor vendor's pin names no face
+    for _, icon in pairs(PLACE_ICON) do frame[icon]:SetShown(icon == shown) end
+    frame._num:SetShown(num ~= nil)
+    if not num then return end
+    frame._num:SetText(num)
+    frame._num:SetTextScale(num > 99 and PIN.WIDE_NUM or 1)
 end
 
 function HDGR_VendorPinMixin:OnLoad()
     self:SetFrameStrata("HIGH")  -- must be HIGH; canvas default renders behind Blizzard UI
-    self:SetSize(PIN_SIZE, PIN_SIZE)
     self:EnableMouse(true)
     -- Frame not Button: Button template is wrong for pool-acquire semantics;
     -- RegisterForClicks is Button-only and crashed on first acquire (removed).
     -- Click routes via OnMouseUp -> self:OnClick (wired in pool createFunc).
-    self.icon = self:CreateTexture(nil, "ARTWORK")
-    self.icon:SetAllPoints()
-    self.icon:SetAtlas(VENDOR_ATLAS)
-    self._ring = _pinDiscTexture(self, "BACKGROUND", PIN_SIZE, "semantic.accent")
-    self._fill = _pinDiscTexture(self, "BORDER", PIN_DISC, "text.primary")
-    self._num = HDG.UI.RowText(self, "caption", "Text", "CENTER")
-    self._num:SetPoint("CENTER")
-end
-
--- The vendor's icon, or a step's disc and number.
-function HDGR_VendorPinMixin:PaintFace(num)
-    local disc = num ~= nil
-    self.icon:SetShown(not disc)
-    self._ring:SetShown(disc)
-    self._fill:SetShown(disc)
-    self._num:SetShown(disc)
-    if disc then self._num:SetText(HDG.Theme:ColorCode("surface.sunken") .. num .. "|r") end
+    HDG.Waypoints.BuildFace(self)
 end
 
 function HDGR_VendorPinMixin:OnAcquired(data)
     self:SetFrameStrata("HIGH")  -- re-stamp on every acquire (recycled pins may have been touched)
     self.data = data
-    self:PaintFace(data.num)
+    HDG.Waypoints.PaintFace(self, data.num, data.face)
     self._x, self._y = data.x, data.y
+    self:SetFrameLevel(_mapFrame:GetFrameLevel() + 1 + math.floor(data.y * PIN_LEVELS))
     self:ApplyPosition()
     self:Show()
 end
@@ -457,7 +484,7 @@ function HDGR_VendorPinMixin:ApplyPosition()
     local w, h = _mapFrame:GetWidth(), _mapFrame:GetHeight()
     local scale = self:GetScale()
     self:ClearAllPoints()
-    self:SetPoint("CENTER", _mapFrame, "TOPLEFT",
+    self:SetPoint("BOTTOM", _mapFrame, "TOPLEFT",
         (w * self._x) / scale, -(h * self._y) / scale)
 end
 
@@ -489,8 +516,8 @@ local function _updatePinScales()
     end
 end
 
-local function _refreshAll(mapID)
-    mapID = mapID or WorldMapFrame:GetMapID()
+local function _refreshAll()
+    local mapID = WorldMapFrame:GetMapID()
     if not mapID then return end
     _currentMapID = mapID
     _renderPinsFor(mapID)
@@ -504,19 +531,25 @@ end
 
 -- ---- Public API ----------------------------------------------------------
 
--- stepNum: a Decor Quests step's disc (nil for a vendor, every other Map's).
-function HDG.Waypoints:AddMapPin(mapID, x, y, title, stepNum)
-    _pendingPins[mapID] = _pendingPins[mapID] or {}
-    -- Map on the same vendor twice used to stack a second pin on the first.
-    for _, p in ipairs(_pendingPins[mapID]) do
-        if p.x == x and p.y == y and p.title == title then return end
+-- Map on the same vendor twice used to stack a second pin on the first.
+local function _pinOn(list, x, y, title)
+    for _, p in ipairs(list) do
+        if p.x == x and p.y == y and p.title == title then return p end
     end
-    table.insert(_pendingPins[mapID], {
-        mapID = mapID, x = x, y = y, title = title, num = stepNum,
-    })
+end
+
+-- stepNum: a Decor Quests step's number (nil for a place); face: ShowOnMap's.
+function HDG.Waypoints:AddMapPin(mapID, x, y, title, stepNum, face)
+    _pendingPins[mapID] = _pendingPins[mapID] or {}
+    local pin = _pinOn(_pendingPins[mapID], x, y, title)
+    if not pin then
+        pin = { mapID = mapID, x = x, y = y, title = title }
+        table.insert(_pendingPins[mapID], pin)
+    end
+    pin.face, pin.num = face, stepNum   -- one who sells decor and recipes, or gives two quests, shows what was asked for last
     if _mapFrame and WorldMapFrame and WorldMapFrame:IsShown()
        and WorldMapFrame:GetMapID() == mapID then
-        _refreshAll(mapID)
+        _refreshAll()
     end
 end
 
@@ -531,7 +564,7 @@ function HDG.Waypoints:SetMultiple(vendors)
     for _, v in ipairs(vendors) do
         local uiMapID, mapX, mapY = HDG.Waypoints.ZonePctToMap(v.mapID, v.x, v.y)
         if uiMapID then
-            HDG.Waypoints:AddMapPin(uiMapID, mapX, mapY, v.name or L("WPT_PIN_VENDOR"))
+            HDG.Waypoints:AddMapPin(uiMapID, mapX, mapY, v.name or L("WPT_PIN_VENDOR"), nil, v.face)
             placed = placed + 1
             firstMapID = firstMapID or uiMapID
         end
@@ -546,7 +579,7 @@ function HDG.Waypoints:ClearAllMapPins()
     HDG.Log:Info("waypoints_user", L("WPT_PINS_CLEARED"))
 end
 
--- Drop Decor Quests' step pins (the numbered discs) and keep the vendor pins. Returns how
+-- Drop Decor Quests' step pins (the numbered ones) and keep the places' pins. Returns how
 -- many it dropped.
 function HDG.Waypoints:ClearStepPins()
     local dropped = 0
@@ -598,13 +631,14 @@ function HDG.Waypoints:InitMapPins()
     _pinPool = CreateFramePool("FRAME", _mapFrame, nil, _onPinReleased, false, frameInitFunc)
 
     -- MapCanvas.MapSet fires BEFORE canvas geometry settles; poll for non-zero
-    -- width before rendering.
-    local function _refreshWhenReady(mapID, attempts)
-        attempts = attempts or 0
+    -- width before rendering. The map is read when it draws: the first map of a session is
+    -- set to the player's zone and then to the one asked for, and a wait that kept the
+    -- player's zone drew its pins over the other's (owner 12-29).
+    local function _refreshWhenReady(attempts)
         if _mapFrame:GetWidth() > 0 then
-            _refreshAll(mapID)
+            _refreshAll()
         elseif attempts < 30 then
-            C_Timer.After(0.1, function() _refreshWhenReady(mapID, attempts + 1) end)
+            C_Timer.After(0.1, function() _refreshWhenReady(attempts + 1) end)
         end
     end
     -- Every map canvas fires MapSet (the zone map, the hybrid minimap, the flight map, the
@@ -612,13 +646,12 @@ function HDG.Waypoints:InitMapPins()
     -- pins. The world map sets its mapID before it fires, so its own pass this check.
     EventRegistry:RegisterCallback("MapCanvas.MapSet", function(_, mapID)
         if mapID ~= WorldMapFrame:GetMapID() then return end
-        _refreshWhenReady(mapID)
+        _refreshWhenReady(0)
     end, _mapFrame)
     -- Reopening on the map it last showed fires no MapSet (SetMapID skips an unchanged map),
     -- so redraw on every open: a Map clicked, or Stop tracking pressed, while it was closed
-    -- (checklist b-next-button, 10-30: the waypoint set, no disc). No mapID: the map is read
-    -- when it draws, so waiting on the canvas never draws the zone a Map has since moved it off.
-    WorldMapFrame:HookScript("OnShow", function() _refreshWhenReady() end)
+    -- (checklist b-next-button, 10-30: the waypoint set, no disc).
+    WorldMapFrame:HookScript("OnShow", function() _refreshWhenReady(0) end)
 
     hooksecurefunc(WorldMapFrame, "OnFrameSizeChanged", _onResize)
     -- Zoom: react to Blizzard's canvas scale-change EVENT (taint-preserving hook),

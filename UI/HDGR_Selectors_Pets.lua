@@ -471,8 +471,8 @@ local function _likes(pet)
 end
 local function _homeLine(pet)
     local parts, likes, suits = {}, _likes(pet), _suits(pet)
-    if likes then parts[1] = _paint("semantic.accent", _text("PETS_CARD_LIKES")) .. " " .. likes end
-    if suits ~= "" then parts[#parts + 1] = _paint("semantic.accent", _text("PETS_CARD_SUITS")) .. " " .. suits end
+    if likes then parts[1] = _paint("ondark.accent", _text("PETS_CARD_LIKES")) .. " " .. likes end
+    if suits ~= "" then parts[#parts + 1] = _paint("ondark.accent", _text("PETS_CARD_SUITS")) .. " " .. suits end
     return table.concat(parts, "    ")
 end
 

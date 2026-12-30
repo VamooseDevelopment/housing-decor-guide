@@ -3,7 +3,8 @@
 -- The ground of a menu button's menu (dropdown variant = "menu"). Blizzard's own is
 -- see-through, and these open over the large picture and the words on it. The textures come
 -- from Blizzard's pool and go back to it when the menu closes, so they are painted here and
--- never registered with the Theme.
+-- never registered with the Theme. Dark in every theme: Blizzard writes a menu's rows in white
+-- and gold.
 
 HDG = HDG or {}
 local MENU_EDGES = { { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }
@@ -15,7 +16,7 @@ function MenuGround:Generate()
     local ground = self:AttachTexture()
     ground:SetDrawLayer("BACKGROUND", -1)
     ground:SetAllPoints()
-    local c = HDG.Theme:GetColor("surface.sunken")
+    local c = HDG.Theme:GetColor("ondark.menu")
     ground:SetColorTexture(c.r, c.g, c.b, 1)
     local b = HDG.Theme:GetColor("border.default")
     for i, side in ipairs(MENU_EDGES) do

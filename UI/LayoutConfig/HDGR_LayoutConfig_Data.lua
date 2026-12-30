@@ -7,7 +7,7 @@
 -- KPIs: achievements earned, items acquired, farming sessions, lumber gathered.
 --
 -- Heterogeneous row kinds: sectionHeader / achieveHeader / achieveRow /
--- lumberAchieveRow / craftHistRow / farmHistRow / emptyRow
+-- lumberAchieveRow / craftHistRow / emptyRow
 
 HDG = HDG or {}
 local LC = HDG.LayoutConfig

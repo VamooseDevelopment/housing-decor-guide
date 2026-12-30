@@ -70,7 +70,7 @@ function R:MapIDForName(zoneName)
     local curated = self.ZONE_MAP_IDS[zoneName]
     if curated then return curated end
     if not self._nameIndex then
-        local ZONE = Enum.UIMapType and Enum.UIMapType.Zone or 3  -- exception(boundary): headless mock lacks Enum.UIMapType
+        local ZONE = Enum.UIMapType.Zone
         local idx, types = {}, {}
         for id = 1, SCAN_MAX_UIMAP do
             local info = C_Map.GetMapInfo(id)  -- exception(boundary): uiMapIDs are sparse; gaps return nil
@@ -127,10 +127,63 @@ function R:MapName(uiMapID)
     return self._mapNames[uiMapID] or nil
 end
 
+-- ===== How close two maps are ==================================================
+-- The game's own map tree: a city sits in its zone, a zone in its continent.
+
+local MAX_DEPTH = 12   -- the tree is five or six deep; a loop in the data must not hang the game
+R._lineages = R._lineages or {}   -- exception(false-positive): idempotent module-load init; uiMapID -> itself and every map above it
+
+function R:_Lineage(uiMapID)
+    local line = self._lineages[uiMapID]
+    if line then return line end
+    line = {}
+    local id = uiMapID
+    while id and id > 0 and #line < MAX_DEPTH do
+        local info = C_Map.GetMapInfo(id)
+        if not info then break end   -- exception(boundary): GetMapInfo nil for a retired map
+        line[#line + 1] = { id = id, type = info.mapType }
+        id = info.parentMapID
+    end
+    self._lineages[uiMapID] = line
+    return line
+end
+
+-- The zone a map is in: itself when it is one, and when nothing above it is.
+local function _zoneAt(line)
+    for i, map in ipairs(line) do
+        if map.type == Enum.UIMapType.Zone then return i end
+    end
+    return 1
+end
+
+local function _isAbove(line, from, id)
+    for i = from, #line do
+        if line[i].id == id then return true end
+    end
+    return false
+end
+
+-- 0 the same zone, 1 a zone inside the other or beside it in one region, 2 the same
+-- continent, 3 anywhere else. MAP_FAR too when either map is not known.
+function R:Closeness(mapA, mapB)
+    local FAR = HDG.Constants.MAP_FAR
+    if not (mapA and mapB) or mapA == 0 or mapB == 0 then return FAR end   -- exception(nullable): no map indoors, or a vendor with none
+    local a, b = self:_Lineage(mapA), self:_Lineage(mapB)
+    if #a == 0 or #b == 0 then return FAR end   -- exception(boundary): a map the client does not know
+    local za, zb = _zoneAt(a), _zoneAt(b)
+    if a[za].id == b[zb].id then return 0 end
+    if _isAbove(b, zb + 1, a[za].id) or _isAbove(a, za + 1, b[zb].id) then return 1 end
+    for i = za + 1, #a do
+        if a[i].type == Enum.UIMapType.World or a[i].type == Enum.UIMapType.Cosmic then return FAR end
+        if _isAbove(b, zb + 1, a[i].id) then return a[i].type == Enum.UIMapType.Continent and 2 or 1 end
+    end
+    return FAR
+end
+
 HDG.Modules:Declare({
     name = "ZoneNameResolver",
     dependencies = {},
-    -- per ADR-011: sole owner of C_Map.GetMapInfo (MapIDForName's scan, Localize).
+    -- per ADR-011: sole owner of C_Map.GetMapInfo (MapIDForName's scan, Localize, Closeness).
     -- C_Map partitioned at sub-API; see ZoneObserver / LumberObserver for the rest.
     ownsBlizzardNamespaces = { "C_Map.GetMapInfo" },
 })

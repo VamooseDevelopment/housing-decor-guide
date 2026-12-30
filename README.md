@@ -45,28 +45,32 @@ sidebar groups everything into hubs:
   specific dye variants.
 - Rich detail card: category breadcrumb, size, source, owned/stored/placed
   counts, first-acquisition House XP bonus, and style/faction tags.
-- Private notes per item and a one-click **+ Wishlist** to your active shopping list.
+- Private notes per item and a one-click **+ Shopping list**. **+ Wishlist** saves a
+  piece for later, on a Wishlist of its own in the Shopping List window.
 
 ### Acquire -- where every piece comes from
 
 - **Shop by Vendor:** browse every decor vendor (searchable; filter by faction,
-  expansion, zone, reputation, or source). Each shows what they sell -- items
+  expansion, zone, reputation, source, or price). Each shows what they sell -- items
   *and* recipe scrolls -- with costs, payment options, and live **[QUEST] / [ACH]
   / [REP]** gate chips that brighten as you meet them. Map thumbnail plus
   **Waypoint** / **Map** buttons; **Map N Vendors** pins a whole filtered list.
+- **Decor Quests:** every quest that rewards decor, with its chain and your next step.
+- **Reputations:** what each reputation opens at every standing, and how far you are.
 
 ### Crafting
 
-- **Recipes** -- browse craftable decor across professions and expansions; filter
-  by Known / Ready / Unknown. Queue crafts, preview the result in 3D, and see a
-  materials panel (totals or per-recipe, direct or fully raw) with an AH cost estimate.
+- **Recipes** -- browse craftable decor by profession, expansion, who knows it and
+  the materials you have. Queue crafts, see what the queue is short of with an AH
+  cost estimate, and craft from the screen.
 - **Warehouse** -- track lumber and every reagent (bag / bank / warband bank,
-  separately), how much your queue *and* all uncollected recipes need, and a
-  "Used In" cross-reference. Auto-pops when you harvest lumber.
-- **Trainers** -- a profession-trainer directory by expansion and faction, each
-  with location, coordinates, and a one-click waypoint.
+  separately), how much your queue *and* all uncollected recipes need, and the
+  decor each one makes. The Lumber Tracker opens when you harvest lumber.
+- **Recipe Sources** -- where every decor recipe is learned, by recipe or by teacher,
+  each with a map and a one-click waypoint.
 - **Alts** -- an account-wide grid of your best skill in every profession across
-  every expansion, with decor-recipe completeness so you know which alt to log in.
+  every expansion, with the decor recipes known and still to learn, and a page for
+  each character.
 
 ### Lumber Tracker & Radar
 
@@ -79,16 +83,19 @@ still needs per lumber type.
 ### Mogul -- make gold (or finish your collection)
 
 - **Goblin** -- a profit table for every craftable: material cost, sell price,
-  profit, margin %, and gold-per-lumber, sortable and filterable. Prices from TSM,
-  Auctionator, a live AH scan, or vendor fallback.
-- **Optimizer** -- ranks recipes by profit *or* by new appearances for
-  collection; scope to one character or the whole account, then Queue All or push
-  the shopping list to Auctionator.
+  profit after the Auction House's 5%, margin, gold per lumber and how many are
+  listed, sortable and filterable. Click a row for its figures and materials. Prices
+  from TSM, Auctionator, or your own scan.
+- **Optimizer** -- plans your lumber for the most gold *or* the most new decor;
+  scope to one character or the whole account, then queue the plan or send its
+  materials to Auctionator.
 
 ### Styles -- organize and design
 
-- **Browse** -- all your sets in one place: My Styles, Smart Sets, Shopping Lists,
-  Snapshots, plus pre-authored Room Concepts and Useful Collections.
+- **Browse** -- every set as a card with its decor on it: My Styles, Smart Sets,
+  Shopping Lists, Snapshots, Room Concepts and Collections. Search by a set's name
+  or by the decor in it. An opened set shows what you have, what is missing and how
+  to get each piece.
 - **Style Curator** -- a workspace to file your decor into named styles, with
   single-step undo and a coverage bar.
 - **Smart Sets** -- build filter-based sets from a deep tag taxonomy (room, mood,
@@ -124,8 +131,9 @@ placement-cost display, and dye variants handled for you.
 
 ### Tools
 
-- **Shopping** -- a floating, multi-list shopping manager grouped by zone and
-  vendor, with "Waypoint All" and share/import codes.
+- **Shopping** -- your shopping lists in a window of their own: a box for each
+  vendor, nearest first, with what it all costs, Buy All at the vendor,
+  "Waypoint all" and share/import codes.
 - **Zone alerts** -- entering a zone with a relevant decor vendor can pop a
   window, ping chat, and play a sound (each toggle optional).
 - **Your Data** -- collection KPIs, achievement progress, and full
@@ -141,7 +149,7 @@ placement-cost display, and dye variants handled for you.
 
 ## Requirements
 
-- World of Warcraft Retail **12.1.0 (Midnight)**
+- World of Warcraft Retail **12.1.5 (Midnight)** or later
 
 ## Links
 

@@ -66,13 +66,3 @@ function M.buildRoomRecord(raw)
     }
 end
 
--- Batch: { [key] = rawRoom } -> { [key] = RoomRecord }. Key is whatever the
--- caller keys by; the observer re-keys to stable internal roomIDs by deterministic
--- captureIndex (floor + capture order).
-function M.buildRoomRecords(rawRooms)
-    local out = {}
-    for key, raw in pairs(rawRooms or {}) do
-        out[key] = M.buildRoomRecord(raw)
-    end
-    return out
-end

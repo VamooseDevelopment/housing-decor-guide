@@ -300,61 +300,24 @@ local function _nextRewardsSnapshot(state)
     }
 end
 
--- Themed sets: top 4 by completion ratio (incomplete-first, then highest pct).
--- One definition's pattern test. `includes` is OR, `excludes` overrides.
-local function _nameMatches(name, includes, excludes)
-    local hit = false
-    if includes then
-        for i = 1, #includes do
-            if name:find(includes[i], 1, true) then hit = true; break end
-        end
+local THEMED_SET_MIN = 5   -- a collection smaller than this makes no themed set
+
+local function _themedSet(key, def, items)
+    local collected = 0
+    for _, itemID in ipairs(items) do
+        if HDG.HousingCatalogObserver:IsOwned(itemID) then collected = collected + 1 end
     end
-    if not hit then return false end
-    if excludes then
-        for i = 1, #excludes do
-            if name:find(excludes[i], 1, true) then return false end
-        end
-    end
-    return true
+    return { id = key, name = def.displayName, icon = def.icon,
+             collected = collected, total = #items, pct = collected / #items }
 end
 
-local function _themedSetsSnapshot(catalog)
+-- Themed sets: top 4 by completion ratio (incomplete-first, then highest pct).
+local function _themedSetsSnapshot()
     local defs = _collectionDefsOrNil()
     if type(defs) ~= "table" then return {} end
-    local R = HDG.HousingCatalogObserver
-
-    -- One accumulator per definition, then a single catalog walk that tests every
-    -- row against every definition. The previous shape indexed the catalog into
-    -- 2,000 scratch rows and minted two empty tables per test: 385 KB a snapshot.
-    local sets = {}
-    for key, def in pairs(defs) do
-        sets[#sets + 1] = {
-            id = key, name = def.displayName or key, icon = def.icon,
-            collected = 0, total = 0, pct = 0, def = def,
-        }
-    end
-    for _, row in pairs(catalog) do
-        local name = row.name
-        if name then
-            local owned = R:IsOwned(row)
-            for i = 1, #sets do
-                local s = sets[i]
-                if _nameMatches(name, s.def.namePatterns, s.def.excludePatterns) then
-                    s.total = s.total + 1
-                    if owned then s.collected = s.collected + 1 end
-                end
-            end
-        end
-    end
-
     local kept = {}
-    for i = 1, #sets do
-        local s = sets[i]
-        if s.total >= 5 then
-            s.def = nil
-            s.pct = s.collected / s.total
-            kept[#kept + 1] = s
-        end
+    for key, items in pairs(HDG.StyleResolve.NamedCollections()) do
+        if #items >= THEMED_SET_MIN then kept[#kept + 1] = _themedSet(key, defs[key], items) end
     end
     -- Sort: incomplete (pct < 1) first, by gap ascending; then full.
     table.sort(kept, function(a, b)
@@ -801,7 +764,7 @@ function HA:BuildSnapshot(state)
         capacity          = _capacitySnapshot(),
         velocity          = velocity,
         favorites         = _favoritesSnapshot(catalog, owned, favorites),
-        themedSets        = _themedSetsSnapshot(catalog),
+        themedSets        = _themedSetsSnapshot(),
         topVendors        = _topVendorsSnapshot(catalog, owned),
         recentActivity    = _recentActivitySnapshot(state),
         walletLumber      = wallet.lumber,

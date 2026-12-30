@@ -3,8 +3,6 @@
 
 HDG = HDG or {}
 
-local _toggleBool = HDG.StoreShared.ToggleBool
-local _toggleSetMember = HDG.StoreShared.ToggleSetMember
 local DeleteShoppingList = HDG.StoreShared.DeleteShoppingList
 
 -- =====================================================================
@@ -56,10 +54,15 @@ HDG.Actions:Register{ name = "SHOPPING_LIST_RENAME",
 
 HDG.Actions:Register{ name = "SHOPPING_LIST_ACTIVATE",
     persists = true, combatUnsafe = false,
-            invalidates = { "account.activeShoppingListId" },
+            invalidates = { "account.activeShoppingListId", "account.ui.shoppingShowsWishlist", "session.merchant.bought" },
     reduce = function(state, payload)
-        if state.account.vendorShoppingLists[payload.id] then
+        -- The Wishlist is only shown: the active list stays the one shopped from.
+        if payload.id == HDG.Constants.WISHLIST_ID then
+            state.account.ui.shoppingShowsWishlist = true
+        elseif state.account.vendorShoppingLists[payload.id] then
             state.account.activeShoppingListId = payload.id
+            state.account.ui.shoppingShowsWishlist = false
+            state.session.merchant.bought = nil   -- it was said of the list before
         end
     end }
 
@@ -75,16 +78,7 @@ HDG.Actions:Register{ name = "SHOPPING_TOGGLE_EXPANDED",
     persists = false, combatUnsafe = false, 
     invalidates = { "session.ui.shoppingList.expanded" },
     reduce = function(state, payload)
-        -- Flip a collapse flag (true = COLLAPSED). wishList is a scalar; zones/vendors are maps
-        -- keyed by zoneName / npcID. Reducer owns the flip; the view dispatches only which bucket
-        -- + key. (Replaces the controller's read-clone-flip-write _patchExpanded.)
-        local e = state.session.ui.shoppingList.expanded
-        if payload.bucket == "wishList" or payload.bucket == "ahList" then
-            _toggleBool(e, payload.bucket)
-        elseif payload.bucket and payload.key ~= nil then
-            local b = e[payload.bucket]
-            _toggleSetMember(b, payload.key)
-        end
+        state.session.ui.shoppingList.expanded[payload.key] = payload.open
     end }
 
 local function _addShoppingItem(state, payload)
@@ -295,7 +289,7 @@ end
 HDG.Actions:Register{ name = "SHOPPING_LIST_IMPORT",
     persists = true, combatUnsafe = false,
             invalidates = { "account.vendorShoppingLists", "account.activeShoppingListId",
-                            "account.shoppingListSeq" },
+                            "account.shoppingListSeq", "account.ui.shoppingShowsWishlist" },
     reduce = function(state, payload)
         -- HDG.ShoppingCodec.Decode returns a sanitized list record or nil
         -- on garbage / format-mismatch / wrong magic header. Strict call --
@@ -308,6 +302,7 @@ HDG.Actions:Register{ name = "SHOPPING_LIST_IMPORT",
             -- from outside, which stays -- and would strip an accented or
             -- Cyrillic house name. Numbered below like any other name.
             if payload.name then decoded.name = payload.name end
+            state.account.ui.shoppingShowsWishlist = false   -- the imported list is what the window shows
             local lists = state.account.vendorShoppingLists
             -- Re-import of the SAME source collection (matched by meta.url) replaces
             -- that list in place -- keeps its id so it stays active/selected -- rather

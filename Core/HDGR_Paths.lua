@@ -69,6 +69,68 @@ function Paths.MatchesAny(readsList, invalidationList)
     return false
 end
 
+-- ===== Reader index ==========================================================
+-- Who reads a changed path. The first change to a path compares it against every read path
+-- once, however many readers share it; after that the answer is looked up. Every action asks,
+-- with the window closed too: comparing it with each reader's own list every time cost 2 to
+-- 6 ms an action (performance review 2026-12-30).
+local ReaderIndex = {}
+ReaderIndex.__index = ReaderIndex
+
+function Paths.NewReaderIndex()
+    return setmetatable({ count = 0, _all = {}, _byRead = {}, _byPath = {} }, ReaderIndex)
+end
+
+-- reader: any table, added once. readsList: what it reads, as MatchesAny takes it.
+function ReaderIndex:Add(reader, readsList)
+    self.count = self.count + 1
+    self._all[self.count] = reader
+    for _, read in ipairs(readsList == "*" and { "*" } or readsList) do
+        local readers = self._byRead[read]
+        if not readers then readers = {}; self._byRead[read] = readers end
+        readers[#readers + 1] = reader
+    end
+    if next(self._byPath) then self._byPath = {} end
+end
+
+local function _addNew(readers, out, seen)
+    for _, reader in ipairs(readers) do
+        if not seen[reader] then
+            seen[reader] = true
+            out[#out + 1] = reader
+        end
+    end
+end
+
+-- "*" is every reader, one that reads nothing included.
+function ReaderIndex:_Find(path)
+    if path == "*" then return self._all end
+    local out, seen = {}, {}
+    for read, readers in pairs(self._byRead) do
+        if Paths.Matches(read, path) then _addNew(readers, out, seen) end
+    end
+    return out
+end
+
+function ReaderIndex:_ReadersOf(path)
+    local readers = self._byPath[path]
+    if not readers then
+        readers = self:_Find(path)
+        self._byPath[path] = readers
+    end
+    return readers
+end
+
+-- invalidation: "*" or a list of paths. The readers it touches, each once. The index's own
+-- list, so the caller only reads it.
+function ReaderIndex:ReadersOf(invalidation)
+    if type(invalidation) == "string" then return self:_ReadersOf(invalidation) end
+    if #invalidation == 1 then return self:_ReadersOf(invalidation[1]) end
+    local out, seen = {}, {}
+    for _, path in ipairs(invalidation) do _addNew(self:_ReadersOf(path), out, seen) end
+    return out
+end
+
 -- Build a dotted path from segments. Nil/empty segments are skipped silently.
 function Paths.Join(...)
     local n = select("#", ...)

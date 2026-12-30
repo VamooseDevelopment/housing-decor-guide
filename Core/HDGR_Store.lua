@@ -63,12 +63,7 @@ local function NewConfig()
         -- preferredPriceAddon: nil | "TSM" | "Auctionator" | "Direct"
         --   nil  -- fall back chain: TSM > Auctionator > Direct cache > Vendor
         --   "X"  -- force a specific source (with vendor fallback at the end)
-        -- tsmPriceMode: "min" | "market" | "region"
-        --   "min"     -> DBMinBuyout       (cheapest current)
-        --   "market"  -> DBMarket          (TSM-derived market)
-        --   "region"  -> DBRegionSaleAvg   (cross-realm sale average)
         preferredPriceAddon = nil,
-        tsmPriceMode        = "min",
         -- Zone Scanner config. Master toggle gates the alert engine entirely;
         -- the sub-flags fan out which surfaces fire on a hit.
         zoneScannerEnabled = true,
@@ -162,6 +157,9 @@ local function NewAccountUI()
         -- Height of the shopping window under its title bar: the player drags its bottom
         -- edge (LC.windows.shoppingWindow.resize).
         shoppingListHeight = 650,
+        -- The Shopping List window shows the Wishlist rather than the active list. The active
+        -- list stays the one that is shopped from.
+        shoppingShowsWishlist = false,
         -- Zone Scanner popup visibility (parallel slot to shoppingWidgetShown).
         -- Flipped by ZONE_POPUP_TOGGLE; also set true by HDGR_ZoneAlertEngine
         -- when a zone-entry alert fires AND zoneScannerPopup is true. Persists
@@ -174,10 +172,23 @@ local function NewAccountUI()
         decorQuestTracker = { shown = {}, expanded = false, pos = {} },
         -- Per-tab persistent UI bits. Promoted from session.ui when the
         -- user's expectation is that the setting survives /reload.
-        acquisition     = {
-            -- itemsViewMode persisted: player's grid/list preference for
-            -- the vendor's items area. Survives /reload.
-            itemsViewMode = "grid",
+        -- Shop by Vendor: the vendor's goods as pictures or a list, and whether the box along
+        -- the foot is folded to one line.
+        acquisition     = { itemsViewMode = "grid", pickFolded = false },
+        -- Recipe Sources: the box along the foot, folded to one line or not.
+        recipeSources   = { pickFolded = false },
+        -- Decor Quests: likewise.
+        decorQuests     = { pickFolded = false },
+        -- Reputations: likewise.
+        reputations     = { pickFolded = false },
+        -- The Optimizer's settings. mode: profit | collection; viewMode: char | account;
+        -- optimizeBy: lumberPlusMats (what must still be bought comes off the sale) | lumberOnly;
+        -- supplyMode: off | cap (at most supplyCap of one decor) | smooth (each copy sells for
+        -- supplyPct % less than the last). fewListed: plan only what enough are listed of.
+        optimizer       = {
+            mode = "profit", viewMode = "account", optimizeBy = "lumberPlusMats",
+            supplyMode = "cap", supplyCap = 5, supplyPct = 7,
+            fewListed = true, frugal = false,
         },
         -- The Decor list as names or pictures, and whether "How to get it" is folded to
         -- one line.
@@ -189,6 +200,7 @@ local function NewAccountUI()
             -- Profession filter is PER CHARACTER (keyed by charKey -> set). A nil
             -- entry = pristine -> selector defaults to that char's professions.
             professionFilterByChar = {},
+            queueFolded      = false,   -- the queue along the foot, to one line
         },
         -- Sidebar nav: collapsed parent groups, keyed by hub view -> true.
         -- Persisted so a collapsed group stays collapsed across /reload.
@@ -203,16 +215,6 @@ local function NewAccountUI()
             -- default -- four "Automatic Save" rows buried the owner's own list on
             -- first use; the Backups chip still shows them on request.
             hideBackups = true,
-        },
-        -- Styles tab Browse list: which sections and which categories are open.
-        -- Persisted so the tree survives /reload; a category that has never been
-        -- toggled is absent = collapsed, which is the "collapsed on first render"
-        -- ruling with no code. "loose" is the fold of styles not in a category.
-        styles          = {
-            landing = {
-                expandedSections   = { style = true },
-                expandedCategories = {},
-            },
         },
     }
 end
@@ -273,59 +275,52 @@ local function NewAcquisitionSessionUI()
         searchQuery         = "",
         selectedNpcID       = nil,
         selectedItemID      = nil,
-        -- expandedVendors moved to account.ui.acquisition.expandedVendors
-        -- (persistent across /reload) -- see NewAccountUI.
-        -- itemsViewMode persisted at account.ui.acquisition.itemsViewMode --
-        -- the player's grid/list preference survives /reload.
-        advancedFiltersOpen = false,
-        preset              = nil,     -- source axis (achievement|reputation|endeavor|quest)
-        missingOnly         = false,   -- collection axis -- ANDs with preset (orthogonal toggle)
-        -- Advanced filters are multi-select SETs (empty = "All"). ACQ_TOGGLE_* flip membership.
-        factionFilter       = {},
-        expansionFilter     = {},
-        zoneFilter          = {},
-        repFilter           = {},
-        sourceFilter        = {},
-        currencyFilter      = {},      -- Format.CostKey strings ("currency:1813", "item:33226")
+        -- The filters (HDG.VendorFilters): the menus' ticks, { ["group:value"] = true }, and
+        -- the two with a box of their own. inCurrentZone follows the player from zone to zone.
+        ticks               = {},
+        uncollected         = false,
+        inCurrentZone       = false,
+        menusOpen           = false,   -- the bar of filter menus
+        noteOpen            = false,   -- the box the vendor's note is written in
     }
 end
 
--- Recipes tab session UI.
+-- Recipes tab session UI. The profession and expansion ticks are saved, in account.ui.recipes.
 local function NewRecipesSessionUI()
     return {
-        searchQuery        = "",
-        selectedRecipeID   = nil,
-        -- Queue-row selection: when set, the queue row for this recipeID
-        -- is highlighted AND the materials list filters down to only
-        -- THIS recipe's mats (overrides the queue-wide aggregation
-        -- normally driven by recipes.materials.* selectors via
-        -- effectiveQueue). Toggle on second click via Deselectable flag
-        -- on the queue scrollbox + RECIPES_TOGGLE_QUEUE_SELECTION action.
-        queueSelectedRecipeID = nil,
-        -- A recipe opened from another window (RECIPES_SHOW_RECIPE): the materials
-        -- list shows it alone, queued or not, until the player picks a recipe or a
-        -- queue row here. Without it a non-empty queue keeps the list on the queue's
-        -- totals, beside a recipe the player came to see.
-        materialsRecipeID  = nil,
-        -- focusedItemID: set by clicking a recipe or queue row. Last click wins.
-        focusedItemID      = nil,
-        materialsGrouping  = "totals",  -- "totals"|"byRecipe"  (organization axis)
-        materialsDepth     = "direct",  -- "direct"|"raw"       (expansion-depth axis)
-        -- expansionFilter + professionFilter live in account.ui.recipes (persisted SETs).
-        listFilter         = "all",     -- "all"|"known"|"ready"
-        -- Real wrapped height of the active-filter chip strip, published by the
-        -- chipStrip widget after FlowContainer layout (via UI_SET_TRANSIENT).
-        -- recipes.gridRows reads it to size the strip cell EXACTLY to the chips
-        -- (no estimate, no clip, no slack). 0 until the first measurement.
-        runHeight          = 0,
+        searchQuery      = "",
+        ticks            = {},      -- the other filters' (HDG.CraftFilters)
+        canCraft         = false,
+        menusOpen        = false,   -- the bar of filter menus
+        viewMode         = "all",   -- "all"|"queue"
+        groupBy          = "profession",
+        collapsed        = {},      -- [group key] = true
+        selectedRecipeID = nil,     -- the recipe on the page (= its decor's itemID)
+        queuePickID      = nil,     -- in the queue; nil = everything in it
+        makeCount        = 1,       -- To make
+        openParts        = {},      -- [path] = true: crafted parts opened in the materials box
+        byRecipe         = false,   -- the queue's materials under each recipe
+        brokenDown       = false,   -- the crafted parts as what they are made of
+        undoQueue        = nil,     -- the queue as it was before Clear queue
     }
+end
+
+-- What is being crafted, and the profession whose window is open (Modules/HDGR_CraftRunner).
+local function NewCraftRun()
+    return { profession = "", recipeID = nil, done = 0, total = 0 }
 end
 
 -- Warehouse view session state.
 local function NewWarehouseSessionUI()
     return {
-        selectedMaterialID = nil,   -- All Materials panel selection
-        matSearch          = "",    -- All Materials search
+        mode       = "lumber",   -- "lumber" | "materials": which half shows
+        lumberID   = HDG.Constants.LUMBER_DATA[#HDG.Constants.LUMBER_DATA].id,   -- the newest expansion's
+        materialID = nil,        -- the material whose page is open
+        ticks      = false,      -- the menus' ticks; false until one is touched (HDG.WarehouseFilters)
+        search     = "",
+        onHand     = false,
+        queueNeeds = false,
+        collapsed  = {},         -- the list's folded headings, by source
     }
 end
 
@@ -387,6 +382,7 @@ local function NewPricesSession()
         scanning  = false,
         scanFound = 0,
         scanTotal = 0,
+        isAHOpen  = false,   -- the Auction House, which a scan needs
         -- Snapshot of price-addon availability, refreshed on every
         -- MAIN_WINDOW_OPENING by PriceSource:RefreshAddonAvailability.
         -- Selectors read these directly so they stay pure (no _G probes).
@@ -402,44 +398,30 @@ end
 -- hidden chars and chars that have never been profession-scanned.
 local function NewAltsSessionUI()
     return {
-        charsPopulation = "active",
+        charsPopulation = "active",   -- "active" (Shown) | "hidden"
+        charKey         = "",         -- whose page; "" = All characters
+        profession      = nil,        -- the grid's picked cell; nil = the page's own first
+        expansion       = nil,        -- nil with a profession = all its expansions
     }
 end
 
--- Mogul tab session UI. Three dimensions drive the plan builder,
--- plus a sub-view switcher (13.F.2) that splits the tab into three panels:
---   "mogul"  -- craft optimizer plan + lumber tracker (the original view)
---   "goblin" -- per-decor profit table with AH/TSM integration
---   "config" -- price source preferences, AH scan controls, cache stats
--- 13.F.3.b: goblin sub-view filter dimensions. "All" sentinel skips the
--- filter. Profession matches PROFESSION_DATA[i].name verbatim.
+-- Mogul tab session UI: the Optimizer and Goblin share one view, and subView says which shows.
 local function NewMogulSessionUI()
     return {
-        mode       = "profit",       -- profit | collection
-        viewMode   = "char",         -- char | account
-        optimizeBy = "lumberOnly",   -- lumberOnly | lumberPlusMats
-        subView    = "goblin",       -- goblin | mogul (Goblin is the default sub-view)
-        -- Supply Impact: market-pressure model for the planner.
-        -- mode: "off" = original greedy; "smooth" = per-unit decay; "cap" = hard ceiling N.
-        supplyImpact = {
-            mode      = "off",   -- "off" | "smooth" | "cap"
-            smoothPct = 7,       -- decay % per craft (7 = 7% decay)
-            capN      = 10,      -- max crafts per recipe in cap mode
+        subView   = "goblin",       -- goblin | mogul (the Optimizer); Goblin is the default
+        optimizer = {               -- its settings are saved: account.ui.optimizer
+            sort         = { profit = { col = "profit", dir = "desc" }, collection = { col = "lumber", dir = "asc" } },   -- by what is planned for: each has columns of its own
+            openedItemID = nil,     -- the decor whose box is open
+            maker        = nil,     -- the character whose crafts alone are shown
+            restOpen     = false,   -- what is not in the plan, under it
         },
-        -- Frugal mode: biases planner toward low-lumber crafts by re-ranking as
-        -- `effProfit / bindingLumberQty^1.5` (dampens high-lumber recipes).
-        frugal = false,
-        goblin     = {
-            profession   = "All",    -- "All" | PROFESSION_DATA[i].name
-            expansion    = "",       -- "" (no filter) | EXPANSION_DATA[i].display; toggle-clear, composes with profession
-            search       = "",       -- substring filter on item name (case-insensitive)
-            knowledge    = "all",    -- all | known (char) | alt (account-known)
-            queue        = "all",    -- all | only (queued only) | hide (hide queued)
-            auctionsOnly = false,    -- true: only show items with active player AH listings
-            haveLumber   = false,    -- true: hide crafts whose lumber need exceeds held minus queued (lumber-only)
-            sortCol         = "profit", -- name | lumber | perLum | cost | sell | tsmMin | tsmMarket | tsmRegion | tsmPct | profit | pct
-            sortDir         = "desc",   -- "asc" | "desc"
-            expandedItemID  = nil,      -- itemID of the row whose detail panel is showing (nil = collapsed)
+        goblin    = {
+            ticks          = {},        -- { ["group:value"] = true } (HDG.GoblinFilters)
+            search         = "",        -- part of a decor's name
+            haveLumber     = false,     -- only crafts whose lumber you hold, on top of what the queue takes
+            sortCol        = "profit",  -- an id of GOBLIN_COLUMNS
+            sortDir        = "desc",    -- "asc" | "desc"
+            expandedItemID = nil,       -- the decor whose box is open
         },
     }
 end
@@ -452,13 +434,15 @@ local function NewStylesSessionUI()
     return {
         view       = "landing",   -- "landing" | "detail" | "curator" | "smartset" | "import" | "export"
         selectedID = nil,         -- collectionID currently viewed in Detail
-        landing    = { filter = "all", search = "" },   -- expandedSections moved to account.ui.styles.landing (spec 6.2)
+        landing    = { filter = "all", search = "" },   -- filter: STYLE_TABS
         detail     = {
-            selectedItemID = nil,
+            group          = "concept",   -- which of STYLE_TABS the list beside the set holds
+            sideSearch     = "",          -- that list's search
+            selectedItemID = nil,         -- the piece in the box along the foot
             search         = "",
-            viewMode       = "cards",   -- "list"|"cards"|"split" -- 14.2.b
-            sourceFilter   = "all",     -- "all"|<sourceType> -- 14.2.b filter chips
-            subcatFilter   = "all",     -- "all"|<subcategoryID> -- 14.2.b for Room Concepts
+            part           = nil,         -- index into a Room Concept's subcategories
+            uncollected    = false,       -- stays on from set to set
+            showLoose      = false,       -- what only shares some of the look
         },
         curator    = {
             sourceMode        = "all",          -- "unassigned" | "all" | "style:<id>" (default: browse everything)
@@ -495,64 +479,62 @@ local function NewStylesSessionUI()
     }
 end
 
--- Recipe Sources tab session UI. The six filter axes are flat multi-select SETs
--- (empty = all), flat so UI_SET_TRANSIENT can write one whole (the Here button's
--- zone set, a tag's clear) without an action; RS_TOGGLE_FILTER flips one member.
--- The tab opens with no filter on: preset All, every set empty (Vamoose, 2026-10-26) --
--- what Reset puts back. profFilter's "mine" member,
--- set from the menu, means this character's scanned professions, read at filter time.
+-- Recipe Sources tab session UI. The tab opens with no filter on (Vamoose, 2026-10-26).
 local function NewRecipeSourcesSessionUI()
     return {
-        viewMode           = "recipe",      -- "recipe" (By Recipe) | "teacher" (By Teacher)
-        preset             = "all",         -- RS_PRESETS value; opens with no filters (Vamoose, 2026-10-26)
-        searchQuery        = "",
-        profFilter         = {},
-        expFilter          = {},
-        srcFilter          = {},
-        zoneFilter         = {},
-        repFilter          = {},
-        curFilter          = {},
-        collapsed          = {},            -- [groupKey] = true (RS_TOGGLE_GROUP)
-        selectedItemID     = nil,           -- By Recipe selection (crafted itemID)
-        selectedTeacherKey = nil,           -- By Teacher selection (rs teacher key)
+        viewMode            = "recipe",      -- "recipe" (By Recipe) | "teacher" (By Teacher)
+        searchQuery         = "",
+        ticks               = {},            -- { ["group:value"] = true } (HDG.RecipeFilters)
+        unlearned           = false,
+        inCurrentZone       = false,
+        menusOpen           = false,         -- the Filters bar
+        collapsed           = {},            -- [groupKey] = true (RS_TOGGLE_GROUP)
+        selectedItemID      = nil,           -- By Recipe: the recipe, by what it crafts
+        selectedPlaceKey    = nil,           -- the place its map shows; nil = its first
+        selectedTeacherKey  = nil,           -- By Teacher
+        selectedTeachItemID = nil,           -- the recipe picked among theirs; nil = the first
     }
 end
 
--- Decor Quests tab session UI. expFilter / kindFilter are flat multi-select SETs
--- (empty = all), as Recipe Sources' are; DQ_TOGGLE_FILTER flips one member. The tab
--- opens By Decor on To do with the Decor Treasure Hunts group folded (the mockup).
--- picks and openFolds belong to the ladder: the quest the player chose to head for, per
+-- Decor Quests tab session UI. The tab opens with no filter on, as Recipe Sources'.
+-- picks and openFolds belong to the quests box: the quest the player chose to head for, per
 -- ladder (DQ_PICK_STEP; a pick on what the tracker follows is saved with it instead, in
--- account.decorQuests.tracked), and the folded runs of steps they opened (DQ_OPEN_FOLD).
--- selected is one key for both lists, so a view switch keeps it: "d:<decorID>" (a
--- decor, either list), "L:<lineID>" or "camp:<id>" (a chain or a campaign, By Chain).
+-- account.decorQuests.tracked), and the folded runs of quests they opened (DQ_OPEN_FOLD).
 local function NewDecorQuestsSessionUI()
     return {
         viewMode        = "decor",          -- "decor" (By Decor) | "chain" (By Chain)
-        preset          = "todo",           -- DQ_PRESETS value
         searchQuery     = "",
-        expFilter       = {},               -- [expansion display name | "?"] = true
-        kindFilter      = {},               -- ["chain" | "single" | "treasure"] = true
-        hideCollected   = false,
-        collapsed       = { treasure = true },   -- [group key] = true (DQ_TOGGLE_GROUP)
+        ticks           = {},               -- { ["group:value"] = true } (HDG.QuestFilters)
+        todo            = false,
+        inCurrentZone   = false,
+        menusOpen       = false,            -- the Filters bar
+        collapsed       = {},               -- [group key] = true (DQ_TOGGLE_GROUP)
         openFolds       = {},               -- [fold key] = true (DQ_OPEN_FOLD)
-        openChapters    = {},               -- [chapter lineID] = true (DQ_TOGGLE_CHAPTER)
+        openChapter     = nil,              -- a campaign's chapter, open to its quests: its lineID
         picks           = {},               -- ["d:<decorID>" | "k:<lineID>"] = questID (DQ_PICK_STEP)
-        selected        = nil,              -- row key: "d:<decorID>" | "L:<lineID>" | "camp:<id>"
+        boxTab          = "quests",         -- the quests box: "quests" | "characters"
+        selectedDecorID = nil,              -- By Decor
+        selectedChain   = nil,              -- By Chain: "L:<lineID>" | "camp:<id>"
+        pickedDecorID   = nil,              -- the decor picked among the chain's; nil = the first not collected
     }
 end
 
--- Reputations tab session UI (Acquire > Reputations). Every key is written through
--- UI_SET_TRANSIENT; UI_FILTER_RESET puts back the four filters (the mockup's reset).
--- selected starts nil: the right panel asks for a pick rather than showing whichever
--- rep happens to sort first, which would change under every filter.
+-- Reputations tab session UI (Acquire > Reputations). Written by HDGR_Actions_Reputations;
+-- the search, the grouping and the open menus through UI_SET_TRANSIENT.
 local function NewReputationsSessionUI()
     return {
-        preset      = "all",   -- REP_PRESETS value
-        searchQuery = "",
-        expFilter   = "all",   -- "all" | an expansion display name | "?" (vendors with no expansion)
-        hideOther   = false,   -- the "Hide other faction" box
-        selected    = nil,     -- rep key: "f:<factionID>", or "n:<factionName>" for a gate with no factionID
+        searchQuery    = "",
+        ticks          = {},      -- { ["zone:Suramar"] = true } (HDG.RepFilters)
+        canBuy         = false,
+        needRep        = false,
+        myFaction      = false,
+        groupBy        = HDG.Constants.REP_GROUPS[1],
+        collapsed      = {},      -- { ["<grouping>:<group>"] = true }
+        menusOpen      = false,
+        selected       = nil,     -- rep key: "f:<factionID>", or "n:<factionName>" for a gate with no factionID
+        selectedRow    = nil,     -- the list row it was picked from: By zone it has several
+        selectedItem   = nil,     -- of what it sells: "d:" / "r:" .. itemID; nil = the first worth showing
+        selectedVendor = nil,     -- of who sells that; nil = the first of this character's side
     }
 end
 
@@ -673,7 +655,6 @@ local function NewProjectsSessionUI()
         selectedFloor   = 1,
         canvasMode      = "plan",      -- "plan" (top-down floor) | "section" (isometric whole-house)
         selectedRoomID  = nil,
-        selectedCrateID = nil,
         -- Layouts tab: the version whose floors the preview/detail show (NOT the
         -- Architect's activeVersionID -- the Layouts preview is independent of editing).
         layoutSelectedVersionID = nil,
@@ -832,7 +813,6 @@ local function NewLumberSession()
     }
 end
 
--- StyleEngine cache invalidation tick (bumped on STYLES_INVALIDATE_CACHE).
 -- placedDecor: live map keyed by decorGUID (only stable handle Blizzard exposes).
 -- currentArea: area segment of the most recent CUSTOMIZATION_CHANGED burst. An
 -- AREA is indoors vs outdoors, NOT a single room -- all interior rooms share one.
@@ -880,6 +860,7 @@ local function NewSessionMerchant()
         -- selectors stay pure.
         wallet   = {},
         buying   = nil,   -- { total, done } while HDGR_BuyQueue runs; nil otherwise
+        bought   = nil,   -- { count, spend }: what the last Buy All here bought, until something else is done
         -- The vendor sidebar's title-bar X: hidden for the rest of this visit.
         sidebarDismissed = false,
     }
@@ -969,6 +950,12 @@ local function NewUserNotes()
     return {}   -- [itemID] = { text = string, ts = number }
 end
 
+-- The Wishlist: decor saved for later. Apart from the shopping lists, so nothing that reads the
+-- active list (the zone popup, buying, "+ Shopping list") ever meets it.
+local function NewWishlist()
+    return {}   -- [itemID] = when it was added
+end
+
 -- Multi-list shopping system. shoppingListSeq is monotonic -> collision-free IDs ("L1","L2",...).
 -- EnsureShopping reseeds past existing IDs so creates can't collide with deleted slots.
 local function NewVendorShoppingLists()
@@ -983,19 +970,14 @@ local function NewShoppingListSeq()
     return 0    -- counter -- IDs are "L" .. (++seq)
 end
 
--- Shopping list view's session-only UI bucket. Holds expand/collapse state
--- for the 3-level grouped scrollbox (zone -> vendor -> items + wishlist).
+-- The Shopping List window's session-only UI bucket: the boxes the player opened (true) or
+-- folded (false). One with no entry stands as shopping.tripRows opens it, by where you are.
 -- Per-session: cleared on /reload by design; remembering which zones are
 -- expanded across sessions has no value -- users open the list, glance,
 -- close. Forward-declared above (above NewSessionUI which composes this in).
 NewShoppingSessionUI = function()
     return {
-        expanded = {
-            zones    = {},   -- [zoneName] = true means COLLAPSED
-            vendors  = {},   -- [npcID]    = true means COLLAPSED
-            wishList = false, -- true means COLLAPSED
-            ahList   = false, -- Auction House (crafted/BoE) section; true means COLLAPSED
-        },
+        expanded = {},   -- [box key] = true | false
     }
 end
 
@@ -1161,6 +1143,7 @@ local function NewDefaultState()
             collection           = NewCollection(),
             catalogVintage       = NewCatalogVintage(),
             favorites            = NewFavorites(),   -- G2
+            wishlist             = NewWishlist(),
             myTags               = NewMyTags(),
             userNotes            = NewUserNotes(),    -- G3
             vendorNotes          = NewVendorNotes(),
@@ -1213,6 +1196,8 @@ local function EnsureUI(account)
     -- Recipe Sources replaced the Trainers tab (By Teacher carries its trainers), so
     -- a save left on Trainers reopens there rather than on the default tab.
     if account.ui.view == "trainers" then account.ui.view = "recipeSources" end   -- exception(boundary): SV migration -- a tab saved before Trainers was retired
+    if account.ui.acquisition.pickFolded == nil then account.ui.acquisition.pickFolded = false end   -- exception(boundary): SV migration -- a save from before the vendor screen had its box
+    account.ui.styles = nil   -- exception(boundary): SV migration -- the folds of the old Browse list
     if account.ui.view == "menagerie" then account.ui.view = "decor" end   -- exception(boundary): SV migration -- a tab saved while House had a Pets page of its own
 end
 
@@ -1289,10 +1274,19 @@ local function DeleteShoppingList(account, id)
     SeedDefaultShoppingList(account)
 end
 
+-- An entry with no item breaks every screen that reads the list. v3.58.0 could save one: a
+-- + Shopping list pressed in combat for a decor just put away (review 2026-12-30).
+local function DropBlankShoppingEntries(list)
+    for i = #list.items, 1, -1 do
+        if list.items[i].itemID == nil then table.remove(list.items, i) end
+    end
+end
+
 local function EnsureShopping(account)
     if type(account.vendorShoppingLists) ~= "table" then
         account.vendorShoppingLists = NewVendorShoppingLists()
     end
+    for _, list in pairs(account.vendorShoppingLists) do DropBlankShoppingEntries(list) end
     if type(account.activeShoppingListId) ~= "string" then
         account.activeShoppingListId = NewActiveShoppingListId()
     end
@@ -1338,7 +1332,8 @@ local function EnsureSession(state)
     state.session.zone      = state.session.zone      or NewZoneState()
     state.session.catalog   = state.session.catalog   or NewSessionCatalog()
     state.session.lumber    = state.session.lumber    or NewLumberSession()
-    -- Guild recipe harvest choreography state (Scan Guild button on the Recipes title).
+    -- Guild recipe harvest choreography state (the Scan Recipes button).
+    state.session.craftRun      = state.session.craftRun or NewCraftRun()
     state.session.recipeHarvest = state.session.recipeHarvest
         or { phase = "idle", active = false, done = 0, total = 0, name = "" }
     state.session.blueprints    = state.session.blueprints    or NewBlueprintsSession()
@@ -1449,6 +1444,7 @@ local function EnsureStateShape(state)
     EnsureCollection(state.account)
     state.account.catalogVintage = state.account.catalogVintage or NewCatalogVintage()   -- exception(boundary): SV migration -- vintage tracking added post-3.3.0
     state.account.favorites   = state.account.favorites   or NewFavorites()
+    state.account.wishlist    = state.account.wishlist    or NewWishlist()   -- exception(boundary): SV migration -- the Wishlist added in 3.59.0
     state.account.myTags      = state.account.myTags      or NewMyTags()   -- exception(boundary): SV migration -- My Tags added in 3.55.0
     state.account.userNotes   = state.account.userNotes   or NewUserNotes()
     state.account.vendorNotes = state.account.vendorNotes or NewVendorNotes()
@@ -1573,6 +1569,7 @@ local function EnsureStateShape(state)
     state.account.ui.recipes = state.account.ui.recipes or {}
     state.account.ui.recipes.expansionFilter        = state.account.ui.recipes.expansionFilter        or {}
     state.account.ui.recipes.professionFilterByChar  = state.account.ui.recipes.professionFilterByChar or {}
+    if state.account.ui.recipes.queueFolded == nil then state.account.ui.recipes.queueFolded = false end   -- exception(boundary): SV migration
     CanonProfessionFilterKeys(state.account.ui.recipes.professionFilterByChar)
     MigrateLearnedStateToV9(state)   -- after the furnishings step, whose failure path stamps 8
     MigrateDecorQuestPicksToV10(state)   -- after V9, which stamps 9
@@ -1743,9 +1740,8 @@ local function _toggleSetMember(set, key)
 end
 
 -- Multi-select filter-set toggle: value=="all" clears the set (-> "All"); else
--- flip membership. Shared by the ACQ_TOGGLE_* cases and RECIPES_TOGGLE_EXPANSION
--- (empty set = all).
-local function _acqToggleFilter(set, value)
+-- flip membership (empty set = all).
+local function _toggleFilter(set, value)
     if value == "all" then
         wipe(set)
     else
@@ -1763,8 +1759,7 @@ function HDG.Store:_RawDispatch(action)
     -- LoadFromSavedVariables. Per-dispatch re-minting cost allocations + ~80
     -- field checks on EVERY action and, worse, silently healed shape drift a
     -- reducer bug should surface loudly. HARD_RESET re-mints from
-    -- NewDefaultState(); PROFILE_SWITCH imports schema defaults before
-    -- rehydrating -- neither depends on this.
+    -- NewDefaultState() and does not depend on this.
 
     -- Resolve the invalidation set BEFORE running the reducer.
     -- Action meta declares `invalidates` as a static list, a function
@@ -1939,7 +1934,7 @@ end
 HDG.StoreShared = {
     ToggleBool = _toggleBool,
     ToggleSetMember = _toggleSetMember,
-    ToggleFilter = _acqToggleFilter,
+    ToggleFilter = _toggleFilter,
     SwitchView = SwitchView,
     DeleteShoppingList = DeleteShoppingList,
     NextVersionID = _nextVersionID,

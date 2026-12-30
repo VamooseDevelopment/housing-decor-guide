@@ -85,7 +85,7 @@ Selectors:Register("log.formattedText", {
             local mm = math.floor(ts / 60) % 60
             local ss = ts % 60
             -- Muted timestamp + Format.LogLine; same shape as chat so both surfaces stay in sync.
-            lines[#lines + 1] = string.format("|cff666666%02d:%02d:%06.3f|r ", hh, mm, ss)
+            lines[#lines + 1] = string.format("|cff999999%02d:%02d:%06.3f|r ", hh, mm, ss)
                 .. HDG.Format.LogLine(e)
         end
         return table.concat(lines, "\n")
@@ -214,7 +214,7 @@ Selectors:Register("decor.previewBgMenuItems", {
             { value = "logo",                                   text = "Madailein" },
             { value = "housing-basic-panel--stone-background",   text = "Stone" },
             { value = "housing-dashboard-bg-empty",              text = "Welcome" },
-            { value = "housing-dashboard-bg-duratar",            text = "Durotar" },
+            { value = "housing-dashboard-bg-durotar",            text = "Durotar" },
             { value = "housing-dashboard-bg-elwynn",             text = "Elwynn" },
             { value = "house-drawing-stone-bg",                  text = "Sketch" },
         }
@@ -296,6 +296,13 @@ Selectors:Register("chrome.essenceBadge", {
             return a.name < b.name
         end)
         return { total = total, owned = total > 0, perChar = perChar }
+    end,
+})
+Selectors:Register("chrome.essenceCount", {
+    calls = { "chrome.essenceBadge" },
+    fn = function(state, ctx)
+        local badge = Selectors:Call("chrome.essenceBadge", state, ctx)
+        return badge.owned and tostring(badge.total) or ""
     end,
 })
 
@@ -392,19 +399,20 @@ local function traversePath(tbl, path)
     return cur
 end
 
-for _, node in ipairs(HDG.Constants.NAV_TREE or {}) do
-    if node.kind == "parent" and node.children then
+for _, node in ipairs(HDG.Constants.NAV_TREE) do
+    if node.children then
         local hubView = node.view
         for _, child in ipairs(node.children) do
             if child.activePath then  -- mode-leaf (activePath + activeValue)
                 local path  = child.activePath
-                local value = child.activeValue
+                local value, also = child.activeValue, child.activeAlso   -- `activeAlso`: a page opened from this one
                 local id    = "nav.isLeafActive_" .. hubView .. "_" .. tostring(value)
                 Selectors:Register(id, {
                     reads = { "account.ui.view", path },
                     fn = function(state, ctx)
                         if state.account.ui.view ~= hubView then return false end
-                        return traversePath(state, path) == value
+                        local at = traversePath(state, path)
+                        return at == value or (also ~= nil and at == also)
                     end,
                 })
             end
@@ -417,16 +425,13 @@ end
 -- ============================================================================
 -- Projects NAV_TREE into root nodes for the treeList widget.
 -- active declared in `calls` so view/mode changes re-run nav.tree.
--- Dividers skipped (uniform row height); "Tools" header kept as navHeader.
 local _navTreeCalls = {}
 do
     local seen = {}
     local function addCall(id) if id and not seen[id] then seen[id] = true; _navTreeCalls[#_navTreeCalls + 1] = id end end
-    for _, node in ipairs(HDG.Constants.NAV_TREE or {}) do
-        if node.view and (node.kind == "home" or node.kind == "config" or node.kind == "parent") then
-            addCall("nav.isActive_" .. node.view)
-        end
-        if node.children then   -- any node with children (parent hubs + the House home node)
+    for _, node in ipairs(HDG.Constants.NAV_TREE) do
+        if node.view then addCall("nav.isActive_" .. node.view) end
+        if node.children then
             for _, child in ipairs(node.children) do
                 if child.activePath then
                     addCall("nav.isLeafActive_" .. node.view .. "_" .. tostring(child.activeValue))
@@ -436,17 +441,16 @@ do
                 if child.gatedBy then addCall(child.gatedBy) end   -- gated child (Debug under Tools)
             end
         end
-        if node.gatedBy then addCall(node.gatedBy) end   -- e.g. config.debug gates a gated parent row
     end
 end
 
 local function _navLeafNode(hubView, child, state, ctx)
     -- Gated child (e.g. Debug under Tools): omit the leaf when the gate is false.
     if child.gatedBy and not Selectors:Call(child.gatedBy, state, ctx) then return nil end
-    -- Launcher child (Shopping/Zone under Tools): dispatch-only, never active-lit.
+    -- Launcher child (Shopping/Zone under Tools): dispatch-only, never lit.
     if child.launcher then
         return {
-            kind = "navNode", tier = "leaf", label = child.label, active = false,
+            kind = "navNode", label = child.label, active = false,
             click = { kind = "launcher", action = child.launcher },
             key = "leaf_launch_" .. child.launcher,
         }
@@ -455,7 +459,6 @@ local function _navLeafNode(hubView, child, state, ctx)
         local value = tostring(child.activeValue)
         return {
             kind   = "navNode",
-            tier   = "leaf",
             label  = child.label,
             active = Selectors:Call("nav.isLeafActive_" .. hubView .. "_" .. value, state, ctx),
             click  = { kind = "action", view = hubView, action = child.action, payload = child.payload },
@@ -464,7 +467,6 @@ local function _navLeafNode(hubView, child, state, ctx)
     end
     return {
         kind   = "navNode",
-        tier   = "leaf",
         label  = child.label,
         active = Selectors:Call("nav.isActive_" .. child.view, state, ctx),
         click  = { kind = "view", view = child.view },
@@ -472,117 +474,39 @@ local function _navLeafNode(hubView, child, state, ctx)
     }
 end
 
--- ===== Per-kind root-node builders ==========================================
--- One builder per NAV_TREE node kind; nav.tree fn stays a flat walk.
--- nav.isActive_* calls inside fn's execution (reads-closure preserved via _navTreeCalls).
-local function _navHeaderNode(node)
-    return { kind = "navNode", tier = "header", isHeader = true, label = node.label,
-             key = "hdr_" .. node.label }
-end
-
-local function _navHomeNode(node, state, ctx)
-    local homeActive = Selectors:Call("nav.isActive_" .. node.view, state, ctx)
-    local home = { kind = "navNode", tier = "home", isHome = true, icon = node.icon, label = node.label,
-                   active = homeActive, click = { kind = "view", view = node.view }, key = "home" }
-    -- 12.1: House carries sub-nav (Blueprints) as indented leaves. The accent
-    -- spine stacks House->child when the section (House view OR a child) is active.
-    if node.children and #node.children > 0 then
-        local sectionActive = homeActive
-        for _, child in ipairs(node.children) do
-            if child.view and Selectors:Call("nav.isActive_" .. child.view, state, ctx) then
-                sectionActive = true
-            end
-        end
-        -- Folds like a hub, keyed by the view (NAV_TOGGLE_GROUP + account.ui.nav):
-        -- a collapsed House keeps its row + spine and hides the leaves.
-        local collapsed = state.account.ui.nav.collapsedGroups[node.view] == true
-        local children = {}
-        if not collapsed then
-            for _, child in ipairs(node.children) do
-                local leaf = _navLeafNode(node.view, child, state, ctx)
-                if leaf then   -- nil when a child is gated out
-                    leaf.spine = sectionActive or nil
-                    children[#children + 1] = leaf
-                end
-            end
-        end
-        home.children = children
-        home.spine = sectionActive or nil
-        home.isCollapsed = collapsed
-        home.groupKey = node.view
-    end
-    return home
-end
-
-local function _navConfigNode(node, state, ctx)
-    return { kind = "navNode", tier = "config", icon = node.icon,
-             iconActive = node.iconActive, iconPressed = node.iconPressed, label = node.label,
-             active = Selectors:Call("nav.isActive_" .. node.view, state, ctx),
-             click = { kind = "view", view = node.view }, key = "cfg_" .. node.view }
-end
-
-local function _navLauncherNode(node)
-    return { kind = "navNode", tier = "launcher", icon = node.icon, label = node.label, active = false,
-             click = { kind = "launcher", action = node.action }, key = "launch_" .. node.view }
-end
-
--- A hub lights when its own view is active OR any VIEW-leaf child is active.
--- Mode-leaf children share the hub's view (scan is a no-op for those).
-local function _hubIsActive(node, state, ctx)
-    if node.view and Selectors:Call("nav.isActive_" .. node.view, state, ctx) then return true end
-    for _, child in ipairs(node.children or {}) do
-        if child.view and Selectors:Call("nav.isActive_" .. child.view, state, ctx) then
-            return true
+-- A heading and its pages. One row of the whole tree is lit (`active`): the page you are on,
+-- or its heading when the group is folded over it. A heading with a screen of its own (Decor,
+-- House, Projects) is that screen's row.
+local function _openLeaves(node, state, ctx)
+    local leaves, inside = {}, false
+    for _, child in ipairs(node.children or {}) do   -- exception(optional): Decor has no pages under it
+        local leaf = _navLeafNode(node.view, child, state, ctx)
+        if leaf then   -- nil when a child is gated out (e.g. Debug off debug mode)
+            leaves[#leaves + 1] = leaf
+            inside = inside or leaf.active
         end
     end
-    return false
+    return leaves, inside
 end
 
-local function _navParentNode(node, state, ctx)
-    local hub = node.view
-    local hubActive = _hubIsActive(node, state, ctx)
-    if not (node.children and #node.children > 0) then
-        return { kind = "navNode", tier = "parent", icon = node.icon,
-                 iconActive = node.iconActive, iconPressed = node.iconPressed, label = node.label,
-                 active = hubActive, click = { kind = "view", view = hub }, key = "item_" .. hub }
-    end
-    -- Collapse-state key: the hub's view, or collapseKey for a no-view group (Tools).
+local function _navGroupNode(node, state, ctx, first)
+    local leaves, inside = _openLeaves(node, state, ctx)
+    -- The fold's key: the heading's view, or collapseKey for a group with no screen (Tools).
+    -- Folded, the group carries no children; its row's arrow (NAV_TOGGLE_GROUP) opens it.
     local groupKey = node.view or node.collapseKey
-    -- Collapsed groups omit their children (honored even when the group is the
-    -- active section -- the hub stays highlighted, children just hide). Toggled
-    -- by the row's fold chevron (NAV_TOGGLE_GROUP); persisted in account.ui.nav.
-    local collapsed = state.account.ui.nav.collapsedGroups[groupKey] == true
-    -- Active-section spine: flag hub + every child so the accent bar stacks
-    -- into one continuous parent->child spine.
-    local children = {}
-    if not collapsed then
-        for _, child in ipairs(node.children) do
-            local leaf = _navLeafNode(hub, child, state, ctx)
-            if leaf then   -- nil when a child is gated out (e.g. Debug off debug mode)
-                leaf.spine = hubActive or nil
-                children[#children + 1] = leaf
-            end
-        end
-    end
-    return { kind = "navNode", tier = "hub", isHub = true, icon = node.icon,
-             iconActive = node.iconActive, iconPressed = node.iconPressed, label = node.label,
-             active = hubActive, spine = hubActive or nil, isCollapsed = collapsed,
-             groupKey = groupKey,
-             -- noNavigate hubs (Tools) have no view -> the whole row toggles the fold
-             -- instead of navigating (the chevron does the same on every group row).
-             click = (not node.noNavigate) and { kind = "view", view = hub }
-                 or { kind = "toggleGroup", view = groupKey },
-             children = children, key = "hub_" .. groupKey }
+    local folded = #leaves > 0 and state.account.ui.nav.collapsedGroups[groupKey] == true
+    local own = node.view ~= nil and Selectors:Call("nav.isActive_" .. node.view, state, ctx)
+    local active = own
+    if inside then active = folded end
+    return {
+        kind = "navNode", isGroup = true, isFirst = first, icon = node.icon, label = node.label,
+        active = active, key = "group_" .. groupKey,
+        groupKey = #leaves > 0 and groupKey or nil, isCollapsed = folded,
+        -- A group with no screen folds wherever its row is clicked.
+        click = node.noNavigate and { kind = "toggleGroup", view = groupKey } or { kind = "view", view = node.view },
+        children = folded and {} or leaves,
+    }
 end
-
--- kind -> builder. No-builder nodes ("divider", "__gated") are skipped.
-local _navBuilders = {
-    header   = _navHeaderNode,
-    home     = _navHomeNode,
-    config   = _navConfigNode,
-    launcher = _navLauncherNode,
-    parent   = _navParentNode,
-}
 
 Selectors:Register("nav.tree", {
     -- Memoized: the sidebar is bound in every view, so every dispatch that
@@ -592,16 +516,12 @@ Selectors:Register("nav.tree", {
     -- list below, which names every isActive / isLeafActive / gate selector
     -- the builders can reach. Nothing here reads ctx, _G or the clock.
     memoized = true,
-    reads = { "account.ui.nav.collapsedGroups" },   -- _navParentNode + _navHomeNode read it for collapse
+    reads = { "account.ui.nav.collapsedGroups" },
     calls = _navTreeCalls,
     fn = function(state, ctx)
         local roots = {}
-        for _, node in ipairs(HDG.Constants.NAV_TREE or {}) do
-                -- Gated nodes (gatedBy predicate false) collapse to "__gated" -> omitted.
-            local k = (node.gatedBy and not Selectors:Call(node.gatedBy, state, ctx))
-                and "__gated" or node.kind
-            local builder = _navBuilders[k]
-            if builder then roots[#roots + 1] = builder(node, state, ctx) end
+        for _, node in ipairs(HDG.Constants.NAV_TREE) do
+            roots[#roots + 1] = _navGroupNode(node, state, ctx, #roots == 0)
         end
         return roots
     end,
@@ -613,11 +533,11 @@ Selectors:Register("nav.tree", {
 
 -- Left label: "Vamoose says: <quote>". Nil until first dispatch (before onEnable).
 Selectors:Register("status.quoteText", {
-    reads = {"session.daily.orcQuote"},
+    reads = {"session.daily.orcQuote", "account.config.scheme"},
     fn = function(state)
         local q = state.session.daily.orcQuote
         if not q then return nil end
-        return "Vamoose says: " .. q
+        return HDG.Theme:ColorCode("bar.lead") .. "Vamoose says:|r " .. q
     end,
 })
 

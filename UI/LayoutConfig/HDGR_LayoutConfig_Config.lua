@@ -205,13 +205,14 @@ addGroup(_section("appearance"), "themeGroup", "CFG_THEME_LABEL", 10)
 
 -- Every theme with a swatch of its colours, two to a row (ConfigController's
 -- configThemeRow). A click sets the theme.
+local THEME_LIST_H = 354   -- every row without a scrollbar (test_window_paint counts them)
 LC.widgets["configPanel.themeList"] = {
     tooltip = false,
-    kind = "scrollbox", ["in"] = _row(_section("appearance"), "themeList", 20, 330),
+    kind = "scrollbox", ["in"] = _row(_section("appearance"), "themeList", 20, THEME_LIST_H),
     binding = "config.themeRows",
     rowKind = "configThemeRow",
     spacing = 2,
-    width = "fill", height = 330, order = 10,
+    width = "fill", height = THEME_LIST_H, order = 10,
 }
 
 addCheck(_section("appearance"), "themeDecorationsToggle", {

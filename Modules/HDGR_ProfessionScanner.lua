@@ -904,6 +904,21 @@ function PS:GetRecipeSourceForItem(itemID, recipes)
     return self:GetRecipeSource(recipe.spellID)
 end
 
+-- ===== At the bench (HDG.CraftRunner's calls) ================================
+
+-- The English name of the profession whose window is open and is this character's own; "" for none.
+function PS:OpenBook()
+    local CT = _G.C_TradeSkillUI
+    if not CT.IsTradeSkillReady() or isForeignTradeSkill(CT) then return "" end
+    local base = CT.GetBaseProfessionInfo()
+    if not playerOwnsProfession(base.professionID) then return "" end
+    return HDG.Profession.NameOf(base.professionID) or ""   -- exception(boundary): a profession with no decor (Archaeology)
+end
+function PS:OpenRecipe(spellID) _G.C_TradeSkillUI.OpenRecipe(spellID) end
+-- The game picks the materials itself; the empty table is required (nil errors in some builds).
+function PS:Craft(spellID, count) _G.C_TradeSkillUI.CraftRecipe(spellID, count, {}) end
+function PS:CraftsLeft() return _G.C_TradeSkillUI.GetRemainingRecasts() end
+
 -- ===== Module registration ===================================================
 HDG.Modules:Declare({
     name = "ProfessionScanner",

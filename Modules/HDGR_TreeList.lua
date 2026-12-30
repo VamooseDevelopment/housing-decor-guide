@@ -27,7 +27,8 @@
 --
 -- Cell kind shape:
 --   { template = "Button" | template-name, initializer = function(frame, node) end,
---     height = number }
+--     height = function(data) -> number }
+--   `height` is read only by a list created with cfg.kindHeights; the others have one row height.
 --   The initializer gets the TreeNode (call :GetData() for user data,
 --   :ToggleCollapsed() to expand/collapse, :IsCollapsed() to read).
 
@@ -55,7 +56,7 @@ function M:RegisterCellKind(name, def)
     self._cellKinds[name] = {
         template    = def.template,
         initializer = def.initializer,
-        height      = def.height,    -- optional per-kind override
+        height      = def.height,    -- function(data) -> row height; read by a list with cfg.kindHeights
     }
 end
 
@@ -81,7 +82,14 @@ function M:Create(parent, cfg)
         merged.padTop, merged.padBottom, merged.padLeft, merged.padRight,
         merged.rowSpacing
     )
-    view:SetElementExtent(merged.rowHeight)
+    if merged.kindHeights then
+        view:SetElementExtentCalculator(function(_, node)
+            local data = node:GetData()
+            return M:GetCellKind(data.kind).height(data)
+        end)
+    else
+        view:SetElementExtent(merged.rowHeight)
+    end
 
     -- Element factory dispatches on node.data.kind -> registered cell kind.
     -- Each registered cell kind supplies a template + initializer; the

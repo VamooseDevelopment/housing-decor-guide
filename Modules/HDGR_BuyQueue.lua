@@ -64,9 +64,8 @@ Q.CATALOG = {
     buy           = function(row) HDG.HousingCatalogObserver:PurchaseDecor(row.decorID) end,
 }
 
-local function _dispatchProgress(total, done)
-    HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.MERCHANT_BUY_PROGRESS,
-                         payload = total and { total = total, done = done } or {} })
+local function _dispatchProgress(payload)
+    HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.MERCHANT_BUY_PROGRESS, payload = payload })
 end
 
 function Q:IsRunning() return self._running == true end
@@ -105,7 +104,7 @@ end
 local function _end(self, reason)
     _stop(self)
     self._stopReason = reason
-    _dispatchProgress(nil)
+    _dispatchProgress({ bought = not reason and self._all or nil })   -- exception(nullable): only a whole Buy All has one
     if reason then
         HDG.Log:Warn("merchant_buy", ("Buying stopped (%s) -- %d of %d bought; wallet %s")
             :format(reason, self._landed, self._total, _walletText()))
@@ -244,7 +243,7 @@ end
 -- Returns true, or false + reason. The shopping list is credited elsewhere
 -- (MerchantObserver's purchase credit), so a unit only needs what this queue
 -- watches for its own landing.
-local function _start(self, rows, source)
+local function _start(self, rows, source, isAll)
     if self._running then return false, HDG.Locale:Get("MERCHANT_REFUSE_RUNNING") end
     local why = _refusal(rows, source)
     if why then return false, why end
@@ -252,9 +251,10 @@ local function _start(self, rows, source)
     self._source = source
     self._flat, self._flatItem, self._total, self._done = flat, flatItem, #flat, 0
     self._running, self._stopping, self._stopReason = true, nil, nil   -- a fresh run owns its own outcome
+    self._all = isAll and { count = #flat, spend = W.Spend(rows) } or nil
     _watchArrivals(self, asked)
     self._landed = 0   -- units CONFIRMED arrived; _done is units SENT
-    _dispatchProgress(self._total, 0)
+    _dispatchProgress({ total = self._total, done = 0 })
     if HDG.Constants.MERCHANT_BUY_TICK_SECS > 0 then
         self._ticker = C_Timer.NewTicker(HDG.Constants.MERCHANT_BUY_TICK_SECS, function() Q:_TimerTick() end)
     else
@@ -265,6 +265,9 @@ end
 
 -- At the open vendor. rows: { {index, itemID, qty, costs, name}, ... }.
 function Q:Enqueue(rows) return _start(self, rows, Q.MERCHANT) end
+
+-- Buy All: the vendor sidebar says at the end what the whole of it bought.
+function Q:EnqueueAll(rows) return _start(self, rows, Q.MERCHANT, true) end
 
 -- From the house editor's catalog (12.2). rows: { {decorID, itemID, qty, costs, name}, ... }.
 function Q:EnqueueCatalog(rows) return _start(self, rows, Q.CATALOG) end
@@ -441,7 +444,7 @@ function Q:_Confirm(landed)
         -- Stopped in the frame between: Cancel has already cleared the progress,
         -- and dispatching it again here left the picker stuck on "Stop".
         if not self._running then return end
-        _dispatchProgress(self._total, self._landed)
+        _dispatchProgress({ total = self._total, done = self._landed })
         Q:_BuyNext()
     end)
 end
@@ -463,7 +466,7 @@ function Q:_TimerTick()
     -- Legacy path gets no landed signal, so initiated is the only count it has.
     self._landed = self._done
     if self._done >= self._total then _end(self, nil)
-    else _dispatchProgress(self._total, self._landed) end
+    else _dispatchProgress({ total = self._total, done = self._landed }) end
 end
 
 -- Recount when the catalog's counts move: a patched row (COUNTS_UPDATED) or a

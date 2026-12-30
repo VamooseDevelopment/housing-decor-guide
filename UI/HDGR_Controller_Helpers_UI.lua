@@ -1,7 +1,7 @@
 -- HDG.UI (controller-side helpers)
 -- Widget access (W/OnClick/WireSearchBox), workflow dialogs (Confirm/ShowMenu),
 -- the unified row factory builder (MakeRowFactory), row chrome/badge,
--- chip rendering (GateChips), click wiring, row helpers.
+-- chip rendering (UnlockChips), click wiring, row helpers.
 -- Components.lua (loaded first) owns: widget factory methods + _TintTexture + applyFontRole.
 
 HDG = HDG or {}
@@ -44,15 +44,19 @@ function UI.WireLeftRightClick(row, lmbHandler, rmbHandler)
     row:SetScript("OnClick", _onLeftRightClick)
 end
 
+-- A button left on screen after what it acts on is gone does nothing (Layout:IsOffered).
 function UI.OnClick(rootFrame, widgetId, fn)
-    UI.W(rootFrame, widgetId):SetScript("OnClick", fn)
+    UI.W(rootFrame, widgetId):SetScript("OnClick", function(self, ...)
+        if HDG.Layout:IsOffered(self) then fn(self, ...) end
+    end)
 end
 
 -- Up and Down step through a list (step(-1), step(1)) while it shows; every other key goes on
 -- to the game. SetPropagateKeyboardInput is restricted in combat, so there every key goes on,
 -- the arrows included: the player is moving. An arrow lets keys through again on the next
 -- frame, or a fight that began before the next key would swallow every key until it ended.
-function UI.WireArrowKeys(widget, step)
+-- isWanted (optional): while it says no, the arrows go on to the game too.
+function UI.WireArrowKeys(widget, step, isWanted)
     local function letKeysThrough()
         if not InCombatLockdown() then widget:SetPropagateKeyboardInput(true) end   -- exception(boundary): restricted in combat
     end
@@ -60,7 +64,7 @@ function UI.WireArrowKeys(widget, step)
     widget:EnableKeyboard(true)
     widget:SetScript("OnKeyDown", function(self, key)
         local dir = key == "DOWN" and 1 or key == "UP" and -1
-        if not dir then return letKeysThrough() end
+        if not dir or isWanted and not isWanted() then return letKeysThrough() end   -- exception(optional): most lists always want them
         if InCombatLockdown() then return end   -- exception(boundary): restricted in combat
         self:SetPropagateKeyboardInput(false)
         _G.RunNextFrame(letKeysThrough)
@@ -72,9 +76,9 @@ end
 -- Waypoint and Show on Map for a vendor { mapID, x, y, name, side }, for the row
 -- buttons and detail panels of every tab that offers them. `side` is the vendor's
 -- A/H/N allegiance from VendorAugment: Waypoints warns when it is the other
--- faction's.
+-- faction's. `face`: what its map pin carries (HDG.Waypoints:ShowOnMap); nil a vendor's bag.
 function UI.WaypointToVendor(v) HDG.Waypoints:Set(v.mapID, v.x, v.y, v.name, v.side) end
-function UI.ShowVendorOnMap(v) HDG.Waypoints:ShowOnMap(v.mapID, v.x, v.y, v.name) end
+function UI.ShowVendorOnMap(v) HDG.Waypoints:ShowOnMap(v.mapID, v.x, v.y, v.name, nil, v.face) end
 
 -- A detail panel's Waypoint and Show on Map buttons, for the vendor vendorOf()
 -- names at click time. Both are enabled only for a vendor with a location, so it
@@ -90,20 +94,6 @@ end
 function UI.OpenAchievement(achievementID)
     if InCombatLockdown() then return end
     ShowAchievementFrameForAchievement(achievementID)  -- canonical Blizzard path (same as SetItemRef)
-end
-
--- ===== Hyperlinks in a label ===============================================
--- A label's |H links live on its parent frame: mouse and hyperlinks on there,
--- the click and enter handlers set, and the tooltip hidden on leave.
-local function _hideTooltip() HDG.TooltipEngine:Hide() end
-
-function UI.WireHyperlinkHost(rootFrame, labelId, onClick, onEnter)
-    local host = UI.W(rootFrame, labelId):GetParent()
-    host:EnableMouse(true)
-    host:SetHyperlinksEnabled(true)
-    host:SetScript("OnHyperlinkClick", onClick)
-    host:SetScript("OnHyperlinkEnter", onEnter)
-    host:SetScript("OnHyperlinkLeave", _hideTooltip)
 end
 
 -- Add a recipe to the craft queue + toast the amount added on the status rail.
@@ -133,7 +123,7 @@ end
 function UI.WireTextChanged(widget, fn)
     if not (widget and widget.SetScript) then return end  -- exception(boundary): widget may be absent in this window
     widget:SetScript("OnTextChanged", function(self, userInput)
-        if not userInput then return end
+        if not userInput or not HDG.Layout:IsOffered(self) then return end
         fn((self.GetText and self:GetText()) or "")
     end)
     -- A `search = true` box's clear "x" calls SetText(""), which fires OnTextChanged without
@@ -151,6 +141,13 @@ function UI.WireSearchBox(rootFrame, widgetId, tabName, stateKey)
     -- Return the EditBox so callers can imperatively clear it (e.g. the Reset button):
     -- UI_FILTER_RESET zeroes the search state, but nothing pushes that back to the widget.
     return box
+end
+
+-- The state says what a search box holds (a jump from another window clears it); never write
+-- over someone typing.
+function UI.ReconcileSearchBox(rootFrame, widgetId, query)
+    local box = UI.W(rootFrame, widgetId)
+    if not box:HasFocus() and box:GetText() ~= query then box:SetText(query) end
 end
 
 -- ===== Workflow dialogs ==================================================
@@ -357,6 +354,31 @@ function UI.LinkItem(itemID)
     return _G.ChatFrameUtil.InsertLink(link) and true or false
 end
 
+-- A line along a list row's foot that fills with `part` (0 to 1; nil: nothing to show), `width`
+-- when full, and green once `isDone`. Over the row's gloss.
+local FOOT_BAR = 2
+function UI.FootBar(row, left)
+    local bar = row:CreateTexture(nil, "ARTWORK", nil, 3)
+    bar:SetTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetHeight(FOOT_BAR)
+    bar:SetPoint("BOTTOMLEFT", left, 1)
+    return bar
+end
+function UI.PaintFootBar(bar, part, width, isDone)
+    bar:SetShown(part ~= nil and part > 0)
+    if not bar:IsShown() then return end
+    bar:SetWidth(width * part)
+    HDG.UI.ToneTexture(bar, isDone and "semantic.success" or "semantic.accent")
+end
+
+-- Shift-click on a list's row links its item in chat: true when it did, and the click does
+-- nothing else.
+function UI.LinkedOnShift(itemID)
+    if not IsShiftKeyDown() then return false end
+    UI.LinkItem(itemID)
+    return true
+end
+
 -- A Link button: into the chat box being typed in, or a new one. A button has to do
 -- something, so unlike the Shift-click it opens chat when none is.
 function UI.LinkInChat(link)
@@ -455,6 +477,7 @@ function UI.MakeRowFactory(opts)
     local tag = opts.laidOutTag or "_rowLaidOut"
 
     return function(template)
+        local height = template.height   -- a number, or fn(index, ed) for a list whose rows differ, as the list view takes it
         return {
             Configure = function(row, ed)
                 HDG.UI:RowFirstPaint(row, tag, opts.layout)
@@ -464,7 +487,7 @@ function UI.MakeRowFactory(opts)
                 HDG.UI.PaintRowChrome(row, selected)
                 if opts.clicks then row:RegisterForClicks(opts.clicks) end
                 opts.paint(row, ed, template)
-                row:SetHeight(template.height)
+                row:SetHeight(type(height) == "function" and height(nil, ed) or height)
                 if opts.wire then opts.wire(row, ed) end
             end,
             Reset = function(row)
@@ -497,9 +520,10 @@ function UI.PaintRowChrome(row, selected)
 end
 
 -- ===== Source-type chip strip =============================================
--- Delegates to HDG.Format.SourceChip (Palette-backed SSoT). `dimmed` fades not-met gate chips.
+-- HDG.Theme:SourceChip (the Palette's colours, readable on the panel). `dimmed` fades not-met gate chips.
 -- questDone/achEarned/repMet = false fades the matching chip; nil = full brightness.
-function UI.GateChips(itemID, questDone, achEarned, repMet)
+-- Without VENDOR: these stand on a vendor's own goods, and every one of them would say it.
+function UI.UnlockChips(itemID, questDone, achEarned, repMet)
     if not itemID then return "" end
     local row = HDG.HousingCatalogObserver:GetRow(itemID)
     if not row or not row.sourceTags then return "" end
@@ -508,7 +532,7 @@ function UI.GateChips(itemID, questDone, achEarned, repMet)
         local dimmed = (tag.kind == "QUEST" and questDone == false)
                     or (tag.kind == "ACH"   and achEarned == false)
                     or (tag.kind == "REP"   and repMet    == false)
-        out[#out+1] = HDG.Format.SourceChip(tag.kind, dimmed, tag.chip)
+        if tag.kind ~= "VENDOR" then out[#out+1] = HDG.Theme:SourceChip(tag.kind, dimmed, tag.chip) end
     end
     return table.concat(out, " ")
 end
@@ -911,6 +935,83 @@ function UI.RunsText(runs)
     local out = {}
     for i, r in ipairs(runs) do out[i] = UI.Toned(r[1], r[2]) end
     return table.concat(out)
+end
+
+-- ===== What the Shopping List, the vendor sidebar and the buyer draw with ======
+
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+
+-- The line over a row.
+function UI.RowLine(part)
+    local line = part:CreateTexture(nil, "ARTWORK")
+    line:SetTexture(WHITE)
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", 2, 0)
+    line:SetPoint("TOPRIGHT", -2, 0)
+    HDG.Theme:Register(line, "Divider")
+end
+
+-- The wash under a row that is pointed at: part._wash, hidden.
+function UI.RowWash(part)
+    part._wash = part:CreateTexture(nil, "BACKGROUND", nil, 3)
+    part._wash:SetTexture(WHITE)
+    part._wash:SetPoint("TOPLEFT", 2, -2)
+    part._wash:SetPoint("BOTTOMRIGHT", -2, 2)
+    UI.ToneTexture(part._wash, "surface.hover")
+    part._wash:Hide()
+end
+
+-- A row's small button, as wide as its words.
+local SMALL_BUTTON_H = 21
+UI.SMALL_BUTTON_PAD = 16
+function UI.SmallButton(parent, text, onClick, tip)
+    local b = UI.RowButton(parent, text, 32, SMALL_BUTTON_H)
+    UI.applyFontRole(b:GetFontString(), "small")
+    b:SetWidth(math.ceil(b:GetFontString():GetUnboundedStringWidth()) + UI.SMALL_BUTTON_PAD)
+    b:SetScript("OnClick", onClick)
+    if tip then HDG.TooltipEngine:Attach(b, { recipe = tip }) end   -- exception(optional): only the buttons whose word is not enough
+    return b
+end
+
+-- The one button that spends.
+function UI.PrimaryButton(parent, text, font, onClick)
+    local b = UI:Button(parent, text, font)
+    b._hdgrVariant = "primary"
+    HDG.Theme:Register(b, "Button")
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+-- A dark place for a picture, so that it reads on every theme.
+function UI.PictureWell(host, w, h)
+    local well = host:CreateTexture(nil, "BACKGROUND", nil, 4)
+    HDG.Plate.Rounded(well)
+    well:SetSize(w, h)
+    UI.ToneTexture(well, "surface.sunken")
+    local pic = host:CreateTexture(nil, "ARTWORK")
+    pic:SetPoint("CENTER", well, "CENTER")
+    return well, pic
+end
+
+-- Buying as it goes: "Bought 3 of 11" on its bar, and Stop.
+local STOP_W, RUN_GAP = 71, 8
+function UI.BuyRun(parent, font, onStop)
+    local run = CreateFrame("Frame", nil, parent)
+    run._stopBtn = UI:Button(run, HDG.Locale:Get("MERCHANT_STOP"), font)
+    run._stopBtn:SetWidth(STOP_W)
+    run._stopBtn:SetPoint("TOPRIGHT")
+    run._stopBtn:SetPoint("BOTTOMRIGHT")
+    run._stopBtn:SetScript("OnClick", onStop)
+    run._bar = UI:ProgressBar(run)
+    run._bar:SetPoint("TOPLEFT")
+    run._bar:SetPoint("BOTTOMRIGHT", -STOP_W - RUN_GAP, 0)
+    run._barFs = UI.RowText(run._bar, font, "Text", "CENTER")
+    run._barFs:SetPoint("CENTER")
+    return run
+end
+function UI.PaintBuyRun(run, done, total)
+    run._bar:SetProgress(done / total)
+    run._barFs:SetText(HDG.Locale:Get("VSIDE_BOUGHT"):format(done, total))
 end
 
 -- ===== Keyed mark/sweep frame pools (hygiene A8) =============================

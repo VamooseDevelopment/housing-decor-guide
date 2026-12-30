@@ -75,18 +75,29 @@ HDGR_CatalogOverrides = {
     -- 263026 named Paul North alone, an Alliance one's the Deeprun Tram pair; the
     -- Alliance character stood at Rank 2 with Bizmo's, Rank 1 with Brawl'gar, which
     -- the game reports for the other side's rep too).
+    -- PROVEN AT THE VENDOR (owner, 2026-12-30, with /hdgr repprobe): the old seasons do not
+    -- count. An Alliance character at Rank 2 with 2767 and the top rank with Season 4 (2371)
+    -- gets the red "Requires Bizmo's Brawlpub - Rank 5" (Punching Bag) and "- Rank 7"
+    -- (Gloves) at Quackenbush. A Horde one at the top rank with 2766 and Rank 1 in all four
+    -- old seasons gets no red line at Paul North. The red line shows on owned decor too.
+    -- "Bad Luck" Symmes is not in the game: Paul North replaced him (owner, 2026-07-18 and
+    -- 2026-10-30), but the catalog still lists him first for the Horde. Do not place him
+    -- again from Wowhead because the catalog names him.
     -- So the row takes the gate of its vendor's side from
     -- factionGateBySide (BuildRow's _bakeSidedGate). A vendor whose name cannot be
     -- placed (a non-English client's) has no side to read: that row keeps factionGate,
     -- which names the Brawler's Guild and neither rep, so it stays a text-only gate
     -- and never shows one side's rep to the other.
-    [263026] = { factionGate = { factionName = "Brawler's Guild", standing = "Rank 2" },    -- Brawler's Barricade
+    [263026] = { notSoldBy = { "\"Bad Luck\" Symmes" },
+                 factionGate = { factionName = "Brawler's Guild", standing = "Rank 2" },    -- Brawler's Barricade
                  factionGateBySide = { A = { factionName = "Bizmo's Brawlpub", standing = "Rank 2" },
                                        H = { factionName = "Brawl'gar Arena",  standing = "Rank 2" } } },
-    [259071] = { factionGate = { factionName = "Brawler's Guild", standing = "Rank 5" },    -- Brawler's Guild Punching Bag
+    [259071] = { notSoldBy = { "\"Bad Luck\" Symmes" },
+                 factionGate = { factionName = "Brawler's Guild", standing = "Rank 5" },    -- Brawler's Guild Punching Bag
                  factionGateBySide = { A = { factionName = "Bizmo's Brawlpub", standing = "Rank 5" },
                                        H = { factionName = "Brawl'gar Arena",  standing = "Rank 5" } } },
-    [255840] = { factionGate = { factionName = "Brawler's Guild", standing = "Rank 7" },    -- Champion Brawler's Gloves
+    [255840] = { notSoldBy = { "\"Bad Luck\" Symmes" },
+                 factionGate = { factionName = "Brawler's Guild", standing = "Rank 7" },    -- Champion Brawler's Gloves
                  factionGateBySide = { A = { factionName = "Bizmo's Brawlpub", standing = "Rank 7" },
                                        H = { factionName = "Brawl'gar Arena",  standing = "Rank 7" } } },
 
@@ -291,6 +302,35 @@ HDGR_CatalogOverrides = {
     [258569] = { sources = { { type = 12, name = 'In-Game Shop' } } },
     -- Lush Garden Fungal Fountain
     [258888] = { sources = { { type = 12, name = 'In-Game Shop' } } },
+    -- ===== Dennia Silvertongue, Silvermoon City =====
+    -- Her whole window, read 2026-12-30 (64 items). The game's catalog names no vendor and no price for these.
+    [244668] = { sources = { { type = 12, name = 'In-Game Shop' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 150000000 } } } },  -- Light-Infused Fountain
+    [245939] = { sources = { { type = 12, name = 'In-Game Shop' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 150000000 } } } },  -- Void-Corrupted Fountain
+    [246414] = { sources = { { type = 12, name = 'In-Game Shop' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 150000000 } } } },  -- Light-Infused Rotunda
+    [248809] = { sources = { { type = 12, name = 'In-Game Shop' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 150000000 } } } },  -- Void-Corrupted Rotunda
+    [252666] = { sources = { { type = 12, name = 'In-Game Shop' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 50000000 } } } },  -- "The High Exarch" Painting
+    [252667] = { sources = { { type = 12, name = 'In-Game Shop' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 50000000 } } } },  -- "The Ranger of the Void" Painting
+    [252668] = { sources = { { type = 12, name = 'In-Game Shop' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 50000000 } } } },  -- "The Harbinger" Painting
+    [252669] = { sources = { { type = 12, name = 'In-Game Shop' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 50000000 } } } },  -- "The Redeemer" Painting
+    [256764] = { sources = { { type = 10, name = 'Promotional' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 5000000 } } } },  -- Sanctuary's Horadric Cube
+    [259055] = { sources = { { type = 10, name = 'Promotional', detail = 'Diablo IV: Lord of Hatred' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 10000000 } } } },  -- Hatred's Wolfpelt Rug
+    [259056] = { sources = { { type = 10, name = 'Promotional', detail = 'Diablo IV: Lord of Hatred' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 10000000 } } } },  -- Prime Evil's Chest
+    [264281] = { sources = { { type = 12, name = 'In-Game Shop' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 5000000 } } } },  -- Preserved Gift of Gilneas
+    [264282] = { sources = { { type = 12, name = 'In-Game Shop' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 7500000 } } } },  -- Bluebird's Golden Cage
+    [264283] = { sources = { { type = 12, name = 'In-Game Shop' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 10000000 } } } },  -- Backboard and Hoop Playset
+    [264396] = { sources = { { type = 12, name = 'In-Game Shop' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 5000000 } } } },  -- Naturally Elegant Doormat
+    [264397] = { sources = { { type = 10, name = 'Promotional', detail = "zillowforwarcraft.com - Flip between Horde/Alliance neighborhoods, find Greener's Plant Nursery ad, click Free Sample" }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 5000000 } } } },  -- Simply Adorned Vase and Flowers
+    [274731] = { sources = { { type = 10, name = 'Promotional' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 50000000 } } } },  -- Prized Orb of Azeroth
+    [274734] = { sources = { { type = 10, name = 'Promotional' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 50000000 } } } },  -- Framed Horde Pride
+    [274736] = { sources = { { type = 10, name = 'Promotional' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City', cost = { gold = 50000000 } } } },  -- Framed Alliance Pride
+    -- The catalog has the price of these, but calls her "World Vendors".
+    [280554] = { sources = { { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City' } } },  -- Boardcraft Forsaken Figurine
+    [280556] = { sources = { { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City' } } },  -- Boardcraft Human Figurine
+    [281107] = { sources = { { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City' } } },  -- BlizzCon Doormat
+    -- The catalog says 5,000 gold for these three; she asks this. Remove costOverride when Blizzard fixes the catalog.
+    [268338] = { costOverride = { gold = 5000000 } },  -- Windshaper's Chimes
+    [268339] = { costOverride = { gold = 20000000 } },  -- Shen'dorei Standard
+    [268722] = { costOverride = { gold = 5000000 } },  -- Handmade Shen'dorei Pillow
     -- Paw Pal Water Dish
     [259044] = { sources = { { type = 12, name = 'In-Game Shop' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City' } } },
     -- Paw Pal Bed and Blanket
@@ -375,8 +415,6 @@ HDGR_CatalogOverrides = {
     [264279] = { shop = false, sources = { { type = 10, name = 'Promotional' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City' } } },
     -- Short Corked Bottle of Liquid Mystery (promo)
     [264280] = { shop = false, sources = { { type = 10, name = 'Promotional' }, { type = 5, name = 'Dennia Silvertongue', detail = 'Silvermoon City' } } },
-    -- Bluebird's Golden Cage
-    [264282] = { sources = { { type = 12, name = 'In-Game Shop' } } },
     -- Amani Ritual Altar
     [264332] = { sources = { { type = 4, name = 'Nalorakk', detail = 'Den of Nalarakk' } } },
     -- Cosmic Void Campfire

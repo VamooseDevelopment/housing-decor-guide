@@ -1,18 +1,20 @@
 -- HDG.Selectors -- Styles tab
 -- ============================================================================
 -- Surfaces:
---   landing.*   -- sections list + card rows
---   detail.*    -- split list + cards + item panel
+--   landing.*   -- the tab and search of the browse page, and the category menus
+--   detail.*    -- the opened set's record and where it came from
 --   curator.*   -- source/target lists + undo + memberships
 --   smartset.*  -- axes / tags / basket / preview (FacetDB)
 --   import.*    -- URL parse + preview
+-- The browse page's shelves are HDGR_Selectors_StylesBrowse.lua, the opened set
+-- HDGR_Selectors_StylesOpen.lua; both read the sets through HDG.StyleResolve.
 
 HDG = HDG or {}
 HDG.Selectors = HDG.Selectors or {}
 local Selectors = HDG.Selectors
 
--- Forward declaration so Detail surface (defined before 14.4.c) can call the resolver.
-local _resolveSmartsetItems
+-- Forward declaration: StyleResolve is defined before the tag scorer it asks.
+local _matchesOf
 local MY_TAGS_AXIS = HDG.Constants.MY_TAGS_AXIS
 
 -- View switcher: which Styles sub-surface is active. Drives the visibility
@@ -28,33 +30,29 @@ Selectors:DefinePath("styles.export.format",      "session.ui.styles.export.form
 Selectors:DefinePath("styles.export.search",      "session.ui.styles.export.search")
 Selectors:DefineEnum("styles.export.isFormat",    "session.ui.styles.export.format", { "hdg", "dd2" })
 
--- (Per-surface headerRows retired: single dynamic title + back button in panel header.
---  styles.notLanding removed: headerBack now gated on styles.isView_detail.)
-Selectors:Register("styles.headerTitle", {
+-- The browse page and an opened set lay their own panels; the other four share
+-- stylesPanel, its title and its count.
+Selectors:Register("styles.isPanelView", {
     reads = { "session.ui.styles.view" },
-    calls = { "styles.detail.collection" },
-    fn = function(state, ctx)
-        -- Bare view name (sidebar nav carries the Styles > <leaf> breadcrumb).
-        local view = state.session.ui.styles.view or "landing"
-        if view == "landing"  then return "Browse Styles" end
-        if view == "curator"  then return "Style Curator" end
-        if view == "smartset" then return "Smart Set Builder" end
-        if view == "import"   then return "Import" end
-        if view == "detail" then
-            local coll = Selectors:Call("styles.detail.collection", state, ctx)
-            return coll and (coll.displayName or coll.name) or "Detail"
-        end
-        return "Styles"
+    fn = function(state)
+        local view = state.session.ui.styles.view
+        return view ~= "landing" and view ~= "detail"
     end,
 })
--- Unified per-view header-count text. Landing uses heroLabel; Curator uses
--- sourceCountLabel; other views fall through to "" until they ship one.
+local PANEL_TITLES = { curator = "Style Curator", smartset = "Smart Set Builder", import = "Import" }
+Selectors:Register("styles.headerTitle", {
+    reads = { "session.ui.styles.view" },
+    fn = function(state)
+        -- Bare view name (sidebar nav carries the Styles > <leaf> breadcrumb).
+        return PANEL_TITLES[state.session.ui.styles.view] or "Styles"
+    end,
+})
+-- The count beside the title: the curator's and the builder's; "" for the rest.
 Selectors:Register("styles.headerCount", {
     reads = { "session.ui.styles.view" },
-    calls = { "styles.landing.heroLabel", "styles.curator.sourceCountLabel",
-              "styles.smartset.matchingCount" },
+    calls = { "styles.curator.sourceCountLabel", "styles.smartset.matchingCount" },
     fn = function(state, ctx)
-        local view = state.session.ui.styles.view or "landing"
+        local view = state.session.ui.styles.view
         if view == "curator" then
             return Selectors:Call("styles.curator.sourceCountLabel", state, ctx)
         end
@@ -62,42 +60,26 @@ Selectors:Register("styles.headerCount", {
             return string.format("%d matching",
                 Selectors:Call("styles.smartset.matchingCount", state, ctx))
         end
-        return Selectors:Call("styles.landing.heroLabel", state, ctx)
+        return ""
     end,
 })
 
 -- Selected collection ID for the Detail surface.
 Selectors:DefinePath("styles.selectedID", "session.ui.styles.selectedID")
 
--- Cache invalidation tick. Selectors deriving from StyleEngine declare reads here.
+-- Bumped when a style's contents change.
 Selectors:DefinePath("styles.changeSeq", "session.styles.changeSeq")
 
--- Landing filter chip.
+-- The browse page's tab.
 Selectors:DefinePath("styles.landing.filter", "session.ui.styles.landing.filter")
 Selectors:DefineEnum("styles.landing.isFilter", "session.ui.styles.landing.filter",
-                     { "all", "style", "smartset", "shopping", "snapshot", "concept", "collection" })
+                     HDG.Constants.STYLE_TABS)
 
 Selectors:DefinePath("styles.landing.search", "session.ui.styles.landing.search")
 Selectors:DefinePath("styles.detail.search",  "session.ui.styles.detail.search")
 Selectors:DefinePath("styles.curator.searchQuery", "session.ui.styles.curator.searchQuery")
 
 -- ===== Landing surface ======================================================
--- countSuffix: unit word for the header badge (singular; painter appends "s" for != 1).
-local LANDING_SECTIONS = {
-    { type = "style",      label = "My Styles",          subtitle = "built with Style Curator",
-      countSuffix = "style" },
-    { type = "smartset",   label = "Smart Sets",         subtitle = "built with Smart Set Builder",
-      countSuffix = "set" },
-    { type = "shopping",   label = "Shopping Lists",     subtitle = "import from wowhead.com or build from Acquire / Preview tab",
-      countSuffix = "list" },
-    { type = "snapshot",   label = "Snapshots",          subtitle = "everything you've placed -- hit Save Placed Decor to capture",
-      countSuffix = "snapshot" },
-    { type = "concept",    label = "Room Concepts",      subtitle = "pre-made themes from smart sets",
-      countSuffix = "concept" },
-    { type = "collection", label = "Useful Collections", subtitle = "prepared sets for use in the house editor",
-      countSuffix = "collection" },
-}
-
 -- Iterate every collection across four origins:
 --   account.collections        -- user styles / smartsets / snapshots / imported lists
 --   account.vendorShoppingLists -- vendor-tab lists (synthetic "vsl:<id>" key)
@@ -120,15 +102,9 @@ local function _vendorListRecord(list, listID)
     return {
         displayName  = list.name or listID,
         description  = "",
-        items        = ids,                  -- flattened so _resolvePreviewIcons + detail.items work
+        createdAt    = list.createdAt,
+        items        = ids,
         url          = meta.url,             -- source URL -> drives the detail URL copy box
-        -- Browse-row + detail icon: wowhead logo for wowhead-sourced lists; for
-        -- everything else leave icon nil so the landing-card resolution falls
-        -- through to previewIcons[1] -- the first decor item's icon, matching how
-        -- My Styles / the other sections paint their row icon. (No atlas here:
-        -- the old "wowcodex-itemicon-bag" was a fake atlas -> silent SetAtlas
-        -- no-op that bled the prior pooled texture onto non-wowhead rows.)
-        icon         = isWowhead and HDG.Constants.WOWHEAD_TEXTURE or nil,
         isWowhead    = isWowhead,            -- styles.detail.sourceIcon reads this
         isVendorList = true,                 -- Detail surface discriminator
     }
@@ -181,48 +157,14 @@ Selectors:Register("styles.collectionsByType", {
     end,
 })
 
--- Landing rows: heterogeneous (section headers + card rows). Scrollbox binds to this.
--- filter-specific type -> one section shows; "all" shows every section.
--- _resolvePreviewIcons: up to 6 entries per collection; called only when catalog IsReady().
-local function _resolvePreviewIcons(itemIDs)
-    local out = {}
-    for i = 1, math.min(6, #itemIDs) do
-        local itemID = itemIDs[i]
-        local row    = HDG.HousingCatalogObserver:GetRow(itemID)
-        local tex, atl = HDG.Format.CoerceIconPair(
-            row and row.iconTexture, row and row.iconAtlas)
-        out[i] = {
-            itemID      = itemID,
-            iconTexture = tex,
-            iconAtlas   = atl,
-            isOwned     = HDG.HousingCatalogObserver:IsOwned(row or itemID),
-        }
-    end
-    return out
-end
-
--- Compute collected/total from a collection's item list.
--- Returns collected (owned), total (all), pct (0..1).
-local function _resolveCollectedCounts(itemIDs)
-    local total, collected = #itemIDs, 0
-    for _, itemID in ipairs(itemIDs) do
-        if HDG.HousingCatalogObserver:IsOwned(itemID) then
-            collected = collected + 1
-        end
-    end
-    local pct = (total > 0) and (collected / total) or 0
-    return collected, total, pct
-end
-
 -- Forward-declared collection item resolvers (defined further below, near the
 -- detail normalizer). _resolveCollectionItems is the SINGLE source of truth for
--- "what items does this collection contain" -- used by BOTH the landing card
--- builder and the detail normalizer so previews/counts never drift.
-local _resolveNamePatternItems, _resolveSpecialItems
+-- "what items does this collection contain", for its card and for the set opened.
+local _namedCollections, _resolveSpecialItems
 local function _resolveCollectionItems(id, def, t, state)
     -- Priority: explicit items[] > namePatterns > resolver (collections only).
     if type(def.items) == "table" then return def.items end
-    if t == "collection" and def.namePatterns then return _resolveNamePatternItems(id, def, state) end
+    if t == "collection" and def.namePatterns then return _namedCollections()[id:match("^collection:(.+)$")] or {} end   -- exception(nullable): none until the catalog is in
     if t == "collection" and def.resolver     then return _resolveSpecialItems(id, def, state) end
     return {}
 end
@@ -246,76 +188,6 @@ local function _buildSectionBuckets(state)
         end)
     end
     return byType
-end
-
--- Card icon resolution. Priority: sample decor item (previewIcons[1]) for
--- collection/style (their def.icon is a generic category glyph -- matches My
--- Styles) > def.iconAtlas > def.icon > first preview. Empty shopping lists
--- have no decor sample -> shopping-cart glyph (matches the Shopping tab
--- header) instead of the red "?" placeholder.
-local function _resolveCardIcon(entry, def, previewIcons)
-    local preferSample = entry.type == "collection" or entry.type == "style"
-    local icon, iconAtlas
-    if preferSample and previewIcons[1] then
-        icon      = previewIcons[1].iconTexture
-        iconAtlas = previewIcons[1].iconAtlas
-    elseif def.iconAtlas and def.iconAtlas ~= "" then
-        iconAtlas = def.iconAtlas
-    elseif def.icon and def.icon ~= "" then
-        icon = def.icon
-    elseif previewIcons[1] then
-        icon      = previewIcons[1].iconTexture
-        iconAtlas = previewIcons[1].iconAtlas
-    end
-    if not icon and not iconAtlas and entry.type == "shopping" then
-        iconAtlas = HDG.Constants.SHOPPING_LIST_ICON_ATLAS
-    end
-    return icon, iconAtlas
-end
-
--- Build one landing card row.
-local function _buildCardRow(entry, displayName, state, catalogReady, selectedID)
-    local def = entry.def or {}
-    -- Useful Collections resolve items by name-pattern/resolver, not a static
-    -- items[] -- resolve via the shared helper so they get the same preview
-    -- strip + collected count as My Styles.
-    local itemList = _resolveCollectionItems(entry.id, def, entry.type, state)
-    -- Pre-authored types (collection/concept) come from StaticData, not
-    -- account.collections -- edit/export/delete are all dead no-ops there,
-    -- so mark read-only (hides all three buttons; not deletable).
-    local isReadOnly = def.isReadOnly == true
-        or entry.type == "collection" or entry.type == "concept"
-    -- preview icons + counts only when catalog is ready
-    local previewIcons = {}
-    local collected, total, pct = 0, #itemList, 0
-    if catalogReady and #itemList > 0 then
-        previewIcons = _resolvePreviewIcons(itemList)
-        collected, total, pct = _resolveCollectedCounts(itemList)
-    end
-    local icon, iconAtlas = _resolveCardIcon(entry, def, previewIcons)
-    return {
-        kind         = "card",
-        collectionID = entry.id,
-        type         = entry.type,
-        categoryID   = def.categoryID,   -- nil = not in a category; A's menu checks the current radio from this
-        displayName  = displayName,
-        subtitle     = def.description or nil,
-        isSelected   = selectedID == entry.id,
-        -- HDG-parity detail fields:
-        icon         = icon,
-        iconAtlas    = iconAtlas,
-        hideIcon     = entry.type == "smartset",  -- rule-based: no item to draw
-        previewIcons = previewIcons,
-        collected    = collected,
-        total        = total,
-        pct          = pct,
-        color        = def.color,
-        url          = def.url,
-        isSnapshot   = entry.type == "snapshot",
-        canEdit      = not isReadOnly and entry.type == "style",
-        canExport    = not isReadOnly and (catalogReady or not HDG.StyleResolve.NeedsCatalog(entry.id, state)),
-        canDelete    = not isReadOnly,
-    }
 end
 
 -- ===== My Styles categories (spec HDGR_STYLE_CATEGORIES_SPEC_2026-09-04 s4.1) =====
@@ -345,127 +217,6 @@ local function _bucketStylesByCategory(styleEntries, cats)
     return byCat, loose
 end
 
-local function _entryMatches(entry, needle)
-    return not needle or tostring(_entryDisplayName(entry)):lower():find(needle, 1, true) ~= nil
-end
-
--- Emit the cards of one flat list (the pre-category path and the other five sections).
-local function _emitCards(out, entries, needle, state, catalogReady, selectedID)
-    for _, entry in ipairs(entries) do
-        if _entryMatches(entry, needle) then
-            out[#out + 1] = _buildCardRow(entry, _entryDisplayName(entry), state, catalogReady, selectedID)
-        end
-    end
-end
-
--- Emit one group row (category or the loose fold) and, when open, its cards.
--- forceOpen (chip / needle) is a read-only override of the remembered flag.
-local function _emitGroup(out, row, members, remembered, needle, forceOpen, state, catalogReady, selectedID)
-    local matches = members
-    if needle then
-        matches = {}
-        for _, entry in ipairs(members) do
-            if _entryMatches(entry, needle) then matches[#matches + 1] = entry end
-        end
-        if #matches == 0 then return end
-        row.matchCount = #matches
-    end
-    row.forcedOpen = (needle ~= nil) or forceOpen
-    row.expanded   = row.forcedOpen or remembered
-    out[#out + 1] = row
-    if row.expanded then
-        for _, entry in ipairs(matches) do
-            local card = _buildCardRow(entry, _entryDisplayName(entry), state, catalogReady, selectedID)
-            card.indented = true   -- one indent stop under a category row or the fold (spec 5.1)
-            out[#out + 1] = card
-        end
-    end
-end
-
--- The My Styles body: loose fold first, then categories. Zero categories = the
--- plain card list, byte-identical to 3.31.2.
-local function _emitMyStylesBody(out, styleEntries, needle, forceOpen, state, catalogReady, selectedID)
-    local cats = state.account.styleCategories
-    if next(cats) == nil then
-        _emitCards(out, styleEntries, needle, state, catalogReady, selectedID)
-        return
-    end
-    local expandedCats = state.account.ui.styles.landing.expandedCategories
-    local byCat, loose = _bucketStylesByCategory(styleEntries, cats)
-    if #loose > 0 then
-        _emitGroup(out, { kind = "category", categoryID = "loose", isLoose = true, count = #loose, canAdd = false },
-                   loose, expandedCats["loose"] == true, needle, forceOpen, state, catalogReady, selectedID)
-    end
-    for _, cat in ipairs(_sortedStyleCategories(cats)) do
-        local members = byCat[cat.id]
-        _emitGroup(out, { kind = "category", categoryID = cat.id, isLoose = false, label = cat.name,
-                          count = #members, canAdd = #loose > 0 },
-                   members, expandedCats[cat.id] == true, needle, forceOpen, state, catalogReady, selectedID)
-    end
-end
-
-Selectors:Register("styles.landing.rows", {
-    reads = {
-        "session.ui.styles.landing.filter",
-        "session.ui.styles.landing.search",
-        "session.ui.styles.selectedID",
-        "account.ui.styles.landing.expandedSections",
-        "account.ui.styles.landing.expandedCategories",
-        "account.styleCategories",
-        "account.collections",
-        "account.vendorShoppingLists",       -- vendor-tab shopping lists (separate slot)
-        "session.styles.changeSeq",
-        "session.resolvers.catalog.tick",   -- re-resolves when observer sweep completes
-    },
-    -- calls: declared so BindingEngine's read-closure includes collectionsByType's reads.
-    -- Without this, section-header counts would go stale on account.collections mutations.
-    calls = { "styles.collectionsByType" },
-    fn = function(state)
-        local filter        = state.session.ui.styles.landing.filter   -- seeded "all", always written by SET_FILTER
-        local search        = (state.session.ui.styles.landing.search):lower()
-        local expanded      = state.account.ui.styles.landing.expandedSections
-        local selectedID    = state.session.ui.styles.selectedID
-        local counts        = Selectors:Call("styles.collectionsByType", state, {})
-        local catalogReady  = HDG.HousingCatalogObserver:IsReady()
-        local byType = _buildSectionBuckets(state)
-        local needle = search ~= "" and search or nil
-        local out = {}
-        for _, s in ipairs(LANDING_SECTIONS) do
-            if filter == "all" or filter == s.type then
-                -- A type chip is the guaranteed path to every card: it force-opens
-                -- the section AND, for My Styles, every category and the fold.
-                -- Resolved BEFORE the header literal: the chevron and the header's
-                -- "+ New Category" both paint from row.expanded, so the header has
-                -- to report the state the body is emitted in, not the raw flag --
-                -- otherwise the chip hides the only way to make a first category.
-                local chipForced      = filter == s.type
-                local sectionExpanded = expanded[s.type] == true or chipForced
-                out[#out + 1] = {
-                    kind        = "header",
-                    type        = s.type,
-                    label       = s.label,
-                    subtitle    = s.subtitle,
-                    countSuffix = s.countSuffix or "style",
-                    count       = counts[s.type] or 0,  -- exception(boundary): sparse map
-                    expanded    = sectionExpanded,
-                    -- The chip is the only force on a SECTION (a needle force-opens
-                    -- groups inside My Styles, never the section itself), so the wire
-                    -- has one flag to read before it writes the remembered one.
-                    forcedOpen  = chipForced,
-                }
-                if sectionExpanded then
-                    if s.type == "style" then
-                        _emitMyStylesBody(out, byType.style, needle, chipForced, state, catalogReady, selectedID)
-                    else
-                        _emitCards(out, byType[s.type] or {}, needle, state, catalogReady, selectedID)
-                    end
-                end
-            end
-        end
-        return out
-    end,
-})
-
 -- Feeds A's per-style "File into" menu.
 Selectors:Register("styles.landing.categoryChoices", {
     reads = { "account.styleCategories" },
@@ -479,10 +230,10 @@ Selectors:Register("styles.landing.categoryChoices", {
 })
 
 -- Feeds B's "+ Add styles" menu ITEM LIST (fixed at open time). Built from the
--- SAME buckets the landing fold is built from -- _buildSectionBuckets types an
--- entry, _bucketStylesByCategory decides loose -- so the menu and the fold can
+-- SAME buckets the Yours tab is built from -- _buildSectionBuckets types an
+-- entry, _bucketStylesByCategory decides loose -- so the menu and the shelf can
 -- never disagree about which styles are loose. (Routing on an "style:" id prefix
--- here was a third rule: a colon-less id types as "style" in the fold but failed
+-- here was a third rule: a colon-less id types as "style" on the shelf but failed
 -- the prefix test, so it was uncloseable from this menu.)
 Selectors:Register("styles.landing.looseStyles", {
     reads = { "account.collections", "account.styleCategories",
@@ -653,29 +404,80 @@ local function _legacyToRules(def)
     return rules
 end
 
--- Name-pattern resolver for Useful Collections. Memoized against changeSeq
--- so consecutive reads don't re-walk ~1700 items per tick.
-local _collectionItemsCache = {}        -- [collID] = { items = {...}, tick = N }
-_resolveNamePatternItems = function(collID, def, state)
-    local tick = state.session.styles.changeSeq
-    local cached = _collectionItemsCache[collID]
-    if cached and cached.tick == tick then return cached.items end
-    if not HDG.HousingCatalogObserver:IsReady() then return {} end
-    local items = {}
+local _NONE = {}
+
+-- Every catalog decor's name in one text, a line each: ids[i] is the decor of the line that
+-- ends at a position lineAt gives as i. One plain find runs through the whole catalog, where
+-- asking each name for each of the Collections' words took 60 ms (performance review 2026-12-30).
+local function _nameLines()
+    local ids, names, lineAt, stop = {}, {}, {}, 0
     HDG.HousingCatalogObserver:IterateRows(function(itemID, row)
-        local name = row.name or ""
-        local matched = false
-        for _, pattern in ipairs(def.namePatterns or {}) do
-            if name:find(pattern, 1, true) then matched = true; break end
-        end
-        if matched and def.excludePatterns then
-            for _, excl in ipairs(def.excludePatterns) do
-                if name:find(excl, 1, true) then matched = false; break end
-            end
-        end
-        if matched then items[#items + 1] = itemID end
+        ids[#ids + 1], names[#names + 1] = itemID, row.name
+        stop = stop + #row.name + 1
+        lineAt[stop] = #ids
     end)
-    _collectionItemsCache[collID] = { items = items, tick = tick }
+    return { ids = ids, lineAt = lineAt, text = table.concat(names, "\n") .. "\n" }
+end
+
+-- Sets marks[i] = value for every decor whose name holds one of these words. (Case counts:
+-- "Rug", never "Shrug".)
+local function _markNames(marks, lines, words, value)
+    for _, word in ipairs(words) do
+        local at = lines.text:find(word, 1, true)
+        while at do
+            local stop = lines.text:find("\n", at, true)
+            marks[lines.lineAt[stop]] = value
+            at = lines.text:find(word, stop + 1, true)
+        end
+    end
+end
+
+local _hasCategory   -- defined with the FacetDB readers below
+local function _hasAnyCategory(itemID, tags)
+    for _, tag in ipairs(tags) do
+        if _hasCategory(itemID, tag) then return true end
+    end
+    return false
+end
+
+-- The decor of a collection picked by name. A decor's name says "Rock" of a boulder and of a
+-- rocking chair, so a collection can also ask what the thing is (its FacetDB category tag):
+-- needTags leaves out a name that matches without one of them, unless a keepPatterns word says
+-- it belongs all the same; addTag brings in what carries it whatever its name; and an
+-- excludePatterns word leaves a decor out whatever else it has.
+local function _namedItems(def, lines)
+    local ids, marks, kept, items = lines.ids, {}, {}, {}
+    _markNames(marks, lines, def.namePatterns, true)
+    if def.needTags then
+        _markNames(kept, lines, def.keepPatterns or _NONE, true)   -- exception(optional): needTags without a word to keep
+        for i in pairs(marks) do
+            if not kept[i] and not _hasAnyCategory(ids[i], def.needTags) then marks[i] = nil end
+        end
+    end
+    for i = 1, def.addTag and #ids or 0 do
+        if _hasCategory(ids[i], def.addTag) then marks[i] = true end
+    end
+    _markNames(marks, lines, def.excludePatterns or _NONE, nil)   -- exception(optional): most collections leave no name out
+    for i = 1, #ids do
+        if marks[i] then items[#items + 1] = ids[i] end
+    end
+    return items
+end
+
+-- { [collection key] = { itemID, ... } } for every collection picked by name; {} until the
+-- catalog is in. All of them at once, kept until the catalog's decor change: what a player
+-- collects or places changes no name. The Styles tab and the House tab's themed sets read it.
+-- The lists are shared: read them, never write them.
+local _namedCache = {}   -- { items, seq }
+_namedCollections = function()
+    if not HDG.HousingCatalogObserver:IsReady() then return {} end
+    local seq = HDG.HousingCatalogObserver:DecorSeq()
+    if _namedCache.seq == seq then return _namedCache.items end
+    local lines, items = _nameLines(), {}
+    for key, def in pairs(HDG.StaticData.Collections:GetDefinitions()) do
+        if def.namePatterns then items[key] = _namedItems(def, lines) end   -- exception(optional): the collections with a resolver go by none
+    end
+    _namedCache = { items = items, seq = seq }
     return items
 end
 
@@ -775,8 +577,9 @@ local function _normalizePreAuthored(def, id, state)
     -- landing card builder and detail resolve identically (no drift).
     normalized.items = _resolveCollectionItems(id, def, t, state)
     -- Convert legacy query/boost/anti or use rules[] directly.
-    if def.query or def.boost or def.anti then normalized.rules = _legacyToRules(def)
-    elseif type(def.rules) == "table"      then normalized.rules = def.rules end
+    normalized.rules = HDG.StyleResolve.RulesOf(def)
+    normalized.subcategories = def.subcategories
+    normalized.cover = def.cover
     return normalized
 end
 
@@ -786,6 +589,8 @@ end
 -- Styles tab AND companion both resolve through these so all collection types
 -- populate identically on both surfaces.
 HDG.StyleResolve = HDG.StyleResolve or {}
+
+HDG.StyleResolve.NamedCollections = _namedCollections
 
 -- id -> collection record. User collections returned raw; pre-authored defs normalized.
 function HDG.StyleResolve.RecordFor(id, state)
@@ -812,23 +617,37 @@ function HDG.StyleResolve.RecordFor(id, state)
 end
 
 -- id -> array of member itemIDs. Explicit items[] or scored rules{}
--- (signature+accent kept, clashing dropped). {} for unknown ids.
--- Callers must declare changeSeq + sweepGeneration + account.myTags in their reads.
+-- (what scores above zero: signature first, then the rest). {} for unknown ids.
+-- Callers must declare changeSeq + the catalog tick + account.myTags in their reads.
 function HDG.StyleResolve.ItemsFor(id, state)
     local coll = HDG.StyleResolve.RecordFor(id, state)
     if not coll then return {} end
     if type(coll.items) == "table" and #coll.items > 0 then
         return coll.items
     elseif type(coll.rules) == "table" then
-        local scored = _resolveSmartsetItems(coll.rules, state.account.myTags)
-        local ids = {}
-        for itemID, info in pairs(scored) do
-            if (not info.hasClashing) and info.score > 0 then ids[#ids + 1] = itemID end
-        end
+        local ids, accents = _matchesOf(coll.rules, state.account.myTags)
+        for _, itemID in ipairs(accents) do ids[#ids + 1] = itemID end
         return ids
     end
     return {}
 end
+
+-- A rule-based set in two halves: the decor that is the look (signature), and what only
+-- shares some of it (accent). Each in itemID order.
+function HDG.StyleResolve.MatchesFor(coll, state)
+    return _matchesOf(coll.rules, state.account.myTags)
+end
+function HDG.StyleResolve.RulesOf(def)
+    if def.query or def.boost or def.anti then return _legacyToRules(def) end
+    return def.rules
+end
+
+-- Every set, by type and in name order: { style = { { id, type, def }, ... }, smartset = ... }.
+HDG.StyleResolve.Entries         = _buildSectionBuckets
+HDG.StyleResolve.EntryName       = _entryDisplayName
+HDG.StyleResolve.EntryItems      = function(entry, state) return _resolveCollectionItems(entry.id, entry.def, entry.type, state) end
+HDG.StyleResolve.SortedCategories = _sortedStyleCategories
+HDG.StyleResolve.ByCategory      = _bucketStylesByCategory
 
 -- Does the card share tag rules? A Smart Set does, by its HDG tags: the player's own
 -- mean nothing to anyone else. One built on their own tags alone has no rule left to
@@ -888,15 +707,6 @@ Selectors:Register("styles.detail.collection", {
 
 
 
--- Description / subtitle from the collection record. Empty string when absent.
-Selectors:Register("styles.detail.descriptionLabel", {
-    calls = { "styles.detail.collection" },
-    fn = function(state, ctx)
-        local coll = Selectors:Call("styles.detail.collection", state, ctx)
-        return coll and coll.description or ""
-    end,
-})
-
 -- Source URL from list.meta.url or def.url. Drives the detail URL copy box.
 Selectors:Register("styles.detail.sourceUrl", {
     calls = { "styles.detail.collection" },
@@ -940,81 +750,6 @@ Selectors:Register("styles.detail.sourceButtonText", {
         return host
     end,
 })
-
--- Detail items: membership path (items[]) or rule-based path (rules{}).
--- Rule path: _resolveSmartsetItems; signature + accent surfaced, clashing rejected.
--- Each row: { kind, itemID, name, isSelected, iconTexture, iconAtlas, isOwned, band? }
-Selectors:Register("styles.detail.items", {
-    calls = { "styles.detail.collection" },
-    reads = { "session.ui.styles.detail.selectedItemID",
-              "session.ui.styles.detail.search",
-              "account.myTags",
-              "session.styles.changeSeq",
-              "session.resolvers.catalog.tick", },
-    fn = function(state, ctx)
-        local coll = Selectors:Call("styles.detail.collection", state, ctx)
-        if not coll then return {} end
-        local selected = state.session.ui.styles.detail.selectedItemID
-        local search   = (state.session.ui.styles.detail.search):lower()
-        local needle   = search ~= "" and search or nil
-
-        local sourceIDs, bandByID = {}, nil
-        if type(coll.items) == "table" and #coll.items > 0 then
-            -- Membership path.
-            for _, id in ipairs(coll.items) do
-                sourceIDs[#sourceIDs + 1] = id
-            end
-        elseif type(coll.rules) == "table" then
-            -- Rule-based: score catalog items; keep signature + accent.
-            local scored = _resolveSmartsetItems(coll.rules, state.account.myTags)
-            bandByID = {}
-            for itemID, info in pairs(scored) do
-                if (not info.hasClashing) and info.score > 0 then
-                    sourceIDs[#sourceIDs + 1] = itemID
-                    bandByID[itemID] = info.signatureHits > 0
-                        and "signature" or "accent"
-                end
-            end
-        end
-
-        local out = {}
-        for _, itemID in ipairs(sourceIDs) do
-            -- Resolve display name + icon from observer row.
-            local row  = HDG.HousingCatalogObserver:GetRow(itemID)
-            local name = (row and row.name) or ("Item " .. tostring(itemID))
-            if not needle or name:lower():find(needle, 1, true) then
-                local iconTex, iconAtl = HDG.Format.CoerceIconPair(
-                    row and row.iconTexture, row and row.iconAtlas)
-                out[#out + 1] = {
-                    itemID      = itemID,
-                    name        = name,
-                    isSelected  = selected == itemID,
-                    iconTexture = iconTex,
-                    iconAtlas   = iconAtl,
-                    iconModel   = row and row.iconModel,
-                    isOwned     = row and row.isOwned == true,
-                    band        = bandByID and bandByID[itemID] or nil,
-                }
-            end
-        end
-        -- Rule-based: signature-first, then alphabetical. Membership keeps authored order.
-        if bandByID then
-            table.sort(out, function(a, b)
-                if a.band ~= b.band then
-                    return a.band == "signature"
-                end
-                return tostring(a.name):lower() < tostring(b.name):lower()
-            end)
-        end
-        return out
-    end,
-})
-
-
-
-
-
-
 
 -- ===== Curator =============================================================
 -- Reverse index: itemID -> [styleCollectionID, ...].
@@ -1841,20 +1576,50 @@ local function _hasIdx(rec, slot, idx)
     return false
 end
 
+-- Does FacetDB give this decor the category tag?
+_hasCategory = function(itemID, tag)
+    local rec = HDG.StaticData.Facets:Get(itemID)
+    if not rec then return false end   -- exception(nullable): FacetDB tags most catalog items, not all
+    local idx = _tagIndexOf(HDG.StaticData.Facets:GetVocab()).category[tag]
+    return _hasIdx(rec, _axisSlots().category, idx)
+end
+
+-- One decor's record unpacked for scoring: held[slot][vocab index] == held.stamp when it
+-- carries that tag. A walk makes one `held` and loads each decor over the last, the stamp
+-- telling them apart: testing the packed record for every tag of every set was most of what
+-- a scoring cost (85 ms for the Room Concepts, 2026-12-30).
+local function _newHeld()
+    local held = { stamp = 0 }
+    for slot = 1, #HDG.StaticData.Facets:GetAxes() do held[slot] = {} end
+    return held
+end
+
+local function _load(held, rec)
+    local stamp = held.stamp + 1
+    held.stamp, held.rec = stamp, rec
+    for slot = 1, #held do
+        local at = held[slot]
+        local first, stop = byte(rec, slot, slot + 1)
+        for p = first, stop - 1 do at[byte(rec, p)] = stamp end
+    end
+end
+
 -- Boolean intersection for boost/anti predicates.
-local function _intersects(rec, slot, idxs)
+local function _intersects(held, slot, idxs)
+    if not slot then return false end   -- exception(nullable): imported rules can name an axis FacetDB doesn't ship
+    local at, stamp = held[slot], held.stamp
     for i = 1, #idxs do
-        if _hasIdx(rec, slot, idxs[i]) then return true end
+        if at[idxs[i]] == stamp then return true end
     end
     return false
 end
 
 -- Count query matches for one axis: hits, total (#qidxs), itemCount (tags the item carries).
-local function _intersectCount(rec, slot, qidxs, itemCount)
+local function _intersectCount(held, slot, qidxs, itemCount)
     if not itemCount then return 0, #qidxs, 0 end
-    local hits = 0
+    local at, stamp, hits = held[slot], held.stamp, 0
     for i = 1, #qidxs do
-        if _hasIdx(rec, slot, qidxs[i]) then hits = hits + 1 end
+        if at[qidxs[i]] == stamp then hits = hits + 1 end
     end
     return hits, #qidxs, itemCount
 end
@@ -1870,10 +1635,10 @@ local function _myTagShare(asked, tags)
     return hits / #asked
 end
 
--- Score one FacetDB record (and the decor's own tags) against a def. query = linear
+-- Score one loaded FacetDB record (and the decor's own tags) against a def. query = linear
 -- proportion x specificity; non-matching value in a queried axis scores ANTI_WEIGHT.
 -- Normalized by query-facet count so tiers stay stable as facets are added.
-local function _scoreItem(rec, myTags, def, vocab, slots)
+local function _scoreItem(held, myTags, def, vocab, slots)
     local score, queryHits, queryTotal = 0, 0, 0
     local isTagged = false   -- carries every own tag the set asks for
     if def.myTags then
@@ -1885,7 +1650,7 @@ local function _scoreItem(rec, myTags, def, vocab, slots)
         for axis, qvals in pairs(def.query) do
             queryTotal = queryTotal + 1
             local slot = slots[axis]
-            local hits, total, itemCount = _intersectCount(rec, slot, qvals, _axisTagCount(rec, slot, vocab[axis] or _EMPTY))
+            local hits, total, itemCount = _intersectCount(held, slot, qvals, _axisTagCount(held.rec, slot, vocab[axis] or _EMPTY))
             if hits > 0 then
                 if hits == total then
                     local spec = math.min(1, total * 2 / itemCount)
@@ -1901,12 +1666,12 @@ local function _scoreItem(rec, myTags, def, vocab, slots)
     end
     if def.boost then
         for axis, bvals in pairs(def.boost) do
-            if _intersects(rec, slots[axis], bvals) then score = score + BOOST_WEIGHT end
+            if _intersects(held, slots[axis], bvals) then score = score + BOOST_WEIGHT end
         end
     end
     if def.anti then
         for axis, avals in pairs(def.anti) do
-            if _intersects(rec, slots[axis], avals) then score = score + ANTI_WEIGHT end
+            if _intersects(held, slots[axis], avals) then score = score + ANTI_WEIGHT end
         end
     end
     if queryTotal > 0 then score = score / queryTotal end
@@ -1941,7 +1706,95 @@ end
 -- Resolve rules -> scored[itemID] = { score, band, hasClashing, signatureHits }, over
 -- the live catalog's items: FacetDB also tags data-mined decor that isn't released.
 -- `myTags`: account.myTags. Empty when no rules are set.
-_resolveSmartsetItems = function(rules, myTags)
+-- Carries anything the rules ask for. Nothing else can score above zero.
+local function _answersAny(held, wants, slots)
+    for axis, vals in pairs(wants or _EMPTY) do   -- exception(optional): a set can have no boost, or no query
+        if _intersects(held, slots[axis], vals) then return true end
+    end
+    return false
+end
+local function _isCandidate(held, mine, def, slots)
+    return (def.myTags ~= nil and mine ~= nil) or _answersAny(held, def.query, slots) or _answersAny(held, def.boost, slots)
+end
+
+-- The catalog's decor that scores above zero: signature, and the rest. The browse page asks
+-- this of every rule-based set at once, so decor that can't score is passed over unscored.
+_matchesOf = function(rules, myTags)
+    local vocab, db = HDG.StaticData.Facets:GetVocab(), HDG.StaticData.Facets:GetAll()
+    local signature, accents = {}, {}
+    local def, slots, held = _rulesToDef(rules, _tagIndexOf(vocab)), _axisSlots(), _newHeld()
+    for itemID in pairs(HDG.HousingCatalogObserver.byItemID) do
+        local rec, mine = db[itemID] or _blankRecord(), myTags[itemID]   -- exception(nullable): FacetDB tags most catalog items, not all
+        _load(held, rec)
+        if _isCandidate(held, mine, def, slots) then
+            local score, queryHits = _scoreItem(held, mine, def, vocab, slots)
+            local list = _bandFor(score, queryHits) == "signature" and signature or score > 0 and accents
+            if list then list[#list + 1] = itemID end
+        end
+    end
+    table.sort(signature)
+    table.sort(accents)
+    return signature, accents
+end
+
+-- ===== What the Room Concepts count ==========================================
+-- The signature half of every shipped concept, in one walk of the catalog: a walk each took
+-- 120 ms on every opening of Styles (performance review 2026-12-30). A concept's signature
+-- decor carries something its query asks for, so a decor is scored for the concepts that
+-- ask for a tag it has and no others.
+
+-- asks[slot][vocab index] = the concepts whose query wants that tag.
+local function _addAsks(asks, concept, slots)
+    for axis, idxs in pairs(concept.def.query) do
+        local slot = slots[axis]
+        asks[slot] = asks[slot] or {}   -- exception(nullable): made by the first concept to ask of this axis
+        for _, idx in ipairs(idxs) do
+            local list = asks[slot][idx]
+            if not list then list = {}; asks[slot][idx] = list end
+            list[#list + 1] = concept
+        end
+    end
+end
+
+local function _scoreConcept(concept, itemID, held, vocab, slots)
+    if concept.lastScored == itemID then return end   -- another of its tags brought it here
+    concept.lastScored = itemID
+    local score, queryHits = _scoreItem(held, nil, concept.def, vocab, slots)
+    if _bandFor(score, queryHits) == "signature" then concept.ids[#concept.ids + 1] = itemID end
+end
+
+local function _scoreAskers(asks, itemID, held, vocab, slots)
+    local rec = held.rec
+    for slot, byIdx in pairs(asks) do
+        local first, last = _span(rec, slot)
+        for p = first, last do
+            for _, concept in ipairs(byIdx[byte(rec, p)] or _EMPTY) do   -- exception(nullable): no concept asks for most tags
+                _scoreConcept(concept, itemID, held, vocab, slots)
+            end
+        end
+    end
+end
+
+-- defs: { [id] = shipped concept } -> { [id] = its signature decor, in itemID order }.
+function HDG.StyleResolve.SignaturesOf(defs)
+    local vocab, db, slots = HDG.StaticData.Facets:GetVocab(), HDG.StaticData.Facets:GetAll(), _axisSlots()
+    local asks, out, held = {}, {}, _newHeld()
+    for id, def in pairs(defs) do
+        out[id] = {}
+        _addAsks(asks, { def = _rulesToDef(HDG.StyleResolve.RulesOf(def), _tagIndexOf(vocab)), ids = out[id] }, slots)
+    end
+    for itemID in pairs(HDG.HousingCatalogObserver.byItemID) do
+        local rec = db[itemID]
+        if rec then   -- exception(nullable): FacetDB tags most catalog items, not all
+            _load(held, rec)
+            _scoreAskers(asks, itemID, held, vocab, slots)
+        end
+    end
+    for _, ids in pairs(out) do table.sort(ids) end
+    return out
+end
+
+local function _resolveSmartsetItems(rules, myTags)
     local scored  = {}
     local stats   = { signature = 0, accent = 0, versatile = 0, clashing = 0, total = 0 }
     local vocab = HDG.StaticData.Facets:GetVocab()
@@ -1950,11 +1803,12 @@ _resolveSmartsetItems = function(rules, myTags)
     local def = _rulesToDef(rules, _tagIndexOf(vocab))
     if not (def.query or def.boost or def.anti or def.myTags) then return scored, stats end
 
-    local slots = _axisSlots()
+    local slots, held = _axisSlots(), _newHeld()
     for itemID in pairs(HDG.HousingCatalogObserver.byItemID) do
         local rec, mine = db[itemID] or _blankRecord(), myTags[itemID]   -- exception(nullable): FacetDB tags most catalog items, not all
         if mine or _hasAnyFacet(rec, vocab) then
-            local score, queryHits = _scoreItem(rec, mine, def, vocab, slots)
+            _load(held, rec)
+            local score, queryHits = _scoreItem(held, mine, def, vocab, slots)
             local band = _bandFor(score, queryHits)
             scored[itemID] = {
                 score = score, band = band,
@@ -2382,39 +2236,5 @@ Selectors:Register("styles.curator.sourceCountLabel", {
         local items = Selectors:Call("styles.curator.sourceItems", state, ctx)
         local n = #items
         return string.format("%d shown", n)
-    end,
-})
-
--- Hero header label: collection count placeholder (future: per-collection stats).
-Selectors:Register("styles.landing.heroLabel", {
-    reads = { "session.styles.changeSeq", "account.collections" },
-    calls = { "styles.collectionsByType" },   -- transitively reads account.vendorShoppingLists
-    fn = function(state)
-        local counts = Selectors:Call("styles.collectionsByType", state, {})
-        local total = 0
-        for _, n in pairs(counts) do total = total + n end
-        return string.format("%d collection%s", total, total == 1 and "" or "s")
-    end,
-})
-
--- Total-styles-shown label ("67 styles"). Updates as filter changes.
-Selectors:Register("styles.landing.totalStylesLabel", {
-    reads = {
-        "session.ui.styles.landing.filter",
-        "account.collections",
-        "session.styles.changeSeq",
-    },
-    calls = { "styles.collectionsByType" },   -- transitively reads account.vendorShoppingLists
-    fn = function(state)
-        local filter = state.session.ui.styles.landing.filter or "all"
-        local counts = Selectors:Call("styles.collectionsByType", state, {})
-        local n
-        if filter == "all" then
-            n = 0
-            for _, c in pairs(counts) do n = n + c end
-        else
-            n = counts[filter] or 0  -- exception(boundary): sparse map
-        end
-        return string.format("%d %s", n, n == 1 and "style" or "styles")
     end,
 })

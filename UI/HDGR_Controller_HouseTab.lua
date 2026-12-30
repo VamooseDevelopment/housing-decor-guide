@@ -241,8 +241,6 @@ end
 -- =============================================================================
 
 -- decoratorProfile: level ring (HDGRHousingLevelRingTemplate) + title/house/bar/trophy.
-local LEFT_ZONE_W = 256   -- ring template native width
-local LEFT_ZONE_H = 158   -- ring template native height
 
 -- Ring math: bottom 22% covered (laurel gap); visible band = 78%; half-gap offsets "empty" to bottom.
 local BAR_PERCENTAGE_COVERED = 0.22
@@ -1177,7 +1175,7 @@ local function _renderLumberWallet(cell, ed)
         chips[#chips + 1] = {
             label = t.name,
             count = fmt(t.count),
-            color = t.expansion and HDG.Palette:ColorCode("expansion." .. t.expansion) or nil,
+            color = t.expansion and HDG.Theme:ExpansionCode(t.expansion) or nil,
         }
     end
     _renderChipStrip(cell, ed.title, chips, { emptyLabel = "No lumber in bags" })
@@ -1215,7 +1213,7 @@ local function _renderDecorCurrency(cell, ed)
         chips[#chips + 1] = {
             label = c.name,
             count = countText,
-            color = c.expansion and HDG.Palette:ColorCode("expansion." .. c.expansion) or nil,
+            color = c.expansion and HDG.Theme:ExpansionCode(c.expansion) or nil,
             sufficient = sufficient,
         }
     end
@@ -1363,9 +1361,9 @@ local function _renderCraftableNow(cell, ed)
     sub:SetText(n > 0 and "decor items now" or "nothing in your bags")
 
     if (d.almostCraftable or 0) > 0 then
-        local extra = _text(cell, "extra", "small", "TextDim")
+        local extra = _text(cell, "extra", "small", "Text")
         extra:SetPoint("TOP", sub, "BOTTOM", 0, -2)
-        extra:SetText(string.format("+%d almost craftable", d.almostCraftable))
+        extra:SetText(string.format("%d almost craftable", d.almostCraftable))
     end
 end
 
@@ -1394,8 +1392,8 @@ local function _renderGoblinTopLumber(cell, ed)
         name:SetJustifyH("LEFT"); name:SetWordWrap(false)
         local label = it.name or ("Item " .. tostring(it.itemID or "?"))
         if it.expansion then
-            local hex = HDG.Expansion.GetColorHex(it.expansion)   -- nil for unknown expansion names
-            if hex then label = hex .. label .. "|r" end
+            local code = HDG.Theme:ExpansionCode(it.expansion)   -- nil for unknown expansion names
+            if code then label = code .. label .. "|r" end
         end
         name:SetText(label)
 

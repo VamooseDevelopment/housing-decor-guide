@@ -387,12 +387,6 @@ local function _ledgerClear(row)
     row._roomID = nil
 end
 
-local function _nameFull(row)
-    row._nameFs:ClearAllPoints()
-    row._nameFs:SetPoint("LEFT", row, "LEFT", 8, 0)
-    row._nameFs:SetPoint("RIGHT", row, "RIGHT", -8, 0)
-end
-
 -- Room-row glyph: artisanal room chest = empty, prefab variant = furnished
 -- (atlas names verified in-game by Vamoose, 2026-06-10).
 local function _roomGlyph(hasFurnishings)

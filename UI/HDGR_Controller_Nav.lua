@@ -35,21 +35,7 @@ end
 -- Exposed for the controller-wire smoke test.
 NavController._dispatchClick = dispatchClick
 
--- Paint nav icon from file path or atlas. GetAtlasInfo-guards bad names (hide, no error). nil -> hide.
-local function _paintNavAtlas(tex, ic)
-    if not tex then return end
-    if ic and ic:find("[/\\]") then
-        tex:SetTexture(ic); tex:Show()
-    -- exception(boundary): C_Texture is a Blizzard global (absent in headless tests); when present,
-    -- GetAtlasInfo validates the atlas so a bad name hides the icon instead of erroring.
-    elseif ic and (not (C_Texture and C_Texture.GetAtlasInfo) or C_Texture.GetAtlasInfo(ic) ~= nil) then
-        tex:SetAtlas(ic); tex:Show()
-    else
-        tex:Hide()
-    end
-end
-
--- Tooltip for the fold chevron. Reads per-init stamps on the chevron button
+-- Tooltip for the fold arrow. Reads per-init stamps on its button
 -- (stable module-level def + stamps -> safe with idempotent TooltipEngine:Attach).
 local function _navFoldTipDef(self_)
     if not self_._hubView then return nil end
@@ -57,185 +43,114 @@ local function _navFoldTipDef(self_)
                      .. (self_._navTipLabel or "group") }
 end
 
--- Fold chevron glyph: ">" folded / "v" open -- the text-chevron idiom the Styles
--- category rows already use.
-local function _foldGlyph(collapsed)
-    return collapsed and ">" or "v"
+-- ===== Cell kind: navNode =====================================================
+-- One cell kind for headings and pages. Single FontString (shared via SetText) avoids
+-- cross-kind pool recycling that caused the double-text overlay. The textures and their
+-- colours are HDG.WindowPaint's (the NavRow role).
+local ROW = {
+    group = 28, page = 20,                 -- heights
+    labelX = 30, labelR = 4, foldR = 20,   -- the label's edges; foldR leaves the arrow its room
+    icon = 18, iconX = 6, tile = 21,       -- the tile stands behind the icon on a light theme
+    arrow = 10,
+    groupDrop = -1,                        -- a heading's line is at its top, so its words sit 1 lower
+}
+
+local function _dispatchFold(self_)
+    HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.NAV_TOGGLE_GROUP, payload = { view = self_._hubView } })
 end
 
--- ===== Cell kind: navNode =====================================================
--- One cell kind for the whole nav. Single FontString (shared via SetText) avoids
--- cross-kind pool recycling that caused the double-text overlay.
-HDG.TreeList:RegisterCellKind("navNode", {
-        template = "Button",
-        initializer = function(frame, node)
-            local data = node:GetData()
-            if not frame._navLaidOut and frame.CreateFontString then
-                HDG.UI:EnsureRowChrome(frame)
-                local icon = frame:CreateTexture(nil, "ARTWORK", nil, 2)
-                icon:SetSize(15, 15)
-                icon:SetPoint("LEFT", frame, "LEFT", 7, 0)
-                icon:Hide()
-                frame._navIcon = icon
-                -- Fold chevron at the row's RIGHT edge on group rows (hubs + the
-                -- House home node). It used to be an unpainted 17px hitbox over the
-                -- group icon: it worked, but nothing on screen said the groups fold,
-                -- so nobody found it (Soul, Discord 2026-09-10). The row's own
-                -- OnClick (icon / label / body) still navigates -- the child button
-                -- captures only its region.
-                local foldBtn = CreateFrame("Button", nil, frame)
-                foldBtn:SetSize(16, 20)
-                foldBtn:SetPoint("RIGHT", frame, "RIGHT", -4, 0)
-                foldBtn:RegisterForClicks("LeftButtonUp")
-                foldBtn:SetScript("OnClick", function(self_)
-                    if not self_._hubView then return end
-                    HDG.Store:Dispatch({
-                        type    = HDG.Constants.ACTIONS.NAV_TOGGLE_GROUP,
-                        payload = { view = self_._hubView },
-                    })
-                end)
-                -- Body font + brighten on hover: the same weight and feedback as the
-                -- Blueprints row `x`, so the one affordance added to be SEEN is not
-                -- the dimmest mark on the row.
-                local glyph = HDG.UI.RowText(foldBtn, "body", "TextDim", "CENTER")
-                glyph:SetAllPoints()
-                foldBtn._glyph = glyph
-                foldBtn:SetAlpha(0.6)
-                foldBtn:SetScript("OnEnter", function(self_) self_:SetAlpha(1) end)
-                foldBtn:SetScript("OnLeave", function(self_) self_:SetAlpha(0.6) end)
-                foldBtn:Hide()
-                HDG.TooltipEngine:Attach(foldBtn, _navFoldTipDef)
-                frame._navFoldBtn = foldBtn
-                -- Indent guide: 1px line; flush rows stack into a continuous connector.
-                local guide = frame:CreateTexture(nil, "ARTWORK", nil, 1)
-                guide:SetTexture("Interface\\Buttons\\WHITE8x8")
-                guide:SetWidth(1)
-                guide:SetPoint("TOPLEFT",    frame, "TOPLEFT",    22, 0)
-                guide:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 22, 0)
-                guide:Hide()
-                frame._navGuide = guide
-                local label = frame:CreateFontString(nil, "OVERLAY")
-                label:SetJustifyH("LEFT")
-                label:SetWordWrap(false)   -- fixed-height rows never reflow (scroll-gutter reclaim caused 2-line wrap)
-                frame._navLabelFs = label
-                frame._navLaidOut = true
-            end
+-- The fold arrow is its own button at the row's right edge. It used to be an unpainted
+-- 17px hitbox over the group icon: it worked, but nothing on screen said the groups fold,
+-- so nobody found it (Soul, Discord 2026-09-10). The row's own OnClick (icon / label /
+-- body) still navigates -- the child button captures only its region.
+local function _layoutFoldButton(row)
+    local btn = CreateFrame("Button", nil, row)
+    btn:SetSize(16, 20)
+    btn:SetPoint("RIGHT", row, "RIGHT", -3, ROW.groupDrop)
+    btn:RegisterForClicks("LeftButtonUp")
+    btn:SetScript("OnClick", _dispatchFold)
+    local arrow = btn:CreateTexture(nil, "ARTWORK")
+    arrow:SetSize(ROW.arrow, ROW.arrow)
+    arrow:SetPoint("CENTER")
+    HDG.WindowPaint.SetFoldArrow(arrow)
+    HDG.TooltipEngine:Attach(btn, _navFoldTipDef)
+    row._fold, row._arrow = btn, arrow
+end
 
-            -- Tier-based font/role: heading (home/hub/parent/config/launcher), body (leaf), caption (header).
-            -- Re-applied each init; a pooled frame may flip tier across recycles.
-            local tier = data.tier or (data.isHeader and "header")
-                or (data.isHome and "home") or "leaf"
-            local isHeader = (tier == "header")
-            local fontRole, textRole
-            if isHeader then
-                fontRole, textRole = "caption", "TextDim"
-            elseif tier == "leaf" then
-                fontRole = "body"
-                textRole = data.active and "Text" or "TextMuted"
-            else  -- home / hub / parent / config / launcher
-                fontRole = "heading"
-                textRole = (data.active or data.spine) and "TextHeading" or "Text"
-            end
-            HDG.UI.applyFontRole(frame._navLabelFs, fontRole)
-            HDG.Theme:Register(frame._navLabelFs, textRole)
-            frame._navLabelFs:SetText(isHeader and string.upper(data.label or "")
-                or (data.label or ""))
+local function _layoutNavRow(row)
+    HDG.WindowPaint.BuildNavRow(row)
+    local icon = row:CreateTexture(nil, "ARTWORK", nil, 2)
+    icon:SetSize(ROW.icon, ROW.icon)
+    icon:SetPoint("LEFT", row, "LEFT", ROW.iconX, ROW.groupDrop)
+    row._icon = icon
+    local tile = row:CreateTexture(nil, "ARTWORK", nil, 1)
+    HDG.Plate.Rounded(tile)
+    tile:SetSize(ROW.tile, ROW.tile)
+    tile:SetPoint("CENTER", icon, "CENTER")
+    row._tile = tile
+    local label = row:CreateFontString(nil, "OVERLAY")
+    label:SetJustifyH("LEFT")
+    label:SetWordWrap(false)   -- fixed-height rows never reflow
+    row._label = label
+    _layoutFoldButton(row)
+    row:RegisterForClicks("LeftButtonUp")
+    row:SetScript("OnEnter", function(self_) HDG.Theme:SetState(self_, { over = true }) end)
+    row:SetScript("OnLeave", function(self_) HDG.Theme:SetState(self_, { over = false }) end)
+    row._navLaidOut = true
+end
 
-            -- Label X: headers=8, top-level=26 (icon col), leaves=40 (manual indent, tree indent=0).
-            -- Group rows stop short of the fold chevron on the right.
-            local labelX = isHeader and 8 or (tier == "leaf" and 40 or 26)
-            frame._navLabelFs:ClearAllPoints()
-            frame._navLabelFs:SetPoint("LEFT",  frame, "LEFT",  labelX, 0)
-            frame._navLabelFs:SetPoint("RIGHT", frame, "RIGHT", data.groupKey and -20 or -4, 0)
+local function _paintNavLabel(row, data)
+    HDG.UI.applyFontRole(row._label, data.isGroup and "heading" or "body")
+    row._label:SetText(data.label)
+    local drop = data.isGroup and ROW.groupDrop or 0
+    row._label:ClearAllPoints()
+    row._label:SetPoint("LEFT",  row, "LEFT",  ROW.labelX, drop)
+    row._label:SetPoint("RIGHT", row, "RIGHT", data.groupKey and -ROW.foldR or -ROW.labelR, drop)
+end
 
-            -- Category icon: top-level rows. iconActive/iconPressed stashed for pressed handlers.
-            if frame._navIcon then
-                local isTop = (tier ~= "leaf" and tier ~= "header")
-                frame._navIconDefault = isTop and data.icon or nil
-                frame._navIconActive  = isTop and data.iconActive or nil
-                frame._navIconPressed = isTop and data.iconPressed or nil
-                frame._navActive      = data.active and true or false
-                _paintNavAtlas(frame._navIcon,
-                    (frame._navActive and frame._navIconActive) or frame._navIconDefault)
-            end
-            -- Fold chevron: paint + stamp on group rows (any node carrying a
-            -- groupKey -- hubs and the House home node); hidden elsewhere so
-            -- clicks pass to the row.
-            if frame._navFoldBtn then
-                if data.groupKey then
-                    frame._navFoldBtn._hubView         = data.groupKey   -- collapse key (= view, or "tools")
-                    frame._navFoldBtn._navTipLabel     = data.label
-                    frame._navFoldBtn._navTipCollapsed = data.isCollapsed and true or false
-                    frame._navFoldBtn._glyph:SetText(_foldGlyph(data.isCollapsed))
-                    frame._navFoldBtn:Show()
-                else
-                    frame._navFoldBtn._hubView = nil
-                    frame._navFoldBtn:Hide()
-                end
-            end
-            -- Indent guide: leaves only.
-            if frame._navGuide then
-                if tier == "leaf" then frame._navGuide:Show() else frame._navGuide:Hide() end
-            end
+-- On any group with pages under it; hidden elsewhere so clicks pass to the row.
+local function _paintFold(row, data)
+    local btn = row._fold
+    btn:SetShown(data.groupKey ~= nil)
+    btn._hubView, btn._navTipLabel, btn._navTipCollapsed = data.groupKey, data.label, data.isCollapsed
+    row._arrow:SetRotation(data.isCollapsed and math.pi / 2 or 0)   -- down while open, to the right while folded
+end
 
-            -- NavRow paint: tier fill + accent spine (flat, never zebra).
-            HDG.Theme:Register(frame, "NavRow", {
-                tier   = tier,
-                active = data.active and true or false,
-                spine  = data.spine  and true or false,
-            })
-            if frame.EnableMouse then frame:EnableMouse(not isHeader) end  -- exception(false-positive): navNode template = "Button"; EnableMouse + RegisterForClicks are guaranteed; mock-fidelity guard
-            if frame.RegisterForClicks then frame:RegisterForClicks("LeftButtonUp") end  -- exception(false-positive): navNode template = "Button"; see above
-            if isHeader then
-                frame:SetScript("OnClick", nil)
-            else
-                local click = data.click
-                frame:SetScript("OnClick", function() dispatchClick(click) end)
-            end
-            -- Pressed-state icon swap. Cleared otherwise so pooled frames can't inherit stale handlers.
-            if frame._navIconPressed and not isHeader then
-                frame:SetScript("OnMouseDown", function(self) _paintNavAtlas(self._navIcon, self._navIconPressed) end)
-                frame:SetScript("OnMouseUp", function(self)
-                    _paintNavAtlas(self._navIcon, (self._navActive and self._navIconActive) or self._navIconDefault)
-                end)
-            else
-                frame:SetScript("OnMouseDown", nil)
-                frame:SetScript("OnMouseUp", nil)
-            end
-        end,
+local function _paintNavRow(row, data)
+    _paintNavLabel(row, data)
+    row._icon:SetShown(data.isGroup == true)
+    if data.isGroup then
+        HDG.UI.WarnIfBadAtlas(data.icon)
+        row._icon:SetAtlas(data.icon)
+    end
+    _paintFold(row, data)
+    HDG.Theme:Register(row, "NavRow", {
+        group = data.isGroup == true, first = data.isFirst == true, lit = data.active == true,
+        over = row:IsMouseOver() == true,   -- a click repaints the row under the mouse, and no OnEnter follows
     })
+end
+
+HDG.TreeList:RegisterCellKind("navNode", {
+    template = "Button",
+    height = function(data) return data.isGroup and ROW.group or ROW.page end,
+    initializer = function(row, node)
+        local data = node:GetData()
+        if not row._navLaidOut then _layoutNavRow(row) end
+        _paintNavRow(row, data)
+        row:SetScript("OnClick", function() dispatchClick(data.click) end)
+    end,
+})
 
 -- ===== Reveal the active row =================================================
--- The sidebar spans the ACTIVE VIEW's body height (ComposeWindow stretches the
--- `left` slot to the fill view's height), and every nav.tree rebuild discards the
--- scroll offset (TreeList:SetItems -> DiscardScrollPosition). So switching to a
--- short view both resets the tree to the top AND cuts it short: Move Planner's
--- 502px body fits 19 of the 30 rows, and "Move Planner" is row 21 -- the
--- destination the user just clicked lands below the fold. Scroll it back.
---
--- Deepest-active, not first-active: a leaf click lights its hub too, and
--- FindElementDataIndexByPredicate returns the FIRST match -- landing on the hub
--- (up to 3 rows above) can leave the leaf itself below the fold. A hub with no
--- active child (clicked directly, or collapsed) is itself the target.
-local function _isDeepestActive(node)
-    local data = node:GetData()
-    if not data.active then return false end
-    if data.children then
-        for _, child in ipairs(data.children) do
-            if child.active then return false end
-        end
-    end
-    return true
-end
-
--- Exposed for the controller-wire smoke test.
-NavController._isDeepestActive = _isDeepestActive
+-- Every nav.tree rebuild discards the scroll offset (TreeList:SetItems ->
+-- DiscardScrollPosition), so the row of the page just opened can land below the fold when
+-- the sidebar is taller than its room (debug mode's extra row). Scroll it back.
+-- nav.tree lights one row, so the first match is the one.
+local function _isLit(node) return node:GetData().active end
 
 -- Two-phase: the tree's post-rebuild hook marks the reveal pending, the NavReveal
--- pipeline stage flushes it. SetItems runs in BIND -- before LAYOUT resizes the
--- sidebar to the new view -- and scrolling against the outgoing height picks the
--- wrong offset (row 21 reads as "already visible" in a 23-row window, then the
--- window shrinks to 19 and drops it again).
+-- pipeline stage flushes it: SetItems runs in BIND, before LAYOUT gives the sidebar the
+-- height the scroll is measured against.
 function NavController:RevealActive(rootFrame)
     if not self._revealPending then return end
     self._revealPending = false
@@ -246,7 +161,7 @@ function NavController:RevealActive(rootFrame)
     -- the predicate can never match inside one -- PrepareScrollToElementData
     -- never expands a group behind the Store's back.
     tree._scrollBox:ScrollToElementDataByPredicate(
-        _isDeepestActive, ScrollBoxConstants.AlignNearest, 0, true)
+        _isLit, ScrollBoxConstants.AlignNearest, 0, true)
 end
 
 -- Clicks live in cell initializers; active highlight flows via nav.tree's `active` flags.

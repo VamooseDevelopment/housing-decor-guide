@@ -1,4 +1,4 @@
--- HDG actions: settings and profiles.
+-- HDG actions: settings.
 -- Reducers only; the state they write is built in HDGR_Store.lua.
 
 HDG = HDG or {}
@@ -48,50 +48,6 @@ HDG.Actions:Register{ name = "CONFIG_SCALE_STEP",
         HDG.Config:_GetSourceForScope(scope)["scale"] = nxt
         if scope ~= HDG.Constants.ConfigScope.Account then
             state.account.config.scale = nxt
-        end
-    end }
-
-HDG.Actions:Register{ name = "PROFILE_CREATE",
-    persists = true,  combatUnsafe = false,
-            invalidates = { "account.profileList" },
-    reduce = function(state, payload)
-        local name = payload.name
-        if type(name) == "string" and name ~= "" and not HDG_DB.profiles[name] then
-            HDG_DB.profiles[name] = {}
-            if payload.cloneFrom and HDG_DB.profiles[payload.cloneFrom] then
-                for k, v in pairs(HDG_DB.profiles[payload.cloneFrom]) do
-                    HDG_DB.profiles[name][k] = v
-                end
-            end
-        end
-    end }
-
--- PROFILE_* reducers: ACCEPTED Invariant-6 deviation (engine-review 2026-06-07,
--- dispositioned 2026-07-17). HDG_DB.profiles IS the persistence root for
--- per-profile config -- deliberately outside state.account; nothing reads it but
--- the hydration path, and the reducer is the natural transaction point (import
--- defaults THEN hydrate mirror, synchronously, before the deferred subscriber
--- flush repaints). A middleware move = same code, new ordering risk, no payoff.
-HDG.Actions:Register{ name = "PROFILE_SWITCH",
-    persists = true,  combatUnsafe = false,
-            invalidates = "*",
-    reduce = function(state, payload)
-        local name = payload.name
-        if type(name) == "string" and HDG_DB.profiles[name] then
-            HDG_DB_CURRENT_PROFILE = name
-            HDG.Config._activeProfile = name
-            HDG.Config:_ImportDefaultsToActiveProfile()
-            HDG.Config:_HydrateMirror()
-        end
-    end }
-
-HDG.Actions:Register{ name = "PROFILE_DELETE",
-    persists = true,  combatUnsafe = false,
-            invalidates = { "account.profileList" },
-    reduce = function(state, payload)
-        local name = payload.name
-        if type(name) == "string" and name ~= "DEFAULT" and name ~= HDG.Config._activeProfile then
-            HDG_DB.profiles[name] = nil
         end
     end }
 

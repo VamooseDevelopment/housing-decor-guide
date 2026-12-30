@@ -64,10 +64,7 @@ HDG.LayoutConfig = {
         -- the window covers every view; new views need no chrome wiring.
         chromePanel = {
             kind = "panel",
-            -- Title FRAME band: surface.panel_header + 1px border.subtle hairline
-            -- (PanelHeaderMain skinner -- no foliage; the wordmark + close button
-            -- occupy the ends. Per-view header bars use PanelHeader = +foliage.)
-            skin = "PanelHeaderMain",
+            skin = "TitleBar",   -- UI/HDGR_WindowPaint.lua, as every part of the window's own frame
             cell = { chrome = "body" },
             visibleInViews = { "chrome" },
         },
@@ -76,8 +73,6 @@ HDG.LayoutConfig = {
         -- slot-view, placed by the `main` window's `bottom` slot.
         statusRailPanel = {
             kind = "panel",
-            -- Status FRAME band: surface.statusline + 1px border.subtle hairline
-            -- (StatusRail skinner). Full-bleed window bottom frame.
             skin = "StatusRail",
             cell = { status = "body" },
             visibleInViews = { "status" },
@@ -87,7 +82,7 @@ HDG.LayoutConfig = {
         --   decorFilterPanel, decorPanel, decorDetailPanel  -> HDGR_LayoutConfig_Decor.lua
         --   acquisitionListPanel, acquisitionDetailPanel    -> HDGR_LayoutConfig_Acquisition.lua
         --   recipesProfPanel, recipesListPanel, ...         -> HDGR_LayoutConfig_Recipes.lua
-        --   altsPanel                                       -> HDGR_LayoutConfig_Alts.lua
+        --   altsSidePanel, altsPagePanel                    -> HDGR_LayoutConfig_Alts.lua
         --   mogulPanel                                      -> HDGR_LayoutConfig_Mogul.lua
         --   stylesPanel                                     -> HDGR_LayoutConfig_Styles.lua
         --   houseTabPanel, houseTabPickerPanel              -> HDGR_LayoutConfig_HouseTab.lua
@@ -100,7 +95,7 @@ HDG.LayoutConfig = {
         ["chrome.body"] = {
             ["in"] = "chromePanel",
             layout = "horizontal",
-            padding = "sm",
+            padding = { top = 0, bottom = 2, left = 4, right = 4 },   -- bottom: clear of the bar's own line
             gap = "sm",
             order = 10,
         },
@@ -133,7 +128,7 @@ HDG.LayoutConfig = {
             ["in"]    = "status.body",
             layout    = "horizontal",
             align     = "right",
-            padding   = { top = 0, bottom = 0, left = 0, right = 6 },
+            padding   = { top = 2, bottom = 0, left = 0, right = 6 },   -- top: clear of the bar's own line
             gap       = 4,
             order     = 1,
         },
@@ -162,6 +157,7 @@ HDG.LayoutConfig = {
             tooltip  = false,
             kind     = "label",
             ["in"]   = "status.body",
+            role     = "BarText",
             font     = "small",
             justifyH = "CENTER",
             width    = "fill",
@@ -176,6 +172,7 @@ HDG.LayoutConfig = {
             tooltip  = false,
             kind     = "label",
             ["in"]   = "status.persistent",
+            role     = "BarText",
             font     = "small",
             justifyH = "RIGHT",
             width    = "auto",
@@ -264,22 +261,34 @@ local _hdgrVersion = (C_AddOns and C_AddOns.GetAddOnMetadata
     and C_AddOns.GetAddOnMetadata("HousingDecorGuide", "Version")) or nil
 HDG.LayoutConfig.widgets["chromePanel.version"] = {
     tooltip  = false,
-    kind     = "label", role = "TextDim", ["in"] = "chrome.body",
+    kind     = "label", role = "BarText", ["in"] = "chrome.body",
     font     = "caption", justifyH = "RIGHT",
     text     = _hdgrVersion and ("v" .. _hdgrVersion) or "",
     width    = "auto", height = 14, order = 90,
 }
 
--- Essence of Lumber badge: the item icon with an account-wide count badge and a
+-- Essence of Lumber: the item icon, the account-wide count beside it, and a
 -- cross-character hover. Hover-only (no OnClick); greyed when none owned.
--- ChromeController paints the count + desaturation; the tooltip recipe renders
--- the per-alt breakdown. Sits in the lumber cluster (essence is a lumber byproduct).
+-- ChromeController greys it; the tooltip recipe renders the per-alt breakdown. Sits
+-- in the lumber cluster (essence is a lumber byproduct).
+HDG.LayoutConfig.widgets["chromePanel.essenceGap"] = {
+    tooltip = false, kind = "spacer", ["in"] = "chrome.body", width = 4, height = 1, order = 92,
+}
 HDG.LayoutConfig.widgets["chromePanel.essence"] = {
     tooltip = { recipe = "EssenceBadge" },
     kind = "button", ["in"] = "chrome.body",
     normalTexture = HDG.Constants.ESSENCE_OF_LUMBER_ICON,
-    width = 20, height = 20, size = 20, order = 94,
+    width = 18, height = 18, size = 18, order = 93,
 }
+HDG.LayoutConfig.widgets["chromePanel.essenceCount"] = {
+    tooltip = false, kind = "label", role = "BarText", ["in"] = "chrome.body",
+    font    = "small", width = "auto", height = 14, order = 94,
+    binding = { text = "chrome.essenceCount" },
+}
+
+-- The four buttons at the title's end stand in sockets (the BarSocket skinner); `active`
+-- lights the socket of a window that is open.
+local SOCKET_W, SOCKET_H, SOCKET_ICON = 22, 20, 16
 
 -- Lumber Tracker toggle: the Find Lumber glyph, just left of the close button.
 -- Click opens/closes the floating Lumber Tracker. LUMBER_WINDOW_TOGGLE auto-flips
@@ -288,7 +297,8 @@ HDG.LayoutConfig.widgets["chromePanel.lumberToggle"] = {
     tooltip = { recipe = "LumberToggle" },
     kind = "button", ["in"] = "chrome.body",
     normalAtlas = "Lumber_Tracking", highlightAtlas = "Lumber_Tracking",
-    width = 20, height = 20, size = 20, order = 95,
+    skin = "BarSocket", binding = { active = "lumber.windowVisible" },
+    width = SOCKET_W, height = SOCKET_H, size = SOCKET_H, iconSize = SOCKET_ICON, order = 95,
 }
 
 -- Shopping List toggle: the cart glyph (same atlas the Shopping window title uses),
@@ -299,19 +309,23 @@ HDG.LayoutConfig.widgets["chromePanel.shoppingToggle"] = {
     kind = "button", ["in"] = "chrome.body",
     normalAtlas = HDG.Constants.SHOPPING_LIST_ICON_ATLAS,
     highlightAtlas = HDG.Constants.SHOPPING_LIST_ICON_ATLAS,
-    width = 20, height = 20, size = 20, order = 96,
+    skin = "BarSocket", binding = { active = "shopping.windowVisible" },
+    width = SOCKET_W, height = SOCKET_H, size = SOCKET_H, iconSize = SOCKET_ICON, order = 96,
 }
 
 -- Config cog (owner 2026-12-22): between the cart and the close button, the same glyph
 -- as the other windows' cogs. Opens the Config tab at the section last shown there;
--- ChromeController wires the OnClick. 28: the atlas is a 40px square with wide padding
--- round the glyph, so at the toggles' 20 it read half their size (owner 2026-12-22); the
--- bar centres it in its 32.
+-- ChromeController wires the OnClick. Its picture is half clear margin, so at the others'
+-- size it read half as large (owner 2026-12-22): 30 draws the glyph at their 16.
 HDG.LayoutConfig.widgets["chromePanel.settings"] = {
     tooltip = { recipe = "SettingsCogMain" },
     kind = "button", ["in"] = "chrome.body",
     normalAtlas = "GM-icon-settings", highlightAtlas = "GM-icon-settings-hover",
-    width = 28, height = 28, size = 28, order = 98,
+    skin = "BarSocket", binding = { active = "nav.isActive_config" },
+    width = SOCKET_W, height = SOCKET_H, size = SOCKET_H, iconSize = 30, order = 97,
+}
+HDG.LayoutConfig.widgets["chromePanel.closeGap"] = {
+    tooltip = false, kind = "spacer", ["in"] = "chrome.body", width = 1, height = 1, order = 98,
 }
 
 -- Close button: right-anchored via chrome.spacer slack absorber. Dispatches
@@ -319,10 +333,9 @@ HDG.LayoutConfig.widgets["chromePanel.settings"] = {
 HDG.LayoutConfig.widgets["chromePanel.close"] = {
     tooltip = { recipe = "Close" },
     kind = "button", ["in"] = "chrome.body",
-    -- Raised: lifts the close control off the title band; overrides Button skin's bg-skip.
-    skin = "Raised",
-    width = 22, height = 22, order = 100,
+    skin = "BarSocket",
+    width = SOCKET_W, height = SOCKET_H, order = 100,
     close = true,
-    size = 22,
-    iconSize = 17,
+    size = SOCKET_H,
+    iconSize = SOCKET_ICON,
 }

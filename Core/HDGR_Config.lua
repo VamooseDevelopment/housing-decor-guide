@@ -5,12 +5,15 @@
 --
 -- Config:Get(OPTION)   -- typed read; resolves scope to the right SV slot.
 -- Config:Set(OPTION,V) -- dispatches CONFIG_SET; Store IS the bus.
--- Profile management   -- NewProfile / SwitchProfile / DeleteProfile (all dispatched).
 -- Config:Initialize    -- called from Init.lua after Store:LoadFromSavedVariables.
 --
 -- state.account.config is a READ MIRROR of the active profile + character overlays.
--- _HydrateMirror refreshes it at boot and on PROFILE_SWITCH so selectors' `reads`
--- declarations stay stable. See: HDGR_CONFIG_DESIGN.md.
+-- _HydrateMirror refreshes it at boot so selectors' `reads` declarations stay stable.
+-- See: HDGR_CONFIG_DESIGN.md.
+--
+-- Up to v3.53.0 a player could make and switch profiles; the settings page has no profiles
+-- since. A character on a second one stays on it (owner, 2026-12-22), so the active profile is
+-- still read from its saved name.
 
 HDG = HDG or {}
 
@@ -113,12 +116,11 @@ function Config:_RunMigrations()
         end
         HDG_DB[flagKey] = true
     end
-    -- The Decor picture's Durotar background was saved under a name the game has no art
-    -- for (it spells it "duratar"), so the picture stayed plain. No flag: once fixed,
-    -- there is nothing left to match.
+    -- v3.58.0 saved the Decor picture's Durotar background as "duratar", a name the game
+    -- lists with no picture behind it. No flag: once fixed, there is nothing left to match.
     for _, profile in pairs(HDG_DB.profiles) do
-        if profile.decorPreviewBg == "housing-dashboard-bg-durotar" then
-            profile.decorPreviewBg = "housing-dashboard-bg-duratar"
+        if profile.decorPreviewBg == "housing-dashboard-bg-duratar" then
+            profile.decorPreviewBg = "housing-dashboard-bg-durotar"
         end
     end
 end
@@ -147,53 +149,6 @@ function Config:Set(optionName, value)
             value = value,
             scope = HDG.ConfigSchema.ScopeBy[key],
         },
-    })
-end
-
--- ===== Profile management ==================================================
-
-function Config:GetActiveProfile()
-    return self._activeProfile
-end
-
-function Config:GetProfileNames()
-    local names = {}
-    for name in pairs(HDG_DB.profiles) do
-        names[#names + 1] = name
-    end
-    table.sort(names)
-    return names
-end
-
-function Config:NewProfile(name, cloneFromCurrent)
-    assert(type(name) == "string" and name ~= "", "Profile name must be a non-empty string")
-    assert(not HDG_DB.profiles[name], ("Profile %q already exists"):format(name))
-    HDG.Store:Dispatch({
-        type    = HDG.Constants.ACTIONS.PROFILE_CREATE,
-        payload = {
-            name      = name,
-            cloneFrom = cloneFromCurrent and self._activeProfile or nil,
-        },
-    })
-end
-
-function Config:SwitchProfile(name)
-    assert(HDG_DB.profiles[name], ("Profile %q does not exist"):format(name))
-    if name == self._activeProfile then return end
-    HDG.Store:Dispatch({
-        type    = HDG.Constants.ACTIONS.PROFILE_SWITCH,
-        payload = { name = name },
-    })
-end
-
-function Config:DeleteProfile(name)
-    assert(name ~= DEFAULT_PROFILE_NAME, "Cannot delete the DEFAULT profile")
-    assert(name ~= self._activeProfile,
-           ("Cannot delete the active profile %q -- switch first"):format(name))
-    assert(HDG_DB.profiles[name], ("Profile %q does not exist"):format(name))
-    HDG.Store:Dispatch({
-        type    = HDG.Constants.ACTIONS.PROFILE_DELETE,
-        payload = { name = name },
     })
 end
 

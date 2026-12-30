@@ -319,7 +319,7 @@ function L:FinalizeSession()
         type    = HDG.Constants.ACTIONS.LUMBER_HISTORY_PUSH,
         payload = {
             lumberID     = activeID,
-            charKey      = charKey,
+            charKey      = state.session.identity.charKey,
             startedAt    = startedAtWall,
             finalizedAt  = wallNow,
             sessionTotal = total,

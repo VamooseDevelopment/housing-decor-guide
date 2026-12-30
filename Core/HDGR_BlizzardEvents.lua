@@ -92,6 +92,14 @@ local function callHandler(mod, handler, ...)
     end
 end
 
+local function _anyWindowShown(flags)
+    local ui = HDG.Store:GetState().account.ui
+    for _, flag in ipairs(flags) do
+        if ui[flag] == true then return true end
+    end
+    return false
+end
+
 local function dispatchToSubscriber(sub, event, ...)
     -- _once_fired guards against re-entrant _fire for the same event: the outer
     -- snapshot still holds the once-entry after the inner fire cleaned it.
@@ -106,6 +114,10 @@ local function dispatchToSubscriber(sub, event, ...)
         local shown = state.account.ui.mainWindowShown == true
         if not shown then return end
     end
+
+    -- requiresWindow = { "mainWindowShown", ... }: the same for a module more than one window
+    -- needs: skipped while none of them is open.
+    if opts.requiresWindow and not _anyWindowShown(opts.requiresWindow) then return end
 
     -- One-shot: mark + detach before firing so re-entrant dispatch doesn't re-fire.
     if opts.once then

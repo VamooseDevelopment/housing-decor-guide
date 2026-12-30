@@ -1,30 +1,31 @@
 -- HDGR_LayoutConfig_VendorSidebar.lua
 -- The vendor sidebar: a satellite window (HDG.Window) beside Blizzard's merchant
--- window, the height of it, shown when the vendor sells something on any
--- shopping list (merchant.sidebarShown). Mockup docs/mockups/vendor_sidebar.html.
+-- window, shown when the vendor sells something on any shopping list
+-- (merchant.sidebarShown). Mockup docs/mockups/hdg-vendor-side.
 --
--- View: vendorSidebar
---   columns: { 292 }       4 + 292 + 4 = 300 wide
---   rows:    { 28, 404 }   4 + 28 + 4 + 404 + 4 = 444, MerchantFrame's height
---   cells:   header / body
+--   header  the title bar
+--   body    which list, Buy All and what it takes, the other lists with items here
+--           (one widget, vendorSidebarInfo), then the list's items here
 --
--- Body, top to bottom: every list (scrolls on its own), "<list> at this vendor",
--- the active list's items here (or the empty note), and the footer -- what the
--- run spends of each payment, or its progress while it buys, over Buy All.
--- Rows + Wire: HDGR_Controller_VendorSidebar.lua; selectors: HDGR_Selectors_Shopping.lua.
+-- As tall as what it has to say, up to MerchantFrame's height (merchant.sidebarRows).
+-- What it says is UI/HDGR_Selectors_VendorSidebar.lua's, how it is drawn
+-- UI/HDGR_Controller_VendorSidebar.lua's.
 
 HDG = HDG or {}
-local LC = HDG.LayoutConfig
+local LC   = HDG.LayoutConfig
+local Kit  = HDG.StageLayout
+local SIDE = HDG.Constants.VENDOR_SIDE
 
 -- ===== View ==================================================================
 
 LC.window.views.vendorSidebar = {
     controllers = { "vendorSidebar" },
     standalone  = true,
-    width       = "auto",
+    width       = "auto",      -- 4 + 344 + 4 = 352
     height      = "auto",
-    columns     = { 292 },
-    rows        = { 28, 404 },
+    columns     = { SIDE.WIDTH },
+    rows        = { SIDE.TITLE, SIDE.BODY },
+    dynamicRows = "merchant.sidebarRows",
     cells       = {
         header = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
         body   = { col = 1, row = 2, colSpan = 1, rowSpan = 1 },
@@ -39,13 +40,12 @@ LC.panels.vendorSidebarHeaderPanel = {
     visibleInViews = { "vendorSidebar" },
     slots = {
         header = {
-            height = 28, layout = "horizontal", gap = "md",
+            height = SIDE.TITLE, layout = "horizontal", gap = "md",
             padding = { top = 0, right = "md", bottom = 0, left = "md" },
             chrome = "PanelHeader",
         },
     },
 }
-
 LC.panels.vendorSidebarPanel = {
     kind = "panel",
     cell = { vendorSidebar = "body" },
@@ -54,75 +54,16 @@ LC.panels.vendorSidebarPanel = {
 
 -- ===== Sections ==============================================================
 
-LC.sections["vendorSidebar.body"] = {
-    ["in"]  = "vendorSidebarPanel",
-    layout  = "vertical",
-    padding = "sm",
-    gap     = "xs",
-    order   = 10,
-}
+Kit.Section("vendorSidebar.body",  "vendorSidebarPanel", 10, { layout = "vertical", gap = 0 })
+Kit.Section("vendorSidebar.items", "vendorSidebar.body", 20, { layout = "fill", height = "fill", chrome = "inset",
+                                                               visible = "merchant.sidebarHasItems" })
 
--- Four list rows and a sliver of the fifth, so a longer list reads as scrolling.
-LC.sections["vendorSidebar.lists"] = {
-    ["in"]  = "vendorSidebar.body",
-    layout  = "fill",
-    height  = 100,
-    order   = 10,
-    chrome  = "inset",
-}
+-- ===== The title bar =========================================================
 
-LC.sections["vendorSidebar.headingRow"] = {
-    ["in"]  = "vendorSidebar.body",
-    layout  = "horizontal",
-    height  = 18,
-    padding = { top = 0, right = "xs", bottom = 0, left = "xs" },
-    order   = 20,
-}
-
--- The items and the empty note share the slack; only one shows.
-LC.sections["vendorSidebar.items"] = {
-    ["in"]   = "vendorSidebar.body",
-    layout   = "fill",
-    height   = "fill",
-    order    = 30,
-    chrome   = "inset",
-    visible  = "merchant.sidebarHasItems",
-}
-
-LC.sections["vendorSidebar.empty"] = {
-    ["in"]   = "vendorSidebar.body",
-    layout   = "fill",
-    height   = "fill",
-    padding  = "md",
-    order    = 31,
-    chrome   = "inset",
-    visible  = "merchant.sidebarEmpty",
-}
-
--- Room for every footer widget at once (the over-spec check lays them all out):
--- 4 + four wallet lines 56 + progress 14 + bar 8 + Buy All 22 + 5 gaps of 2
--- (the busy dots and the spacer are the two fill children) = 114.
-LC.sections["vendorSidebar.footer"] = {
-    ["in"]   = "vendorSidebar.body",
-    layout   = "vertical",
-    height   = 114,
-    gap      = "xs",
-    padding  = { top = "sm", right = "xs", bottom = 0, left = "xs" },
-    order    = 40,
-}
-
--- ===== Widgets -- header =====================================================
-
-LC.widgets["vendorSidebarHeaderPanel.icon"] = {
-    tooltip = false,
-    kind = "atlas", ["in"] = "vendorSidebarHeaderPanel", slot = "header",
-    atlas = HDG.Constants.SHOPPING_LIST_ICON_ATLAS,
-    width = 16, height = 16, order = 5,
-}
 LC.widgets["vendorSidebarHeaderPanel.title"] = {
     tooltip = false,
     kind = "label", role = "TextHeading", ["in"] = "vendorSidebarHeaderPanel", slot = "header",
-    text = "locale:VSIDE_TITLE", font = "heading",
+    text = "locale:SHOP_TITLE", font = "heading",
     height = 18, width = "auto", order = 10,
 }
 LC.widgets["vendorSidebarHeaderPanel.spacer"] = {
@@ -150,91 +91,20 @@ LC.widgets["vendorSidebarHeaderPanel.close"] = {
     iconSize = 14,
 }
 
--- ===== Widgets -- lists, heading, items ======================================
+-- ===== The list, what it takes, and its items ================================
 
-LC.widgets["vendorSidebarPanel.lists"] = {
+LC.widgets["vendorSidebarPanel.info"] = {
     tooltip = false,
-    kind = "scrollbox", ["in"] = "vendorSidebar.lists",
-    binding = "merchant.sidebarLists",
-    rowKind = "vendorSidebarListRow",
-    spacing = 0,
-    order   = 10,
+    kind = "vendorSidebarInfo", ["in"] = "vendorSidebar.body",
+    width = "fill", height = "auto", order = 10,
+    binding = { info = "merchant.sidebarInfo" },
 }
-
-LC.widgets["vendorSidebarPanel.heading"] = {
-    tooltip = false,
-    kind = "label", role = "TextHeading", ["in"] = "vendorSidebar.headingRow",
-    text = "", font = "body", justifyH = "LEFT",
-    width = "fill", height = 16, order = 10,
-    binding = "merchant.sidebarHeading",
-}
-
 LC.widgets["vendorSidebarPanel.items"] = {
     tooltip = false,
     kind = "scrollbox", ["in"] = "vendorSidebar.items",
     binding = "merchant.sidebarItems",
-    rowKind = "vendorSidebarItemRow",
-    spacing = 1,
+    rowKind = "vendorSidebarItemRow", zebra = false,
     order   = 10,
-}
-
-LC.widgets["vendorSidebarPanel.empty"] = {
-    tooltip = false,
-    kind = "label", role = "Text", ["in"] = "vendorSidebar.empty",
-    text = "", font = "body", justifyH = "LEFT", justifyV = "TOP", wrap = true,
-    width = "fill", height = "fill", order = 10,
-    binding = "merchant.sidebarEmptyText",
-}
-
--- ===== Widgets -- footer =====================================================
-
--- Idle: one line per payment the run spends, against what you hold. Four lines:
--- gold and three other payments, more than a decor vendor charges in one run.
-LC.widgets["vendorSidebarPanel.wallet"] = {
-    tooltip = false,
-    kind = "label", role = "Text", ["in"] = "vendorSidebar.footer",
-    text = "", font = "small", justifyH = "LEFT", justifyV = "TOP", wrap = true,
-    width = "fill", height = 56, order = 10,
-    binding = "merchant.sidebarWalletText",
-    visible = "merchant.notBuying",
-}
--- Buying: "Bought 4 of 18" over a bar.
-LC.widgets["vendorSidebarPanel.progressText"] = {
-    tooltip = false,
-    kind = "label", role = "Text", ["in"] = "vendorSidebar.footer",
-    text = "", font = "small", justifyH = "LEFT",
-    width = "fill", height = 14, order = 20,
-    binding = "merchant.sidebarProgressText",
-    visible = "merchant.isBuying",
-}
-LC.widgets["vendorSidebarPanel.progressBar"] = {
-    tooltip = false,
-    kind = "progressbar", ["in"] = "vendorSidebar.footer",
-    width = "fill", height = 8, order = 30,
-    binding = { progress = "merchant.sidebarProgress" },
-    visible = "merchant.isBuying",
-}
--- While buying, the room the wallet lines leave: the busy dots, centred in it
--- (owner 2026-11-02, Aegis's calendar-refresh dots).
-LC.widgets["vendorSidebarPanel.busyDots"] = {
-    tooltip = false,
-    kind = "busydots", ["in"] = "vendorSidebar.footer",
-    width = "fill", height = "fill", order = 35,
-    visible = "merchant.isBuying",
-}
--- Otherwise it holds Buy All to the bottom under the wallet lines.
-LC.widgets["vendorSidebarPanel.footerSpacer"] = {
-    tooltip = false,
-    kind = "spacer", ["in"] = "vendorSidebar.footer",
-    width = "fill", height = "fill", order = 40,
-    visible = "merchant.notBuying",
-}
-LC.widgets["vendorSidebarPanel.buyAllBtn"] = {
-    tooltip = { recipe = "BuyAll" },
-    kind = "button", ["in"] = "vendorSidebar.footer",
-    font = "body", text = "locale:SHOP_BUY_ALL", width = "fill", height = 22,
-    order = 50, variant = "primary",
-    binding = { text = "merchant.sidebarBuyLabel", enabled = "merchant.buyAllEnabled" },
 }
 
 -- ===== Satellite window ======================================================

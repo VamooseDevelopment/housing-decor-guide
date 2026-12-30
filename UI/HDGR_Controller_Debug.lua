@@ -30,13 +30,6 @@ local function _approxBytes(v, seen)
     return 0
 end
 
-local function _entryCount(t)
-    if type(t) ~= "table" then return 0 end
-    local n = 0
-    for _ in pairs(t) do n = n + 1 end
-    return n
-end
-
 local function _leafCount(t, seen)
     if type(t) ~= "table" then return 1 end
     if seen[t] then return 0 end
@@ -54,7 +47,7 @@ local function _profileChildren(src, seen)
         if type(k) == "string" then
             rows[#rows + 1] = {
                 name    = k,
-                entries = _entryCount(v),
+                entries = HDG.TableUtils.Count(v),
                 leaves  = _leafCount(v, {}),
                 bytes   = _approxBytes(v, seen),
             }
@@ -74,7 +67,7 @@ local function _collectObserverRows(seen)
         if type(t) == "table" then
             rows[#rows + 1] = {
                 name    = key,
-                entries = _entryCount(t),
+                entries = HDG.TableUtils.Count(t),
                 bytes   = _approxBytes(t, seen),
             }
         end
@@ -91,7 +84,7 @@ local function _collectStaticDataRows(seen)
     for k, v in pairs(_G) do
         if type(k) == "string" and k:match("^HDGR_") and type(v) == "table"
            and k ~= "HDG" and k ~= "HDG_DB" then
-            local n = _entryCount(v)
+            local n = HDG.TableUtils.Count(v)
             if n >= 5 then
                 rows[#rows + 1] = {
                     name    = k,
@@ -119,7 +112,7 @@ local function _expandDeepNamespace(r, deep)
             if sb >= 10 * 1024 then
                 deep[#deep + 1] = {
                     name    = "HDG." .. r.name .. "." .. sk,
-                    entries = _entryCount(sv),
+                    entries = HDG.TableUtils.Count(sv),
                     bytes   = sb,
                 }
             end
@@ -131,7 +124,7 @@ local function _collectHdgrNamespaceRows(seen)
     local rows, deep = {}, {}
     for k, v in pairs(HDG or {}) do
         if type(k) == "string" and type(v) == "table" and not HDGR_DEEP_EXCLUDE[k] then
-            rows[#rows + 1] = { name = k, entries = _entryCount(v),
+            rows[#rows + 1] = { name = k, entries = HDG.TableUtils.Count(v),
                                 bytes = _approxBytes(v, seen), ref = v }
         end
     end

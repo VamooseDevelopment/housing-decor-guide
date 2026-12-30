@@ -245,41 +245,25 @@ Selectors:Register("data.craftHistoryRows", {
 })
 
 -- ============================================================================
--- Section 3: Farming history (kept for allRows sub-selector; not in allRows' output)
+-- Farming runs (the Warehouse lists them)
 -- ============================================================================
+-- run = { id, charKey, character, lumberName, expansion, gained, zone, duration, date }
 
-Selectors:Register("data.farmingHistoryRows", {
-    reads = { "account.lumber.history.entries" },
+local function _farmingRun(e, lumber)
+    return { id = e.id, charKey = e.charKey or "", character = e.character or "", zone = e.zone or "",   -- exception(boundary): runs saved before these were kept
+             lumberName = lumber.shortName, expansion = lumber.expansion, gained = e.sessionTotal or 0,   -- exception(boundary): as above
+             duration = e.finalizedAt and e.startedAt and _formatDuration(e.finalizedAt - e.startedAt) or "",
+             date = _formatTimestamp(e.startedAt) }
+end
+-- The newest first, without the phantom ones (no time, but a haul).
+Selectors:Register("data.farmingRuns", {
+    memoized = true, reads = { "account.lumber.history.entries" },
     fn = function(state)
-        local rows  = {}
-        rows[#rows + 1] = { kind = "sectionHeader", label = "Lumber Farming History" }
-        local entries = state.account.lumber.history.entries
-        local byID    = _lumberByID()
-        -- Render newest first. Phantom (0s + >0 haul) records are skipped.
+        local entries, byID, out = state.account.lumber.history.entries, _lumberByID(), {}
         for i = #entries, 1, -1 do
-            local e = entries[i]
-            if not _isPhantomFarm(e) then
-                local info = byID[e.lumberID]
-                local dur  = (e.finalizedAt and e.startedAt)
-                             and _formatDuration(e.finalizedAt - e.startedAt) or ""
-                rows[#rows + 1] = {
-                    kind         = "farmHistRow",
-                    id           = e.id,   -- unique row key (lumberName+minute collides)
-                    lumberName   = info and (info.shortName or info.name) or tostring(e.lumberID),
-                    expansion    = info and info.expansion or "",
-                    sessionTotal = e.sessionTotal or 0,
-                    duration     = dur,
-                    zone         = e.zone or "",
-                    character    = e.character or "",
-                    dateStr      = _formatTimestamp(e.startedAt),
-                }
-            end
+            if not _isPhantomFarm(entries[i]) then out[#out + 1] = _farmingRun(entries[i], byID[entries[i].lumberID]) end
         end
-        -- #rows == 1 means only the section header survived (no entries, or all phantom).
-        if #rows == 1 then
-            rows[#rows + 1] = { kind = "emptyRow", label = "No farming sessions recorded yet." }
-        end
-        return rows
+        return out
     end,
 })
 

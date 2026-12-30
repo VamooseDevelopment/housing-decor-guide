@@ -16,6 +16,7 @@ HDGR_StyleDefinitions = {
         tier = "thematic",
         color = { r = 0.6, g = 0.4, b = 0.2 },
         description = "A smoke-stained inn where every plank has a story. Rough-hewn tables bear the rings of a thousand tankards, iron fixtures hold sputtering candles, and the hearth never goes cold.",
+        cover = { 248617, 246223, 253172, 239162 },  -- Stormwind Keg Stand; Cozy Hide-Covered Bench; Gundargaz Grand Keg; Wooden Mug
         minScore = 1.0,
         query = { mood = { "rustic" } },
         boost = {
@@ -52,6 +53,7 @@ HDGR_StyleDefinitions = {
         tier = "thematic",
         color = { r = 0.8, g = 0.6, b = 0.4 },
         description = "Where the kettle is always warm and the quilts always thick. Soft cushions, dried flowers on the windowsill, and the smell of bread drifting from the kitchen.",
+        cover = { 247663, 245515, 245372, 259045 },  -- Pandaren Scholar's Bookcase; Gilnean Wooden Bed; Covered Wooden Table; Paw Pal Bed and Blanket
         minScore = 1.0,
         query = { mood = { "cozy" } },
         boost = {
@@ -87,6 +89,7 @@ HDGR_StyleDefinitions = {
         tier = "thematic",
         color = { r = 0.4, g = 0.3, b = 0.8 },
         description = "Towering shelves of forbidden knowledge, crystal spheres casting pale violet light, and the faint hum of wards etched into every surface. Knowledge is power -- organize it accordingly.",
+        cover = { 245282, 273135, 238975, 246863 },  -- Silvermoon Library Bookcase; Void Elf Floating Desk; Reliquary Telescope; Open Tome of the Dragon's Dedication
         minScore = 1.0,
         query = { mood = { "scholarly", "arcane" } },
         boost = {
@@ -121,6 +124,7 @@ HDGR_StyleDefinitions = {
         tier = "thematic",
         color = { r = 0.8, g = 0.6, b = 0.1 },
         description = "Banners snap in the draft of the great doors, platters of roast boar stretch the length of the table, and goblets overflow with Dalaran Red. Tonight, every seat at the king's table is yours.",
+        cover = { 249464, 244783, 257422, 251909 },  -- Valarjar Banner; Majestic Lightwood Table; Gilded Sunfury Chair; Eversong Feast Platter
         minScore = 1.0,
         query = { mood = { "festive", "royal" } },
         boost = {
@@ -154,6 +158,7 @@ HDGR_StyleDefinitions = {
         tier = "thematic",
         color = { r = 0.5, g = 0.4, b = 0.3 },
         description = "The forge never cools, the anvil rings from dawn to dusk, and every surface is buried under half-finished projects. If it can be hammered, welded, or wound with a spring -- it belongs here.",
+        cover = { 246487, 283365, 246605, 272442 },  -- Gnomish Tesla Coil; Caravan Smith's Anvil; Mecha-Storage Mecha-Chest; Empty Wooden Toolbox
         minScore = 1.0,
         query = { mood = { "industrial" } },
         boost = {
@@ -188,6 +193,7 @@ HDGR_StyleDefinitions = {
         tier = "thematic",
         color = { r = 0.9, g = 0.85, b = 0.5 },
         description = "Incense coils toward a vaulted ceiling, every candle is lit, and every mosaic tells a story of sacrifice and redemption. Enter quietly -- the Light remembers.",
+        cover = { 250231, 287665, 257349, 249559 },  -- Silver Hand Banner; Scarlet Cathedral Altar; Naaru Crystal Icon; Reverent Sin'dorei Statue
         minScore = 1.0,
         query = { mood = { "holy" } },
         boost = {
@@ -222,6 +228,7 @@ HDGR_StyleDefinitions = {
         tier = "thematic",
         color = { r = 0.3, g = 0.7, b = 0.4 },
         description = "Moonlight filters through ancient boughs, water murmurs over moss-covered stones, and every path leads deeper into green. The world's troubles cannot follow you here.",
+        cover = { 284114, 248619, 283285, 282327 },  -- Wandering Sentinel Tree; Stormwind Gazebo; Lush Wildgrove Fern; Fae Animashroom
         minScore = 1.0,
         query = { mood = { "nature" } },
         boost = {
@@ -254,6 +261,7 @@ HDGR_StyleDefinitions = {
         tier = "thematic",
         color = { r = 0.7, g = 0.2, b = 0.2 },
         description = "Mud-stained maps pinned to a command table, weapons racked three deep, and the smell of oiled leather. This is where orders are given and victories are planned.",
+        cover = { 287662, 245474, 248801, 264334 },  -- Scarlet Crusade Banner; Forsaken War Planning Table; Stormwind Weapon Rack; Amani War Drum
         minScore = 1.0,
         query = { mood = { "military" } },
         boost = {
@@ -288,6 +296,7 @@ HDGR_StyleDefinitions = {
         tier = "thematic",
         color = { r = 0.2, g = 0.5, b = 0.7 },
         description = "Salt-crusted lanterns swing from the rafters, charts and compasses litter the captain's desk, and every rope has been tied and retied a hundred times. The sea calls -- best keep one eye on the horizon.",
+        cover = { 280232, 252394, 253179, 263031 },  -- Sea Glass Lamp Post; Bowhull Bookcase; Ornamental Proudmoore Anchor; Twisted Rope Coil
         minScore = 1.0,
         query = { mood = { "seafaring" } },
         boost = {
@@ -321,6 +330,7 @@ HDGR_StyleDefinitions = {
         tier = "thematic",
         color = { r = 0.5, g = 0.2, b = 0.6 },
         description = "Shadows pool in every corner, pale flames burn without heat, and the whispers never quite form words. The line between power and corruption is drawn in chalk on the floor.",
+        cover = { 263996, 250693, 241067, 250307 },  -- Twilight Tabernacle; Altar of the Corrupted Flames; Large Forsaken Spiked Brazier; Tome of the Corrupt
         minScore = 1.0,
         query = { mood = { "gothic", "void" } },
         boost = {
@@ -356,6 +366,7 @@ HDGR_StyleDefinitions = {
         tier = "thematic",
         color = { r = 0.3, g = 0.6, b = 0.9 },
         description = "The elements answer to those who listen. Lightning arcs between crystal conduits, wind chimes sing without breeze, and every torch burns the pale blue of spirit fire. Storm above, earth below -- here a shaman communes, the veil thin as breath.",
+        cover = { 250916, 250914, 287707, 257403 },  -- Pedestal of the Maelstrom's Wisdom; Elemental Altar of the Maelstrom; Jinyu Lotus Fountain; Maelstrom Lava Lamp
         minScore = 1.0,
         query = { mood = { "nature", "primitive", "arcane", "mysterious", "industrial" } },
         boost = {
@@ -396,6 +407,7 @@ HDGR_StyleDefinitions = {
         tier = "themed",
         color = { r = 0.4, g = 0.6, b = 0.3 },
         description = "Jars of things that shouldn't be jarred line crooked shelves, a cauldron bubbles over a smokeless flame, and the resident cat watches with eyes that know too much. Wipe your feet -- those mushrooms are load-bearing.",
+        cover = { 282098, 256924, 250784, 263875 },  -- Elaborate Heartsbane Doom Catcher; Hash'ey Heartbroth Cauldron; Uncrowned Apothecary's Supplies; Griftah's Resizing Hex-Skull
         minScore = 1.0,
         query = { mood = { "mysterious" } },
         boost = {
@@ -430,6 +442,7 @@ HDGR_StyleDefinitions = {
         tier = "themed",
         color = { r = 0.7, g = 0.4, b = 0.2 },
         description = "Pelts hang thick on the walls, totems carved from ancient wood guard every entrance, and the fire pit at the center has burned since before the first roads. Ancestors are listening -- speak with respect.",
+        cover = { 267207, 246608, 246610, 245454 },  -- Amani Territorial Totem; Long Leather-Clad Table; Razorwind Standing Mirror; Small Highmountain Drum
         minScore = 1.0,
         query = { mood = { "primitive" } },
         boost = {
@@ -465,6 +478,7 @@ HDGR_StyleDefinitions = {
         tier = "themed",
         color = { r = 0.55, g = 0.35, b = 0.2 },
         description = "The aroma of freshly ground kafa beans fills the air, mismatched chairs surround well-worn tables, and someone in the corner is always reading. Pull up a seat -- your order is almost ready.",
+        cover = { 248402, 252417, 252040, 251474 },  -- Grummle Kafa Refinery; Plush Cushioned Chair; Sealed Sack of Roasted Kafa; Ceramic Kafa Mug
         minScore = 1.0,
         query = { mood = { "cozy", "scholarly", "rustic", "industrial" } },
         boost = {
@@ -500,6 +514,7 @@ HDGR_StyleDefinitions = {
         tier = "themed",
         color = { r = 0.0, g = 0.7, b = 0.5 },
         description = "Little feet patter across sun-warmed stone as tiny trolls chase plush murlocs between pillars. Loa totems stand guard, bright fabrics hang from gold-trimmed walls, and the jungle creeps in. Dis be where de next generation grows strong.",
+        cover = { 274537, 264252, 249550, 263294 },  -- Shrine of Jan'alai, Loa of Fire; Zul'Aman Forest Hammock; Wind Rider Roost; Cuddly Gold-Colored Grrgle
         minScore = 1.0,
         query = { mood = { "primitive", "whimsical", "cozy", "nature" } },
         boost = {
@@ -542,6 +557,7 @@ HDGR_StyleDefinitions = {
         tier = "faction",
         color = { r = 0.2, g = 0.4, b = 0.8 },
         description = "Stone keeps, stained glass windows, and the banners of seven proud peoples. From Stormwind's marble halls to Ironforge's fiery depths, the Alliance builds to last.",
+        cover = { 247757, 246426, 246876, 263298 },  -- Alliance Battlefield Banner; Ornate Ironforge Table; Founder's Point Lamppost; Cuddly Alliance Blue Grrgle
         minScore = 0.3,
         -- Blizzard's own Alliance tag decides membership. The six cultures were the query until
         -- 2026-11-13: a decor has one culture, so asking for six at once matched nothing in full
@@ -576,6 +592,7 @@ HDGR_StyleDefinitions = {
         tier = "faction",
         color = { r = 0.8, g = 0.2, b = 0.2 },
         description = "Spikes on everything, red banners over iron gates, and the drumbeat of a war machine that never sleeps. From Orgrimmar's steel towers to Zandalar's golden pyramids, strength is the only currency.",
+        cover = { 247745, 246868, 250093, 263299 },  -- Horde Dueling Flag; Wide Hide-Covered Bench; Tusked Weapon Rack; Cuddly Horde Red Grrgle
         minScore = 0.3,
         -- Blizzard's own Horde tag decides membership; culture is the one boost (see "alliance").
         query = { faction = { "horde" } },
@@ -601,23 +618,4 @@ HDGR_StyleDefinitions = {
 }
 
 -- Ordered list for UI display (controls card rendering order)
-HDGR_StyleOrder = {
-    -- Room Concepts
-    "rustic-tavern", "cozy-cottage", "arcane-study",
-    "feast-hall", "workshop", "sacred-shrine",
-    "garden-retreat", "war-camp", "seafarers-haven", "dark-sanctum",
-    "vamooses-elements",
-    -- Themed
-    "witchs-den", "tribal-lodge", "kafa-shop", "zandalari-creche",
-    -- Faction
-    "alliance", "horde",
-}
-
 -- Tier display names and order
-HDGR_StyleTiers = {
-    { key = "thematic",  name = "Room Concepts" },
-    { key = "themed",    name = "Themed" },
-    { key = "faction",   name = "Faction" },
-    { key = "custom",    name = "My Styles" },
-    { key = "snapshot",  name = "My House Snapshots" },
-}

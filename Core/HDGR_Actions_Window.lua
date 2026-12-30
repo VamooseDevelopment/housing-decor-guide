@@ -149,15 +149,6 @@ HDG.Actions:Register{ name = "UI_FILTER_RESET",
             invalidates = function(action)
                 local tab = action.payload and action.payload.tab
                 if tab and tab ~= "" then
-                    if tab == "recipes" then
-                        -- recipes' expansion + profession filters are persisted in
-                        -- account.ui, outside the session.ui.recipes subtree --
-                        -- invalidate all three so the dropdowns + run repaint
-                        -- after a reset.
-                        return { "session.ui.recipes",
-                                 "account.ui.recipes.expansionFilter",
-                                 "account.ui.recipes.professionFilterByChar" }
-                    end
                     return { "session.ui." .. tab }
                 end
                 return { "session.ui" }  -- fallback: no tab payload -> broad invalidate
@@ -176,42 +167,21 @@ HDG.Actions:Register{ name = "UI_FILTER_RESET",
             state.session.ui.decor.pinnedSortCounts = nil
             state.session.ui.decor.fullView    = false
         elseif tab == "acquisition" then
+            -- The way in from another window too: the vendor it names has to be listed.
             local acq = state.session.ui.acquisition
-            acq.searchQuery     = ""
-            acq.preset          = nil
-            acq.missingOnly     = false
-            acq.factionFilter   = {}
-            acq.expansionFilter = {}
-            acq.zoneFilter      = {}
-            acq.repFilter       = {}
-            acq.sourceFilter    = {}
-            acq.currencyFilter  = {}
-        elseif tab == "recipes" then
-            local r = state.session.ui.recipes
-            r.searchQuery         = ""
-            r.listFilter          = "all"
-            -- expansionFilter is account-wide: clear in-place -> all expansions.
-            wipe(state.account.ui.recipes.expansionFilter)
-            -- professions are per-character: drop this char's entry so it reverts to
-            -- the pristine default (= this character's professions).
-            state.account.ui.recipes.professionFilterByChar[state.session.identity.charKey] = nil
+            acq.searchQuery   = ""
+            acq.ticks         = {}
+            acq.uncollected   = false
+            acq.inCurrentZone = false
         elseif tab == "recipeSources" then
-            -- Clears the six filter sets, as the mockup's Reset does: the profession
-            -- set empties to All Professions. The preset goes back to All too, since it
-            -- shows as an active-filter tag. Search and view are kept.
+            -- The way in from another window too: what it names has to be listed.
             local rs = state.session.ui.recipeSources
-            rs.preset = "all"
-            rs.profFilter, rs.expFilter, rs.srcFilter = {}, {}, {}
-            rs.zoneFilter, rs.repFilter, rs.curFilter = {}, {}, {}
-        elseif tab == "decorQuests" then
-            -- The mockup's Reset clears the two filter menus; the preset, Hide
-            -- collected and the search stay as the player set them.
-            local dq = state.session.ui.decorQuests
-            dq.expFilter, dq.kindFilter = {}, {}
+            rs.searchQuery, rs.ticks = "", {}
+            rs.unlearned, rs.inCurrentZone = false, false
         elseif tab == "reputations" then
-            -- The mockup's reset: every filter, the box included. The pick stays.
-            local rep = state.session.ui.reputations
-            rep.preset, rep.searchQuery, rep.expFilter, rep.hideOther = "all", "", "all", false
+            local rep = state.session.ui.reputations   -- the pick stays
+            rep.searchQuery, rep.ticks = "", {}
+            rep.canBuy, rep.needRep, rep.myFaction = false, false, false
         end
     end }
 

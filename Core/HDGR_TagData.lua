@@ -12,7 +12,6 @@
 -- Public API:
 --   HDG.TagData.GetCategory(tagID) -> "Sizes"|"Factions"|"Styles"|"Expansions"|"Cultures"|"Themes"|"Other"
 --   HDG.TagData.GetLabel(tagID)    -> string|nil  (user-visible tag name; long form)
---   HDG.TagData.GetShortLabel(tagID) -> string|nil  (expansion-shortened where applicable)
 --   HDG.TagData.GetLabels()        -> { [tagID] = tag name }, every tag the game has
 --   HDG.TagData.Invalidate()        -- clear the cache (test/diagnostic hook)
 
@@ -30,30 +29,6 @@ local GROUP_NAME_TO_CATEGORY = {
     -- (Constants.DECOR_FILTER_GROUPS). Before the menus both fell under "Other".
     Culture   = "Cultures",
     Theme     = "Themes",
-}
-
--- Expansion long-name -> short-name map. The catalog API returns localized
--- long names ("Wrath of the Lich King") which blow out the tags-row chip
--- strip at 12 entries. We render the short form in chips; tooltips still
--- show the long form. Keys must match Blizzard's en-US returns; non-enUS
--- locales fall through to long names (acceptable -- chip strip overflow
--- is preferable to a broken display).
-local EXPANSION_SHORT = {
-    ["Classic"]                  = "Classic",
-    ["The Burning Crusade"]      = "TBC",
-    ["Burning Crusade"]          = "TBC",
-    ["Wrath of the Lich King"]   = "WotLK",
-    ["Cataclysm"]                = "Cata",
-    ["Mists of Pandaria"]        = "MoP",
-    ["Warlords of Draenor"]      = "WoD",
-    ["Legion"]                   = "Legion",
-    ["Battle for Azeroth"]       = "BfA",
-    ["Shadowlands"]              = "SL",
-    ["Dragonflight"]             = "DF",
-    ["The War Within"]           = "TWW",
-    ["War Within"]               = "TWW",
-    ["Midnight"]                 = "Midnight",
-    ["The Last Titan"]           = "TLT",
 }
 
 -- Cached maps, lazy-built on first lookup. Both filled in one pass so the
@@ -113,21 +88,6 @@ end
 function HDG.TagData.GetLabels()
     local _, lbl = buildMaps()
     return lbl or {}   -- exception(boundary): tag names stream in after login
-end
-
--- Expansion-aware shortener. Returns the EXPANSION_SHORT mapping when the
--- tagID belongs to the Expansion group; otherwise returns the long label
--- unchanged. Used by decor.tagsForFilter to keep the tags-row chip strip
--- from overflowing on the "expansions" bucket (12 entries with long
--- names like "Wrath of the Lich King" exceed the 912px window).
-function HDG.TagData.GetShortLabel(tagID)
-    local cat, lbl = buildMaps()
-    local name = lbl and lbl[tagID]
-    if not name then return nil end
-    if cat and cat[tagID] == "Expansions" then
-        return EXPANSION_SHORT[name] or name
-    end
-    return name
 end
 
 function HDG.TagData.Invalidate()

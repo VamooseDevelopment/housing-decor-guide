@@ -117,7 +117,7 @@ function MB:Init()
             end
         end,
         OnTooltipShow = function(tooltip)
-            tooltip:AddLine(HDG.Theme:ColorCode("semantic.accent") .. "Housing Decor Guide|r")
+            tooltip:AddLine(HDG.Theme:ColorCode("ondark.accent") .. "Housing Decor Guide|r")
             tooltip:AddLine("Left-click: Toggle window", 0.7, 0.7, 0.7)
             tooltip:AddLine("Right-click: Menu", 0.7, 0.7, 0.7)
             tooltip:AddLine("Drag: Move button", 0.7, 0.7, 0.7)
@@ -169,7 +169,7 @@ end
 function HDGR_OnAddonCompartmentEnter(_, menuItem)
     if HDG.Config:Get("SHOW_COMPARTMENT") == false then return end
     GameTooltip:SetOwner(menuItem, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(HDG.Theme:ColorCode("semantic.accent") .. "Housing Decor Guide|r", 1, 1, 1)
+    GameTooltip:AddLine(HDG.Theme:ColorCode("ondark.accent") .. "Housing Decor Guide|r", 1, 1, 1)
     GameTooltip:AddLine("Track and craft housing decor items", 0.7, 0.7, 0.7)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("|cFFFFFFFFClick:|r Toggle window", 0.7, 0.7, 0.7)

@@ -101,36 +101,25 @@ function HDG.UI.ToneTexture(tex, token)
     HDG.Theme:Register(tex, "ToneTexture")
 end
 
--- Column header backdrop: surface.panel_header rect behind a FontString cell.
--- Hidden by default; caller calls bg:Show() for header rows.
-function HDG.UI.makeColumnHeaderBg(parent, anchor)
-    local bg = parent:CreateTexture(nil, "BACKGROUND")
-    bg:SetPoint("TOPLEFT",     anchor, "TOPLEFT",     -2, 1)
-    bg:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT",  2, -1)
-    -- White fill tinted by ToneTexture, so a scheme switch re-tints it: a baked
-    -- SetColorTexture kept the old scheme's header colour until /reload.
-    bg:SetColorTexture(1, 1, 1, 1)
-    HDG.UI.ToneTexture(bg, "surface.panel_header")
-    bg:Hide()
-    return bg
-end
-
 -- Tertiary inline row button (32x18) for per-row shortcuts (Wpt / Map).
 -- Atlas skinner doesn't paint hover for tertiary variant, so hover is inline.
 function HDG.UI.RowButton(parent, text, w, h)
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
     b:SetSize(w or 32, h or 18)
     b._hdgrVariant = "tertiary"
-    HDG.Theme:Register(b, "Button")
     local hover = b:CreateTexture(nil, "HIGHLIGHT")
     hover:SetAllPoints()
     local ac = HDG.Theme:GetColor("semantic.accent")
     hover:SetColorTexture(ac.r, ac.g, ac.b, 0.20)
     b._hoverTex = hover   -- the "Button" skinner re-tints this on scheme switch (Theme.lua)
-    local label = HDG.UI.RowText(b, "caption", "Text", "CENTER")
+    local label = b:CreateFontString(nil, "OVERLAY")   -- no role of its own: the Button role paints it
+    HDG.UI.applyFontRole(label, "caption")
+    label:SetJustifyH("CENTER")
+    label:SetWordWrap(false)
     label:SetAllPoints()
     label:SetText(text)
     b:SetFontString(label)   -- register so b:SetText() re-labels (callers that set text post-create)
+    HDG.Theme:Register(b, "Button")
     return b
 end
 
@@ -138,6 +127,7 @@ end
 -- state texture swap) -- SetEnabled alone blocked clicks while the button still
 -- LOOKED live (PTR 2026-07-13). Fade the whole button so disabled reads at a
 -- glance. The ONE disabled look: bound buttons (dispatchButton) and row buttons.
+-- A light theme draws its own greyed button instead (HDG.Plate.Grey).
 HDG.UI.DISABLED_ALPHA = 0.45
 function HDG.UI.SetEnabledLook(b, on)
     -- A disabled button gets no OnEnter otherwise, and its tooltip is the
@@ -145,7 +135,7 @@ function HDG.UI.SetEnabledLook(b, on)
     -- for its own buttons).
     b:SetMotionScriptsWhileDisabled(true)
     b:SetEnabled(on)
-    b:SetAlpha(on and 1 or HDG.UI.DISABLED_ALPHA)
+    HDG.Plate.Grey(b, not on)
 end
 
 -- Apply a theme color to a texture's vertex tint. No-op if SetVertexColor is absent or color is nil.
@@ -159,12 +149,6 @@ local function applyFontToFS(fs, role)
 end
 
 -- ===== Binding-dispatcher primitives ======================================
-
--- Pass-through: call widget:Method(value) when both exist.
-local function _applyBoundValue(widget, value, methodName)
-    if value == nil or not widget[methodName] then return end
-    widget[methodName](widget, value)
-end
 
 -- Tostring-coerced (for SetText / SetChipText / SetLabel etc.).
 local function _applyBoundString(widget, value, methodName)
@@ -247,13 +231,16 @@ local function dispatchButton(widget, values)
     end
     if values.enabled ~= nil then
         _applyBoundBool(widget, values.enabled, "SetEnabled")
-        -- the faded disabled look (HDG.UI.SetEnabledLook says why)
-        if widget.SetAlpha then widget:SetAlpha(values.enabled and 1 or HDG.UI.DISABLED_ALPHA) end
+        HDG.Plate.Grey(widget, not values.enabled)
     end
     _applyBoundBool(widget, values.active,  "SetActive")
 end
 
 local function dispatchEditbox(widget, values)
+    if values.enabled ~= nil then   -- exception(optional): only a box that can be out of use binds it
+        widget:SetEnabled(values.enabled)
+        widget:SetAlpha(values.enabled and 1 or HDG.UI.DISABLED_ALPHA)
+    end
     if values.text == nil or not widget.SetText then return end
     -- Skip the SetText if the current widget text already matches the desired
     -- value -- prevents cursor resets and OnTextChanged loops when the user
@@ -418,11 +405,12 @@ HDG.WidgetTypes:Register("label", {
             fs:SetMinLineHeight(spec.shrink)
             fs.OnLayoutChanged = fs.ScaleTextToFit   -- the mixin fits new text; this fits a new width
         end
+        if spec.spacing then fs:SetSpacing(spec.spacing) end   -- exception(optional): room between lines, where each says a thing of its own
         return fs
     end,
     dispatch = { fields = { "text" }, push = dispatchText },
     -- shrink: one line, drawn smaller when it does not fit, down to this height
-    specFields = { "text", "font", "justifyH", "justifyV", "wrap", "role", "shrink" },
+    specFields = { "text", "font", "justifyH", "justifyV", "wrap", "role", "shrink", "spacing" },
 })
 
 -- ===== Divider: 1px horizontal hairline rule, theme-coloured ==============
@@ -442,27 +430,6 @@ end
 
 HDG.WidgetTypes:Register("divider", {
     build = function(parent, _spec) return HDG.UI:Divider(parent) end,
-    skin  = "Divider",
-    specFields = {},                   -- pure separator; nothing kind-specific
-})
-
--- ===== VDivider: 1px VERTICAL hairline -- sibling of Divider for separating
--- items inside a horizontal strip (e.g. acq source chips | Missing toggle).
--- Width fixed at 1; the layout slot supplies the height.
-function HDG.UI:VDivider(parent)
-    if not (parent and CreateFrame) then return nil end
-    local frame = CreateFrame("Frame", nil, parent)
-    frame:SetWidth(1)
-    if frame.CreateTexture then  -- exception(false-positive): Frame always has CreateTexture; mock-fidelity guard
-        local tex = frame:CreateTexture(nil, "ARTWORK")
-        tex:SetAllPoints()
-        HDG.Theme:Register(tex, "Divider")
-    end
-    return frame
-end
-
-HDG.WidgetTypes:Register("vdivider", {
-    build = function(parent, _spec) return HDG.UI:VDivider(parent) end,
     skin  = "Divider",
     specFields = {},                   -- pure separator; nothing kind-specific
 })
@@ -511,43 +478,15 @@ function HDG.UI:ProgressBar(parent, troughRole)
     return frame
 end
 
--- ===== Pie: a small disc that fills clockwise ==============================
--- A paused Cooldown swipe, as Blizzard's renown ring: SetFraction(f), f in 0..1, goes
--- through CooldownFrame_SetDisplayAsPercentage, and the swipe runs reversed so the done
--- share fills. The disc under it is the empty share. A finished cooldown hides itself,
--- so a done pie is the caller's to draw some other way (a check).
-local PIE_DISC = "Interface\\CharacterFrame\\TempPortraitAlphaMask"   -- a soft-edged white disc
-
-function HDG.UI:Pie(parent, size)
-    local frame = CreateFrame("Frame", nil, parent)
-    frame:SetSize(size, size)
-    local disc = frame:CreateTexture(nil, "BACKGROUND")
-    disc:SetAllPoints()
-    disc:SetTexture(PIE_DISC)
-    HDG.Theme:Register(disc, "PieTrack")
-    local swipe = CreateFrame("Cooldown", nil, frame)
-    swipe:SetAllPoints()
-    swipe:SetSwipeTexture(PIE_DISC, 1, 1, 1, 1)
-    swipe:SetReverse(true)
-    swipe:SetDrawEdge(false)
-    swipe:SetDrawBling(false)
-    swipe:SetHideCountdownNumbers(true)
-    HDG.Theme:Register(swipe, "PieSwipe")
-    frame._hdgrSwipe = swipe
-    function frame:SetFraction(f)
-        CooldownFrame_SetDisplayAsPercentage(self._hdgrSwipe, f)
-    end
-    return frame
-end
-
 HDG.WidgetTypes:Register("progressbar", {
     build = function(parent, _spec) return HDG.UI:ProgressBar(parent) end,
     dispatch = {
-        fields = { "progress" },
+        fields = { "progress", "variant" },
         push   = function(widget, updates)
             if updates.progress ~= nil and widget.SetProgress then
                 widget:SetProgress(updates.progress)
             end
+            if updates.variant then widget:SetVariant({ variant = updates.variant }) end   -- exception(optional): most bars are always the success green
         end,
     },
     -- font: declarative no-op for the progress bar -- it has no text region,
@@ -587,11 +526,6 @@ function HDG.UI:BusyDots(parent)
     frame._hdgrBusyDots = dots
     return frame
 end
-
-HDG.WidgetTypes:Register("busydots", {
-    build = function(parent, _spec) return HDG.UI:BusyDots(parent) end,
-    specFields = {},                   -- nothing to bind: shown is "busy"
-})
 
 -- ===== LinkRow: 24x24 icon (atlas > fileID) + optional label + read-only URL EditBox ====
 -- HighlightText on focus for one-click select-all.
@@ -730,6 +664,22 @@ local function dispatchIconToggle(widget, values)
     end
 end
 
+local ICON_LABEL_GAP = 4
+-- The word beside the glyph: part of the button, so a click on it counts, and
+-- `width = "auto"` measures it.
+local function _labelIconToggle(btn, spec)
+    btn._glyphTex:ClearAllPoints()
+    btn._glyphTex:SetSize(spec.size, spec.size)
+    btn._glyphTex:SetPoint("LEFT")
+    local label = btn:CreateFontString(nil, "OVERLAY")
+    applyFontToFS(label, spec.font)
+    HDG.Theme:Register(label, "Text")
+    label:SetPoint("LEFT", btn._glyphTex, "RIGHT", ICON_LABEL_GAP, 0)
+    label:SetText(spec.text)
+    btn._label = label
+    btn._intrinsicWidth = spec.size + ICON_LABEL_GAP + math.ceil(_naturalTextWidth(label, spec.text))
+end
+
 HDG.WidgetTypes:Register("iconToggle", {
     build = function(parent, spec)
         local btn = CreateFrame("Button", nil, parent)
@@ -739,12 +689,16 @@ HDG.WidgetTypes:Register("iconToggle", {
         HDG.UI.WarnIfBadAtlas(spec.glyph)
         tex:SetAtlas(spec.glyph)
         btn._glyphTex = tex
+        if spec.text then _labelIconToggle(btn, spec) end   -- exception(optional): text declared in iconToggle specFields; absent = the glyph alone
         -- dim (default ON): full color = active, dimmed = inactive.
         -- rotate (opt-in via rotateActive/rotateInactive): swaps glyph rotation.
         -- Keep button SQUARE when rotating, else 90deg turns skew the icon.
         local dim = spec.dimWhenInactive ~= false  -- exception(optional): dimWhenInactive declared in iconToggle specFields; validator catches typos; absent = default-on
+        -- gray (opt-in): full color = active, gray = inactive.
+        local gray = spec.grayWhenInactive == true  -- exception(optional): grayWhenInactive declared in iconToggle specFields; absent = off
         local rotA, rotI = spec.rotateActive, spec.rotateInactive
         function btn:SetActive(state)
+            if gray then self._glyphTex:SetDesaturated(not state) end
             if dim then
                 local v = state and 1 or 0.45   -- full = on, dim = off (HDG parity)
                 self._glyphTex:SetVertexColor(v, v, v)
@@ -761,7 +715,7 @@ HDG.WidgetTypes:Register("iconToggle", {
     input = { events = { OnClick = true, OnEnter = true, OnLeave = true } },
     destroy = destroyWidget,
     requiresFont = function() return false end,
-    specFields = { "glyph", "size", "dimWhenInactive", "rotateActive", "rotateInactive" },
+    specFields = { "glyph", "size", "text", "font", "dimWhenInactive", "grayWhenInactive", "rotateActive", "rotateInactive" },
 })
 
 -- ===== clickHints: housing-hotkey click glyphs + hover tooltip =====
@@ -778,6 +732,7 @@ local function buildClickHints(parent, spec)
         local tex = frame:CreateTexture(nil, "ARTWORK")
         tex:SetAtlas(atlas, false)
         tex:SetSize(CLICKHINT_GLYPH, CLICKHINT_GLYPH)
+        HDG.Theme:Register(tex, "MouseGlyph")
         tex:SetPoint("LEFT", frame, "LEFT", count * (CLICKHINT_GLYPH + CLICKHINT_GAP), 0)
         count = count + 1
     end
@@ -874,6 +829,20 @@ function HDG.UI:Button(parent, text, font, frameType)
     end
     button:RefreshIntrinsicWidth()
     return button
+end
+
+-- The caret of a button that opens a menu, right of its words (spec.caret; HDG.Plate tints
+-- the light themes' own).
+local CARET_SIZE, CARET_INSET, CARET_ROOM = 10, 7, 12
+local function _addCaret(button)
+    button._caret = button:CreateTexture(nil, "OVERLAY")
+    button._caret:SetSize(CARET_SIZE, CARET_SIZE)
+    button._caret:SetPoint("RIGHT", -CARET_INSET, 0)
+    HDG.Plate.SetCaret(button._caret)
+    if button._hdgrNative then return end   -- its template places its words
+    local words = button:GetFontString()
+    words:ClearAllPoints()
+    words:SetPoint("CENTER", -CARET_ROOM / 2, 1)
 end
 
 -- Bare atlas-glyph button: atlas IS the button (no nine-slice), crisp at small sizes.
@@ -1275,11 +1244,12 @@ _addDropdownItem = function(root, opt, menu)
         if opt.children then _addChildren(desc, opt, menu) end   -- exception(nullable): most tick rows open nothing
     else  -- radio
         local value, current = opt.value, menu.current
-        root:CreateRadio(opt.text or "",
+        local desc = root:CreateRadio(opt.text or "",
             -- `ticks`: a menu can hold several sets of choices, one dot in each.
             menu.byTicks and menu.isTicked or function() return current == value end,
             function() menu.onSelect(value) end,
             value)
+        if opt.right then HDG.UI.AttachMenuCount(desc, opt.right) end   -- exception(nullable): few radio menus count anything
     end
 end
 
@@ -1306,7 +1276,7 @@ end
 
 local function _drawFindBox(row, dd, placeholder)
     _attachFill(row, 0, "border.default"):SetAllPoints()
-    local fill = _attachFill(row, 1, "surface.sunken")
+    local fill = _attachFill(row, 1, "ondark.menu")
     fill:SetPoint("TOPLEFT", 1, -1)
     fill:SetPoint("BOTTOMRIGHT", -1, 1)
     local hint = row:AttachFontString()
@@ -1460,7 +1430,6 @@ end
 --           the name alone, so a row of them does not shift as ticks come and go.
 --   single  selectionPrefix + the picked row's text, at the width the layout gives.
 -- Pressed while its menu is open.
-local MENU_CARET_ATLAS = "housing-floor-arrow-down-default"
 local MENU_CARET_SIZE  = 8
 local MENU_CARET_INSET = 5
 local MENU_CARET_ROOM  = 14   -- the caret's (or the count's) share of the button's width
@@ -1472,19 +1441,15 @@ local function _layoutMenuButton(dd)
     local caret = dd:CreateTexture(nil, "OVERLAY")
     caret:SetSize(MENU_CARET_SIZE, MENU_CARET_SIZE)
     caret:SetPoint("RIGHT", dd, "RIGHT", -MENU_CARET_INSET, 0)
-    HDG.UI.WarnIfBadAtlas(MENU_CARET_ATLAS)
-    caret:SetAtlas(MENU_CARET_ATLAS)
+    HDG.Plate.SetCaret(caret)
     dd._caret = caret
     local badge = dd:CreateTexture(nil, "OVERLAY", nil, 1)
     HDG.UI.RoundedFill(badge)
-    badge._hdgrToneToken = "semantic.accent"
-    HDG.Theme:Register(badge, "ToneTexture")
     badge:SetPoint("RIGHT", dd, "RIGHT", -MENU_CARET_INSET + 2, 0)
     badge:Hide()
     dd._badge = badge
     local count = dd:CreateFontString(nil, "OVERLAY", nil, 2)
-    applyFontRole(count, "small")
-    HDG.Theme:Register(count, "TextInverse")
+    applyFontRole(count, "small")   -- its colour and the badge's: HDG.Plate.PaintBadge, by the Button role
     count:SetPoint("CENTER", badge, "CENTER", 0, 0)
     count:Hide()
     dd._count = count
@@ -1542,9 +1507,13 @@ local function buildMenuButton(parent, spec)
         dd:RefreshIntrinsicWidth()
     end
     if _G.DropdownButtonMixin then   -- exception(boundary): Blizzard's callback registry; the headless mock has no DropdownButtonMixin
-        dd:RegisterCallback(_G.DropdownButtonMixin.Event.OnMenuOpen,  function(owner) owner:SetButtonState("PUSHED", true) end, dd)
+        dd:RegisterCallback(_G.DropdownButtonMixin.Event.OnMenuOpen,  function(owner)
+            owner:SetButtonState("PUSHED", true)
+            HDG.Theme:SetState(owner, { open = true })
+        end, dd)
         dd:RegisterCallback(_G.DropdownButtonMixin.Event.OnMenuClose, function(owner)
             owner:SetButtonState("NORMAL")
+            HDG.Theme:SetState(owner, { open = false })
             owner._hdgrFind = ""
             _setEmptyMenu(owner, _regenerateMenu)   -- the closed menu's rows go
         end, dd)
@@ -1572,6 +1541,7 @@ local function buildDropdown(parent, spec)
     dd._hdgrMulti           = spec.multi == true
     dd._hdgrSelectionPrefix = spec.selectionPrefix
     dd._hdgrPlaceholder     = spec.placeholder or ""
+    if variant == "style2" then HDG.Theme:Register(dd, "TemplateMenu") end   -- the only template a screen uses; the role knows its parts
 
     -- Placeholder + selection rendering split per template:
     --   filter:           DropdownTextMixin only; dispatchDropdown resolves
@@ -1716,14 +1686,15 @@ HDG.WidgetTypes:Register("glyphButton", {
 -- `skin = "Bare"` and has a `level` that leaves room below.
 --   panel    a panel's own stone, under the other looks
 --   block    the sunken box round the Decor filters; `active` lights its edge
---   plaque   the board under the large picture
+--   plaque   a board with rounded corners: under the large picture, round a recipe's reagents
 --   picture  the carved corners over the large picture, and the shade its name reads on
+--   page     the same under a page: only one with no painting of its own shows the shade
 --   gilt     the gold frame round the open bar of menus
 local PICTURE_SHADE_H, PICTURE_SHADE_A = 230, 0.8
 
 local function _halfScaleArt(frame, layer)
     local holder = CreateFrame("Frame", nil, frame)
-    holder:SetScale(0.5)   -- the game draws both wooden frames at twice the width wanted here
+    holder:SetScale(0.5)   -- the game draws its wooden frame at twice the width wanted here
     holder:SetAllPoints(frame)
     holder:SetFrameLevel(frame:GetFrameLevel())   -- under the panel, as its backing is
     local tex = holder:CreateTexture(nil, layer)
@@ -1731,29 +1702,37 @@ local function _halfScaleArt(frame, layer)
     return tex
 end
 
+local function _pictureShade(frame)
+    local shade = frame:CreateTexture(nil, "BACKGROUND")
+    shade:SetPoint("TOPLEFT")
+    shade:SetPoint("TOPRIGHT")
+    shade:SetHeight(PICTURE_SHADE_H)
+    shade:SetTexture("Interface\\Buttons\\WHITE8X8")
+    shade:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, PICTURE_SHADE_A))   -- scheme-invariant: a shade over whatever background is picked
+    return shade
+end
+
+-- A box with rounded corners: the edge in full, and the face over it a pixel in, so what the
+-- face leaves bare is the border.
+function HDG.UI.Plaque(frame)
+    frame._edge = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    frame._edge:SetAllPoints()
+    HDG.UI.RoundedFill(frame._edge)
+    frame._face = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+    frame._face:SetPoint("TOPLEFT", 1, -1)
+    frame._face:SetPoint("BOTTOMRIGHT", -1, 1)
+    HDG.UI.RoundedFill(frame._face)
+    HDG.Theme:Register(frame, "Plaque")
+end
+
 local BACKING_DEPTH = { panel = 2 }   -- levels under the panel; 1 for every other look
 local BACKINGS = {
     panel  = function(frame) HDG.Theme:Register(frame, "Frame") end,
     block  = function(frame) HDG.Theme:Register(frame, "FilterBlock", { active = false }) end,
-    plaque = function(frame)
-        -- The edge in full, and the face over it a pixel in: what the face leaves bare is the border.
-        frame._edge = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-        frame._edge:SetAllPoints()
-        HDG.UI.RoundedFill(frame._edge)
-        frame._face = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-        frame._face:SetPoint("TOPLEFT", 1, -1)
-        frame._face:SetPoint("BOTTOMRIGHT", -1, 1)
-        HDG.UI.RoundedFill(frame._face)
-        frame._wood = _halfScaleArt(frame, "BORDER")
-        HDG.Theme:Register(frame, "Plaque")
-    end,
-    picture = function(frame)
-        local shade = frame:CreateTexture(nil, "BACKGROUND")
-        shade:SetPoint("TOPLEFT")
-        shade:SetPoint("TOPRIGHT")
-        shade:SetHeight(PICTURE_SHADE_H)
-        shade:SetTexture("Interface\\Buttons\\WHITE8X8")
-        shade:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, PICTURE_SHADE_A))   -- scheme-invariant: a shade over whatever background is picked
+    plaque = function(frame) HDG.UI.Plaque(frame) end,
+    picture = function(frame) _pictureShade(frame); HDG.Theme:Register(_halfScaleArt(frame, "BORDER"), "PictureFrame") end,
+    page    = function(frame)
+        HDG.Theme:Register(_pictureShade(frame), "PageShade")
         HDG.Theme:Register(_halfScaleArt(frame, "BORDER"), "PictureFrame")
     end,
     gilt   = function(frame)
@@ -2293,6 +2272,9 @@ HDG.WidgetTypes:Register("radioGroup", {
 -- shown once Layout reveals it. The binding engine skips a hidden widget, so a
 -- rail that hid its own frame when idle never received the next entry (no "added
 -- to shopping list" after a cart add, on any tab: owner 2026-10-31).
+local RAIL_LONG = 0.3   -- of the rail: a longer message reaches the quote in its middle
+local RAIL_TINT = { dark = 0.25, light = 0.05 }
+local RAIL_WORD = 5.5   -- contrast on a light bar, with room for the tint over it
 local function _clearStatusRail(rail)
     rail._currentEntry = nil
     rail.bg:Hide()
@@ -2340,9 +2322,18 @@ local function buildStatusRail(parent, spec)
         end
         self._currentEntry = entry
         local r, g, b = HDG.Format.LogColor(entry.level)
+        local ground, isLight = HDG.Theme:GetColor("bar.bg"), HDG.Theme:GetScheme().isLight == true
         self.stripe:SetColorTexture(r, g, b, 1)
-        self.text:SetTextColor(r, g, b, 1)
+        local word = { r = r, g = g, b = b }
+        if isLight then word = HDGR_ColorMath.Darken(word, ground, RAIL_WORD) end   -- the levels' colours are made for a dark bar
+        self.text:SetTextColor(word.r, word.g, word.b, 1)
+        self.text:SetShadowColor(0, 0, 0, isLight and 0 or 1)
         self.text:SetText(entry.text)
+        if self.text:GetUnboundedStringWidth() > self:GetWidth() * RAIL_LONG then
+            self.bg:SetColorTexture(ground.r, ground.g, ground.b, 1)   -- over the quote and the house's level
+        else
+            self.bg:SetColorTexture(0, 0, 0, isLight and RAIL_TINT.light or RAIL_TINT.dark)
+        end
         self.bg:Show()
         self.stripe:Show()
     end
@@ -2459,7 +2450,7 @@ end
 HDG.WidgetTypes:Register("scrollingTextBox", {
     build    = function(parent, spec) return buildScrollingTextBox(parent, spec) end,
     dispatch = { fields = { "text" }, push = dispatchScrollingTextBox },
-    skin     = "EditBox",
+    skin     = "LogBox",
     destroy  = destroyWidget,
     specFields = { "font", "maxLetters", "autoScroll" },
 })
@@ -2501,6 +2492,14 @@ local function _stackCheckLabel(container, check, label, size)
     check:SetHitRectInsets(-overhang, -overhang, 0, -(label:GetStringHeight() + 2))
 end
 
+-- A tick box of `size`, drawn as the theme draws one.
+function HDG.UI.TickBox(parent, size)
+    local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    check:SetSize(size, size)
+    HDG.Theme:Register(check, "TickBox")
+    return check
+end
+
 -- labelLeft: the label on the left and the box at the widget's right edge, where a
 -- settings list keeps its control column (Config tab); the whole width clicks.
 function HDG.UI:Checkbox(parent, labelText, font, checkSize, labelBelow, labelLeft)
@@ -2512,9 +2511,8 @@ function HDG.UI:Checkbox(parent, labelText, font, checkSize, labelBelow, labelLe
     -- wrapper. (Earlier flat-CheckButton version stretched the texture when
     -- the layout engine resized it past 24px.)
     local container = CreateFrame("Frame", nil, parent)
-    local check = CreateFrame("CheckButton", nil, container, "UICheckButtonTemplate")
     local size = checkSize or 24   -- exception(optional): checkSize declared in checkbox specFields; absent = the template's 24
-    check:SetSize(size, size)
+    local check = HDG.UI.TickBox(container, size)
 
     local label = container:CreateFontString(nil, "OVERLAY")
     -- Theme the label (scheme font + Text color via the registry) instead of
@@ -2580,6 +2578,10 @@ local function dispatchCheckbox(widget, values)
     if values.checked ~= nil and widget.SetChecked then
         widget:SetChecked(values.checked == true)
     end
+    if values.enabled ~= nil then   -- exception(optional): only a box that can be out of use binds it
+        HDG.UI.SetEnabledLook(widget._check, values.enabled)
+        widget._label:SetAlpha(values.enabled and 1 or HDG.UI.DISABLED_ALPHA)
+    end
 end
 
 -- setConfig = { key }: the click itself sets that setting (CONFIG_SET), as on a
@@ -2609,7 +2611,7 @@ HDG.WidgetTypes:Register("checkbox", {
         if spec.setConfig then _wireCheckboxSetConfig(widget, spec.setConfig) end
         return widget
     end,
-    dispatch = { fields = { "checked", "text" }, push = dispatchCheckbox },
+    dispatch = { fields = { "checked", "text", "enabled" }, push = dispatchCheckbox },
     -- input.events advertises the OnClick handler controllers attach.
     input    = { events = { OnClick = true } },
     destroy  = destroyWidget,
@@ -2786,9 +2788,18 @@ end
 -- button (no text label, square icon child), so it gets its own kind rather
 -- than being a button variant.
 
+-- A button in the title bar: SetActive lights its socket (the window it opens is open), and
+-- the BarSocket skinner sizes its picture, which is smaller than the socket.
+local function _socketed(button, spec)
+    button._iconSize = spec.iconSize
+    function button:SetActive(on) HDG.Theme:SetState(self, { active = on }) end
+end
+
 local function buildCloseButton(parent, spec)
     local button = _makeSquareButton(parent, spec.size)
     if not button.CreateTexture then return button end   -- mock env
+    local onBar = spec.skin == "BarSocket"
+    local idle, hovered = onBar and "bar.icon" or "text.dim", onBar and "bar.iconOver" or "text.heading"
 
     local icon = button:CreateTexture(nil, "ARTWORK")
     icon:SetSize(spec.iconSize, spec.iconSize)
@@ -2799,11 +2810,11 @@ local function buildCloseButton(parent, spec)
     icon:SetAtlas("XMarksTheSpot")
     -- Toned through the Theme, so a scheme switch re-tints the X (a one-off
     -- tint held the old scheme until the mouse passed over it).
-    HDG.UI.ToneTexture(icon, "text.dim")
+    HDG.UI.ToneTexture(icon, idle)
     button.icon = icon
+    if onBar then _socketed(button, spec) end
 
-    _attachIconHoverTint(button, function(btn) return btn.icon end,
-        "text.dim", "text.heading")
+    _attachIconHoverTint(button, function(btn) return btn.icon end, idle, hovered)
     return button
 end
 
@@ -2880,6 +2891,7 @@ local function buildIconButton(parent, spec)
             spec.highlightAtlas or spec.normalAtlas,
             spec.highlightAtlas or spec.normalAtlas)
     end
+    if spec.skin == "BarSocket" then _socketed(button, spec) end
     -- Tooltip is wired centrally by the Layout build chokepoint (recipe-only).
     return button
 end
@@ -2920,54 +2932,6 @@ local function buildToggleButton(parent, spec)
     attachIconTooltip(button, spec)
     return button
 end
-
--- slotButton: Blizzard's "stretched dark slot" chrome -- the same visual
--- as keybinding slots in Settings > Controls. Underlying template is
--- UIMenuButtonStretchTemplate from Blizzard_SharedXML/Mainline/
--- SharedUIPanelTemplates.xml (the same 9-slice that
--- KeyBindingFrameBindingButtonTemplate inherits). No key-capture
--- behavior -- this is pure chrome; consumers wire OnClick themselves.
---
--- spec.tone (optional): scheme-aware tint via Theme.Skinners.SlotButton.
---   nil / "default" -> native silver
---   "accent"        -> scheme accent
---   "warning"       -> amber
---   "success"       -> green
---   "danger"        -> red
--- Theme:Register lets scheme swaps auto-repaint without rebuilding.
-local function buildSlotButton(parent, spec)
-    local btn = CreateFrame("Button", nil, parent, "UIMenuButtonStretchTemplate")
-    -- Layout normally provides width/height; the defaults below let the
-    -- factory work for direct callers (debug surfaces, ad-hoc tests).
-    btn:SetSize(spec.width or 160, spec.height or 22)  -- exception(optional): factory defaults
-    btn:SetText(spec.text or "")
-    -- applyFontRole works on UIMenuButtonStretchTemplate too -- its
-    -- ButtonText region accepts SetFontObject.
-    if spec.font then applyFontRole(btn, spec.font) end
-    -- Y=1 nudge -- same correction HDG.UI:Button applies. The silver
-    -- chrome's highlight stripe at the top makes geometric center read as
-    -- visually too-low; lifting the text 1px puts it on the chrome's
-    -- visual center. SetText creates the font string; we re-anchor it.
-    -- (Blizzard's KeyBinding template uses y=-1 because its rendering
-    -- pipeline differs -- the silver chrome reads cleaner with y=+1 in
-    -- our slot heights.)
-    local fs = btn.GetFontString and btn:GetFontString()
-    if fs and fs.ClearAllPoints then
-        fs:ClearAllPoints()
-        fs:SetPoint("CENTER", btn, "CENTER", 0, 1)
-    end
-    -- Theme registration with tone + muted + textTone + active state.
-    -- Defaults: tone="default" (no chrome tint), muted=false (full silver
-    -- chrome), textTone=nil (text follows text.primary), active=false.
-    HDG.Theme:Register(btn, "SlotButton", {
-        tone     = spec.tone or "default",
-        muted    = spec.muted == true,
-        textTone = spec.textTone,
-        active   = false,
-    })
-    return btn
-end
-
 
 -- navItem retired; sidebar nav is a TreeList (navNode + NavRow skinner).
 -- NavRegion (Theme) is kept -- paints the nav panel background (panel_soft).
@@ -3056,6 +3020,7 @@ HDG.WidgetTypes:Register("button", {
         -- the default tertiary text color with semantic.<tone> so the
         -- treatment survives theme swaps without imperative SetTextColor.
         button._textTone = spec.textTone
+        if spec.caret then _addCaret(button) end   -- exception(optional): only a button that opens a menu
         -- Declarative `tooltip` works for text buttons too (was icon-only):
         -- no-op when tooltip is nil/false, so existing buttons are unaffected.
         attachIconTooltip(button, spec)
@@ -3077,6 +3042,7 @@ HDG.WidgetTypes:Register("button", {
     end,
     specFields = {
         "text", "font", "variant", "textTone",         -- text-button path
+        "caret",                                       -- it opens a menu
         "close", "atlas", "activeAtlas", "rotation",   -- icon paths
         "normalAtlas", "highlightAtlas",               -- explicit content-icon (no suffix convention)
         "normalTexture",                               -- content-icon from a fileID (item icons)
@@ -3303,7 +3269,7 @@ HDG.WidgetTypes:Register("editbox", {
     build = function(parent, spec)
         return HDG.UI:EditBox(parent, spec, spec.font)
     end,
-    dispatch = { fields = { "text" }, push = dispatchEditbox },
+    dispatch = { fields = { "text", "enabled" }, push = dispatchEditbox },
     skin = "EditBox",
     -- HDG.UI:EditBox SetScripts OnEnterPressed/OnEscapePressed/OnTextChanged
     -- and OnMouseDown (container focus delegate). Declaring input.events
@@ -3506,6 +3472,7 @@ function HDG.UI.FlushSelectionReveals()
             -- in view. noInterpolation: the row was selected by a click, the list
             -- should be there, not travelling.
             scrollBox:ScrollToElementDataByPredicate(predicate, ScrollBoxConstants.AlignNearest, 0, true)
+            if scrollBox._standingHeading then scrollBox._standingHeading(predicate) end   -- exception(optional): only Recipes' lists keep a heading over the top row
         end
     end
 end
@@ -3882,6 +3849,10 @@ local function _applyGridShape(widget, values)
         HDG.CardGrid:SetCellSize(widget, values.cellSize)
         changed = true
     end
+    if values.cellHeight ~= nil and values.cellHeight ~= widget._cardGridCfg.cellHeight then
+        HDG.CardGrid:SetCellHeight(widget, values.cellHeight)
+        changed = true
+    end
     if values.columns ~= nil and values.columns ~= widget._cardGridColumns then
         changed = true
     end
@@ -3918,7 +3889,7 @@ HDG.WidgetTypes:Register("cardGrid", {
         })
         return box
     end,
-    dispatch = { fields = { "items", "cellSize", "columns" }, push = dispatchCardGrid },
+    dispatch = { fields = { "items", "cellSize", "cellHeight", "columns" }, push = dispatchCardGrid },
     skin = "Frame",
     resolveCellKind = function(name) return HDG.CardGrid:GetCellKind(name) end,
     specFields = { "cellKind", "cellSize", "cellHeight", "cellSpacing", "rowSpacing", "cellsPerRow", "iconInset", "fixedGutter" },
@@ -3933,7 +3904,7 @@ local function _layoutWall(widget)
     local w, h = widget:GetWidth(), widget:GetHeight()
     if n == 0 or w <= 0 or h <= 0 then return end   -- exception(boundary): frame geometry 0 before first layout
     local rows = math.ceil(n / cols)
-    local cw, ch = (w - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows
+    local cw, ch = (w - gap * (cols - 1)) / cols, widget._rowHeight or (h - gap * (rows - 1)) / rows   -- exception(optional): rowHeight is in specFields; absent = the rows share the height
     for i = 1, n do
         local cell, col, row = widget._cells[i], (i - 1) % cols, math.floor((i - 1) / cols)
         cell:SetSize(cw, ch)
@@ -3953,6 +3924,12 @@ local function _wallCell(widget, i, kind)
     return cell
 end
 
+-- With rows of a set height the wall is as tall as they are: height = "auto" reads this.
+local function _measureWall(widget)
+    local rows = math.ceil(widget._shown / widget._columns)
+    widget._intrinsicHeight = math.max(1, rows * (widget._rowHeight + widget._gap) - widget._gap)
+end
+
 local function dispatchPictureWall(widget, values)
     if values.columns then widget._columns = values.columns end   -- exception(optional): a strip's columns are its spec's
     if values.items then
@@ -3964,6 +3941,7 @@ local function dispatchPictureWall(widget, values)
         end
         for i = #values.items + 1, #widget._cells do widget._cells[i]:Hide() end
         widget._shown = #values.items
+        if widget._rowHeight then _measureWall(widget) end   -- exception(optional): as in _layoutWall
     end
     _layoutWall(widget)
 end
@@ -3973,6 +3951,7 @@ HDG.WidgetTypes:Register("pictureWall", {
         local wall = CreateFrame("Frame", nil, parent)
         wall._cells, wall._shown, wall._cfg = {}, 0, {}
         wall._cellKind, wall._gap, wall._columns = spec.cellKind, spec.gap, spec.columns or 1   -- exception(optional): columns can come from the binding instead
+        wall._rowHeight = spec.rowHeight
         wall:SetScript("OnSizeChanged", _layoutWall)
         return wall
     end,
@@ -3981,7 +3960,7 @@ HDG.WidgetTypes:Register("pictureWall", {
     destroy = destroyWidget,
     requiresFont = function() return false end,
     resolveCellKind = function(name) return HDG.CardGrid:GetCellKind(name) end,
-    specFields = { "cellKind", "gap", "columns" },
+    specFields = { "cellKind", "gap", "columns", "rowHeight" },
 })
 
 -- ===== filmstrip: horizontal single-row scrollable cell strip ==============
@@ -3995,37 +3974,110 @@ HDG.WidgetTypes:Register("pictureWall", {
 -- `key`: the strip scrolls back to the start only when the first item's key
 -- changes (something new arrived on the left). Any other re-push -- a house
 -- tick, the cost toggle -- keeps the player's place.
+local function _placeFilmCell(widget, i, ed, kindDef)
+    local content, cells, cfg = widget._filmContent, widget._filmCells, widget._filmCfg
+    local cell = cells[i]
+    local isNew = not cell
+    if isNew then
+        cell = CreateFrame("Button", nil, content)
+        cells[i] = cell
+    end
+    cell:SetSize(cfg.cellSize, cfg.cellSize * cfg.cellShape)
+    cell:ClearAllPoints()
+    cell:SetPoint("LEFT", content, "LEFT", (i - 1) * (cfg.cellSize + cfg.cellSpacing), 0)  -- index 1 (newest) -> leftmost
+    -- resetFunc only on REUSED cells (clears stale desaturate/scripts/border);
+    -- a brand-new cell has no anatomy yet -- initFunc builds it. Mirrors
+    -- CardGrid's `if not new` resetter contract.
+    if not isNew and kindDef.resetFunc then kindDef.resetFunc(nil, cell) end
+    kindDef.initFunc(cell, ed, cfg)
+    cell:Show()
+end
+
+-- An item with `isShown` (the queue's pictures: the recipe on the page) is slid into view
+-- when it becomes another one.
+local function _revealFilmItem(widget, items)
+    local width, cfg = widget:GetWidth(), widget._filmCfg
+    if width <= 1 then return end   -- exception(boundary): frame geometry is 0 before the first layout
+    for i, ed in ipairs(items) do
+        if ed.isShown and ed.key ~= widget._filmShownKey then
+            widget._filmShownKey = ed.key
+            local pitch, at = cfg.cellSize + cfg.cellSpacing, widget:GetHorizontalScroll()
+            local left, right = (i - 1) * pitch, (i - 1) * pitch + cfg.cellSize
+            if left < at then widget:SlideTo(left) elseif right > at + width then widget:SlideTo(right - width) end
+        end
+    end
+end
+
 local function dispatchFilmstrip(widget, values)
     if values.items == nil or not widget._filmContent then return end
     local kindDef = HDG.CardGrid:GetCellKind(widget._filmCellKind)
     if not kindDef then return end
     local content, cells, cfg = widget._filmContent, widget._filmCells, widget._filmCfg
-    local pitch = cfg.cellSize + cfg.cellSpacing
+    cfg.cellSize = values.cellSize or cfg.cellSize   -- exception(optional): only a strip that binds it changes size
     local items = values.items
-    for i, ed in ipairs(items) do
-        local cell = cells[i]
-        local isNew = not cell
-        if isNew then
-            cell = CreateFrame("Button", nil, content)
-            cells[i] = cell
-        end
-        cell:SetSize(cfg.cellSize, cfg.cellSize)
-        cell:ClearAllPoints()
-        cell:SetPoint("LEFT", content, "LEFT", (i - 1) * pitch, 0)  -- index 1 (newest) -> leftmost
-        -- resetFunc only on REUSED cells (clears stale desaturate/scripts/border);
-        -- a brand-new cell has no anatomy yet -- initFunc builds it. Mirrors
-        -- CardGrid's `if not new` resetter contract.
-        if not isNew and kindDef.resetFunc then kindDef.resetFunc(nil, cell) end
-        kindDef.initFunc(cell, ed, cfg)
-        cell:Show()
-    end
+    for i, ed in ipairs(items) do _placeFilmCell(widget, i, ed, kindDef) end
     for i = #items + 1, #cells do cells[i]:Hide() end
-    content:SetWidth(math.max(1, #items * pitch))
-    content:SetHeight(cfg.cellSize)
+    content:SetWidth(math.max(1, #items * (cfg.cellSize + cfg.cellSpacing) - cfg.cellSpacing))
+    content:SetHeight(cfg.cellSize * cfg.cellShape)
+    widget:UpdateScrollChildRect()
     local firstKey = items[1] and items[1].key   -- exception(nullable): an empty strip has no first item
     if firstKey ~= widget._filmFirstKey then widget:SetHorizontalScroll(0) end   -- newest-left: show what just arrived
     widget._filmFirstKey = firstKey
-    if widget._filmSyncBar then widget._filmSyncBar() end
+    _revealFilmItem(widget, items)
+    widget._filmSyncBar()
+end
+
+-- Thin auto-hiding horizontal scrollbar along the bottom: a track + a
+-- draggable thumb (width = viewport/content ratio). Hidden when nothing
+-- overflows. The cells sit at the top of the viewport (content is shorter
+-- than the frame), so the 3px track at the bottom never overlaps them.
+local function _buildFilmBar(scroll, content)
+    local track = CreateFrame("Frame", nil, scroll)
+    track:SetHeight(3)
+    track:SetPoint("BOTTOMLEFT", 0, 0)
+    track:SetPoint("BOTTOMRIGHT", 0, 0)
+    local trackTex = track:CreateTexture(nil, "BACKGROUND")
+    trackTex:SetAllPoints()
+    trackTex:SetColorTexture(1, 1, 1, 0.08)
+    local thumb = CreateFrame("Frame", nil, track)
+    thumb:SetWidth(20)
+    local thumbTex = thumb:CreateTexture(nil, "ARTWORK")
+    thumbTex:SetAllPoints()
+    thumbTex:SetColorTexture(1, 1, 1, 0.35)
+    thumb:EnableMouse(true)
+
+    local function syncBar()
+        local viewportW = scroll:GetWidth() or 0
+        local contentW  = content:GetWidth() or 1
+        local range     = scroll:GetHorizontalScrollRange() or 0
+        if range <= 0 or viewportW <= 1 then track:Hide(); return end
+        track:Show()
+        local trackW = track:GetWidth() or viewportW
+        local thumbW = math.max(20, math.floor(trackW * viewportW / contentW))
+        thumb._maxX  = math.max(0, trackW - thumbW)
+        thumb:SetWidth(thumbW)
+        local s = scroll:GetHorizontalScroll() or 0
+        thumb._x = range > 0 and (s / range) * thumb._maxX or 0
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOP"); thumb:SetPoint("BOTTOM")
+        thumb:SetPoint("LEFT", track, "LEFT", thumb._x, 0)
+    end
+
+    -- Thumb drag: track the cursor in the thumb's local (effective-scale)
+    -- space and map its X back to a scroll offset.
+    thumb:SetScript("OnMouseDown", function(self) self._drag = { cx = _G.GetCursorPosition(), x = self._x or 0 } end)
+    thumb:SetScript("OnMouseUp",   function(self) self._drag = nil end)
+    thumb:SetScript("OnHide",      function(self) self._drag = nil end)
+    thumb:SetScript("OnUpdate", function(self)
+        if not self._drag then return end
+        local sc    = track:GetEffectiveScale()
+        local newX  = math.max(0, math.min(self._maxX or 0,
+            self._drag.x + (_G.GetCursorPosition() / sc - self._drag.cx / sc)))
+        local range = scroll:GetHorizontalScrollRange() or 0
+        scroll:SetHorizontalScroll((self._maxX or 0) > 0 and (newX / self._maxX) * range or 0)
+        syncBar()
+    end)
+    return syncBar
 end
 
 HDG.WidgetTypes:Register("filmstrip", {
@@ -4037,83 +4089,38 @@ HDG.WidgetTypes:Register("filmstrip", {
         -- annotated as validator-guarded optionals, which asserted a risk that
         -- did not exist -- a filmstrip that omits either should fail loudly
         -- here, not silently render at a size nobody chose.
-        local cellSize, cellSpacing = spec.cellSize, spec.cellSpacing
-        content:SetSize(1, cellSize)
+        local cfg = { cellSize = spec.cellSize, cellSpacing = spec.cellSpacing,
+                      cellShape = spec.cellShape or 1,   -- exception(optional): height as a share of the width; absent = square
+                      iconInset = spec.iconInset }       -- exception(optional): spec.iconInset optional, CardGrid default
+        content:SetSize(1, cfg.cellSize * cfg.cellShape)
         scroll:SetScrollChild(content)
-        scroll._filmContent  = content
-        scroll._filmCells    = {}
-        scroll._filmCellKind = spec.cellKind
-        scroll._filmCfg      = { cellSize = cellSize, cellSpacing = cellSpacing,
-                                 iconInset = spec.iconInset }   -- exception(optional): spec.iconInset optional, CardGrid default
-        local step = cellSize + cellSpacing
+        scroll._filmContent, scroll._filmCells  = content, {}
+        scroll._filmCellKind, scroll._filmCfg   = spec.cellKind, cfg
+        scroll._filmSyncBar = spec.bar == false and function() end or _buildFilmBar(scroll, content)   -- exception(optional): a strip with buttons at its ends has no bar
 
-        -- Thin auto-hiding horizontal scrollbar along the bottom: a track + a
-        -- draggable thumb (width = viewport/content ratio). Hidden when nothing
-        -- overflows. The cells sit at the top of the viewport (content is shorter
-        -- than the frame), so the 3px track at the bottom never overlaps them.
-        local track = CreateFrame("Frame", nil, scroll)
-        track:SetHeight(3)
-        track:SetPoint("BOTTOMLEFT", 0, 0)
-        track:SetPoint("BOTTOMRIGHT", 0, 0)
-        local trackTex = track:CreateTexture(nil, "BACKGROUND")
-        trackTex:SetAllPoints()
-        trackTex:SetColorTexture(1, 1, 1, 0.08)
-        local thumb = CreateFrame("Frame", nil, track)
-        thumb:SetWidth(20)
-        local thumbTex = thumb:CreateTexture(nil, "ARTWORK")
-        thumbTex:SetAllPoints()
-        thumbTex:SetColorTexture(1, 1, 1, 0.35)
-        thumb:EnableMouse(true)
-
-        local function syncBar()
-            local viewportW = scroll:GetWidth() or 0
-            local contentW  = content:GetWidth() or 1
-            local range     = scroll:GetHorizontalScrollRange() or 0
-            if range <= 0 or viewportW <= 1 then track:Hide(); return end
-            track:Show()
-            local trackW = track:GetWidth() or viewportW
-            local thumbW = math.max(20, math.floor(trackW * viewportW / contentW))
-            thumb._maxX  = math.max(0, trackW - thumbW)
-            thumb:SetWidth(thumbW)
-            local s = scroll:GetHorizontalScroll() or 0
-            thumb._x = range > 0 and (s / range) * thumb._maxX or 0
-            thumb:ClearAllPoints()
-            thumb:SetPoint("TOP"); thumb:SetPoint("BOTTOM")
-            thumb:SetPoint("LEFT", track, "LEFT", thumb._x, 0)
+        function scroll:SlideTo(x)
+            local max = self:GetHorizontalScrollRange() or 0  -- exception(boundary): frame geometry nil before first layout
+            self:SetHorizontalScroll(math.max(0, math.min(max, x)))
+            self._filmSyncBar()
         end
-        scroll._filmSyncBar = syncBar
-
+        -- As many whole cells as show at once, onward (1) or back (-1).
+        function scroll:Page(dir)
+            local pitch = cfg.cellSize + cfg.cellSpacing
+            self:SlideTo(self:GetHorizontalScroll() + dir * math.max(1, math.floor((self:GetWidth() + cfg.cellSpacing) / pitch)) * pitch)
+        end
         scroll:EnableMouseWheel(true)
         scroll:SetScript("OnMouseWheel", function(self, delta)
-            local max = self:GetHorizontalScrollRange() or 0  -- exception(boundary): frame geometry nil before first layout
-            self:SetHorizontalScroll(math.max(0, math.min(max, self:GetHorizontalScroll() - delta * step)))
-            syncBar()
+            self:SlideTo(self:GetHorizontalScroll() - delta * (cfg.cellSize + cfg.cellSpacing))
         end)
-
-        -- Thumb drag: track the cursor in the thumb's local (effective-scale)
-        -- space and map its X back to a scroll offset.
-        thumb:SetScript("OnMouseDown", function(self) self._drag = { cx = _G.GetCursorPosition(), x = self._x or 0 } end)
-        thumb:SetScript("OnMouseUp",   function(self) self._drag = nil end)
-        thumb:SetScript("OnHide",      function(self) self._drag = nil end)
-        thumb:SetScript("OnUpdate", function(self)
-            if not self._drag then return end
-            local sc    = track:GetEffectiveScale()
-            local newX  = math.max(0, math.min(self._maxX or 0,
-                self._drag.x + (_G.GetCursorPosition() / sc - self._drag.cx / sc)))
-            local range = scroll:GetHorizontalScrollRange() or 0
-            scroll:SetHorizontalScroll((self._maxX or 0) > 0 and (newX / self._maxX) * range or 0)
-            syncBar()
-        end)
-
         return scroll
     end,
-    dispatch = { fields = { "items" }, push = dispatchFilmstrip },
+    dispatch = { fields = { "items", "cellSize" }, push = dispatchFilmstrip },
     input = { events = { OnMouseWheel = true } },
     destroy = destroyWidget,
     -- No skin: the enclosing inset section provides the chrome; the cells carry
     -- their own visuals (a ScrollFrame has no SetBackdrop for the Frame skin).
     resolveCellKind = function(name) return HDG.CardGrid:GetCellKind(name) end,
-    specFields = { "cellKind", "cellSize", "cellSpacing", "iconInset" },
+    specFields = { "cellKind", "cellSize", "cellShape", "cellSpacing", "iconInset", "bar" },
 })
 
 -- ===== treeList: 2-level expandable list ==================================
@@ -4158,13 +4165,14 @@ HDG.WidgetTypes:Register("treeList", {
             -- surfaces sized to never scroll, e.g. the height-tuned sidebar nav).
             fixedGutter = spec.fixedGutter,
             noScrollBar = spec.noScrollBar,
+            kindHeights = spec.kindHeights,   -- each row as high as its cell kind says (its `height`)
         })
         return box
     end,
     dispatch = { fields = { "items" }, push = dispatchTreeList },
     skin = "Frame",
     checkSpec = checkSelectionSpec,
-    specFields = { "indent", "rowHeight", "rowSpacing", "selection", "fixedGutter", "noScrollBar" },
+    specFields = { "indent", "rowHeight", "rowSpacing", "selection", "fixedGutter", "noScrollBar", "kindHeights" },
 })
 
 -- ===== chipStrip: wrap-and-flow chip row ==================================

@@ -2,7 +2,7 @@
 ## Title: Vamoose's Housing Decor Guide
 ## Notes: Track, craft, preview, and acquire housing decorations across all professions
 ## Author: Vamoose
-## Version: 3.58.0
+## Version: 3.59.0
 ## SavedVariables: HDG_DB
 ## SavedVariablesPerCharacter: HDG_DB_CURRENT_PROFILE
 ## IconTexture: Interface\AddOns\HousingDecorGuide\textures\Vamoose_HDG_400_trans
@@ -64,19 +64,27 @@ Locale\ruRU.lua
 Locale\zhCN.lua
 Locale\zhTW.lua
 # Blizzard's catalog text back to English, one language each (Modules\HDGR_CatalogText.lua).
-Locale\HDGR_CatalogText_deDE.lua
-Locale\HDGR_CatalogText_esES.lua
-Locale\HDGR_CatalogText_esMX.lua
-Locale\HDGR_CatalogText_frFR.lua
-Locale\HDGR_CatalogText_itIT.lua
-Locale\HDGR_CatalogText_koKR.lua
-Locale\HDGR_CatalogText_ptBR.lua
-Locale\HDGR_CatalogText_ruRU.lua
-Locale\HDGR_CatalogText_zhCN.lua
-Locale\HDGR_CatalogText_zhTW.lua
+# The game loads only the one for the client's own language: all ten were 1 MB of work at login.
+Locale\HDGR_CatalogText_deDE.lua [AllowLoadTextLocale deDE]
+Locale\HDGR_CatalogText_esES.lua [AllowLoadTextLocale esES]
+Locale\HDGR_CatalogText_esMX.lua [AllowLoadTextLocale esMX]
+Locale\HDGR_CatalogText_frFR.lua [AllowLoadTextLocale frFR]
+Locale\HDGR_CatalogText_itIT.lua [AllowLoadTextLocale itIT]
+Locale\HDGR_CatalogText_koKR.lua [AllowLoadTextLocale koKR]
+Locale\HDGR_CatalogText_ptBR.lua [AllowLoadTextLocale ptBR]
+Locale\HDGR_CatalogText_ruRU.lua [AllowLoadTextLocale ruRU]
+Locale\HDGR_CatalogText_zhCN.lua [AllowLoadTextLocale zhCN]
+Locale\HDGR_CatalogText_zhTW.lua [AllowLoadTextLocale zhTW]
 Core\HDGR_TagData.lua
 Core\HDGR_DecorFilters.lua
 Core\HDGR_PetFilters.lua
+Core\HDGR_VendorFilters.lua
+Core\HDGR_RecipeFilters.lua
+Core\HDGR_CraftFilters.lua
+Core\HDGR_GoblinFilters.lua
+Core\HDGR_WarehouseFilters.lua
+Core\HDGR_QuestFilters.lua
+Core\HDGR_RepFilters.lua
 Core\HDGR_ListWalk.lua
 Core\HDGR_Expansion.lua
 Core\HDGR_Profession.lua
@@ -115,6 +123,7 @@ Core\HDGR_Actions_Acquisition.lua
 Core\HDGR_Actions_DecorQuests.lua
 Core\HDGR_Actions_Recipes.lua
 Core\HDGR_Actions_RecipeSources.lua
+Core\HDGR_Actions_Reputations.lua
 Core\HDGR_Actions_Mogul.lua
 Core\HDGR_Actions_Alts.lua
 Core\HDGR_Actions_Lumber.lua
@@ -135,6 +144,8 @@ Core\HDGR_Config.lua
 
 # ===== UI engines + spec stubs =====
 UI\HDGR_Theme.lua
+UI\HDGR_Plate.lua
+UI\HDGR_WindowPaint.lua
 UI\HDGR_Palette.lua
 # Decor item display formatters (consumes Theme + Palette + Constants).
 UI\HDGR_DecorFormat.lua
@@ -147,7 +158,10 @@ UI\LayoutConfig\HDGR_LayoutConfig_Recipes.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Warehouse.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Alts.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Mogul.lua
+UI\LayoutConfig\HDGR_LayoutConfig_Optimizer.lua
+UI\LayoutConfig\HDGR_LayoutConfig_Goblin.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Styles.lua
+UI\LayoutConfig\HDGR_LayoutConfig_StylesPages.lua
 UI\LayoutConfig\HDGR_LayoutConfig_RecipeSources.lua
 UI\LayoutConfig\HDGR_LayoutConfig_DecorQuests.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Reputations.lua
@@ -188,20 +202,38 @@ UI\HDGR_Selectors_Status.lua
 UI\HDGR_DecorWidgets.lua
 UI\HDGR_Selectors_Decor.lua
 UI\HDGR_Selectors_Acquisition.lua
+UI\HDGR_Selectors_VendorFilters.lua
 UI\HDGR_Selectors_DecorStage.lua
 UI\HDGR_Selectors_Catalog.lua
 UI\HDGR_Selectors_Recipes.lua
 UI\HDGR_Selectors_Alts.lua
 UI\HDGR_Selectors_RecipeSources.lua
+UI\HDGR_Selectors_RecipeFilters.lua
+UI\HDGR_Selectors_RecipePages.lua
+UI\HDGR_Selectors_CraftFilters.lua
+UI\HDGR_Selectors_CraftQueue.lua
+UI\HDGR_Selectors_CraftPages.lua
 UI\HDGR_Selectors_DecorQuests.lua
+UI\HDGR_Selectors_QuestFilters.lua
+UI\HDGR_Selectors_QuestPages.lua
 UI\HDGR_Selectors_Reputations.lua
+UI\HDGR_Selectors_RepFilters.lua
+UI\HDGR_Selectors_RepPages.lua
 UI\HDGR_Selectors_Companion.lua
 UI\HDGR_Selectors_House.lua
 UI\HDGR_Selectors_Mogul.lua
+UI\HDGR_Selectors_GoblinFilters.lua
+UI\HDGR_Selectors_Warehouse.lua
+UI\HDGR_Selectors_Goblin.lua
+UI\HDGR_Selectors_Optimizer.lua
 UI\HDGR_Selectors_Config.lua
 UI\HDGR_Selectors_Data.lua
 UI\HDGR_Selectors_Styles.lua
+UI\HDGR_Selectors_StylesBrowse.lua
+UI\HDGR_Selectors_StylesOpen.lua
 UI\HDGR_Selectors_Shopping.lua
+UI\HDGR_Selectors_ShoppingTrip.lua
+UI\HDGR_Selectors_VendorSidebar.lua
 UI\HDGR_Selectors_Zone.lua
 UI\HDGR_Selectors_Lumber.lua
 UI\HDGR_Selectors_Removalist.lua
@@ -232,6 +264,8 @@ data\HDGR_ItemAugment.lua
 data\HDGR_CatalogOverrides.lua
 data\HDGR_StyleDefinitions.lua
 data\HDGR_CollectionDefinitions.lua
+# Generated: the pictures on the Styles tab's cards (housingdecorguide-tools/stylecovers).
+data\HDGR_StyleCovers.lua
 # Pet heights for the Decor tab's Pets browser. speciesID -> rendered height,
 # measured from the M2 vertex array; the runtime has no height to offer.
 data\HDGR_PetSizeDB.lua
@@ -282,6 +316,7 @@ Modules\HDGR_HouseAggregator.lua
 Modules\HDGR_HouseEditorCompanion.lua
 Modules\HDGR_PlacedDecorSearch.lua
 Modules\HDGR_BagObserver.lua
+Modules\HDGR_Wallet.lua
 Modules\HDGR_LumberObserver.lua
 Modules\HDGR_EssenceObserver.lua
 Modules\HDGR_HolidayObserver.lua
@@ -294,10 +329,12 @@ Modules\HDGR_QuestNameResolver.lua
 Modules\HDGR_DecorQuestWatcher.lua
 Modules\HDGR_PowerCrafter.lua
 Modules\HDGR_CraftEventCollector.lua
+Modules\HDGR_CraftRunner.lua
 Modules\HDGR_TooltipDecorator.lua
 Modules\HDGR_BagBadge.lua
 Modules\HDGR_CatalogTooltip.lua
 Modules\HDGR_MerchantOverlay.lua
+Modules\HDGR_ListArrivals.lua
 Modules\HDGR_MerchantObserver.lua
 Modules\HDGR_BuyQueue.lua
 Modules\HDGR_DestroyQueue.lua
@@ -308,7 +345,6 @@ Modules\HDGR_ProfessionScanner.lua
 Modules\HDGR_PriceSource.lua
 Modules\HDGR_Mogul.lua
 Modules\HDGR_Goblin.lua
-Modules\HDGR_StyleEngine.lua
 Modules\HDGR_Parsers.lua
 Modules\HDGR_CaptureTap.lua
 Modules\HDGR_HousingObserver.lua
@@ -325,20 +361,34 @@ UI\HDGR_Controller_Pets.lua
 UI\HDGR_Controller_Acquisition.lua
 UI\HDGR_AcqMapWidget.lua
 UI\HDGR_QuantityPicker.lua
+UI\HDGR_QuantityPickerView.lua
+UI\HDGR_Controller_RecipesRows.lua
 UI\HDGR_Controller_Recipes.lua
+UI\HDGR_Controller_DecorTiles.lua
+UI\HDGR_Controller_WarehouseRows.lua
 UI\HDGR_Controller_Warehouse.lua
+UI\HDGR_Controller_AltsRows.lua
 UI\HDGR_Controller_Alts.lua
 UI\HDGR_Controller_RecipeSources.lua
 UI\HDGR_Controller_DecorQuests.lua
+UI\HDGR_Controller_RepRows.lua
 UI\HDGR_Controller_Reputations.lua
 UI\HDGR_HT_LevelRing.xml
 UI\HDGR_Controller_HouseTab.lua
-UI\HDGR_Controller_Mogul.lua
+UI\HDGR_Controller_GoblinRows.lua
+UI\HDGR_Controller_Goblin.lua
+UI\HDGR_Controller_OptimizerRows.lua
+UI\HDGR_Controller_Optimizer.lua
+UI\HDGR_StyleDialogs.lua
 UI\HDGR_Controller_Styles.lua
+UI\HDGR_StyleScene.lua
+UI\HDGR_Controller_StylesShelves.lua
+UI\HDGR_Controller_StylesOpen.lua
 UI\HDGR_Controller_Debug.lua
 UI\HDGR_Controller_Config.lua
 UI\HDGR_Controller_WinterVeilOffer.lua
 UI\HDGR_Controller_Data.lua
+UI\HDGR_Controller_ShoppingRows.lua
 UI\HDGR_Controller_Shopping.lua
 UI\HDGR_Controller_VendorSidebar.lua
 UI\HDGR_Controller_Companion.lua
@@ -355,6 +405,7 @@ UI\HDGR_Controller_Blueprints.lua
 
 # ===== Developer diagnostic commands (the /hdgr dev REPL, out of Init) =====
 Core\HDGR_Debug.lua
+Core\HDGR_RepProbe.lua
 
 # ===== Lifecycle bootstrap + main window =====
 Core\HDGR_Init.lua

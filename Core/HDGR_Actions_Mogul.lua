@@ -5,150 +5,98 @@ HDG = HDG or {}
 
 local _toggleBool = HDG.StoreShared.ToggleBool
 
-HDG.Actions:Register{ name = "MOGUL_SET_MODE",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.mogul.mode" },
-    reduce = function(state, payload)
-        state.session.ui.mogul.mode = payload.mode
-    end }
-
-HDG.Actions:Register{ name = "MOGUL_SET_VIEW",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.mogul.viewMode" },
-    reduce = function(state, payload)
-        state.session.ui.mogul.viewMode = payload.viewMode
-    end }
-
-HDG.Actions:Register{ name = "MOGUL_SET_OPTIMIZE_BY",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.mogul.optimizeBy" },
-    reduce = function(state, payload)
-        state.session.ui.mogul.optimizeBy = payload.optimizeBy
-    end }
-
 HDG.Actions:Register{ name = "MOGUL_SET_SUBVIEW",
-    persists = false, combatUnsafe = false, 
+    persists = false, combatUnsafe = false,
     invalidates = { "session.ui.mogul.subView" },
     reduce = function(state, payload)
         state.session.ui.mogul.subView = payload.subView
     end }
 
-HDG.Actions:Register{ name = "MOGUL_SET_SUPPLY_MODE",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.mogul.supplyImpact.mode",
-                                          "session.ui.mogul.supplyImpact.smoothPct",
-                                          "session.ui.mogul.supplyImpact.capN" },
+-- ===== The Optimizer ==========================================================
+
+local OPTIMIZER = "session.ui.mogul.optimizer."
+
+-- One of its settings (NewAccountUI().optimizer lists them).
+HDG.Actions:Register{ name = "OPTIMIZER_SET",
+    persists = true, combatUnsafe = false,
+    invalidates = function(action) return { "account.ui.optimizer." .. action.payload.key } end,
     reduce = function(state, payload)
-        local si = state.session.ui.mogul.supplyImpact
-        si.mode = payload.mode
+        state.account.ui.optimizer[payload.key] = payload.value
     end }
 
-HDG.Actions:Register{ name = "MOGUL_SET_SUPPLY_SMOOTH",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.mogul.supplyImpact.smoothPct" },
-    reduce = function(state, payload)
-        local si = state.session.ui.mogul.supplyImpact
-        si.smoothPct = payload.pct
-    end }
-
-HDG.Actions:Register{ name = "MOGUL_SET_SUPPLY_CAP",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.mogul.supplyImpact.capN" },
-    reduce = function(state, payload)
-        local si = state.session.ui.mogul.supplyImpact
-        si.capN = payload.n
-    end }
-
-HDG.Actions:Register{ name = "MOGUL_TOGGLE_FRUGAL",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.mogul.frugal" },
-    reduce = function(state, payload)
-        _toggleBool(state.session.ui.mogul, "frugal")
-    end }
-
-HDG.Actions:Register{ name = "GOBLIN_SET_PROFESSION",
+-- By what is planned for: Gold and New decor each keep a sorting of their own.
+HDG.Actions:Register{ name = "OPTIMIZER_SET_SORT",
     persists = false, combatUnsafe = false,
-    invalidates = { "session.ui.mogul.goblin.profession" },
+    invalidates = { OPTIMIZER .. "sort" },
     reduce = function(state, payload)
-        state.session.ui.mogul.goblin.profession = payload.profession
+        state.session.ui.mogul.optimizer.sort[state.account.ui.optimizer.mode] = { col = payload.col, dir = payload.dir }
     end }
 
-HDG.Actions:Register{ name = "GOBLIN_SET_EXPANSION",
+-- The decor whose box is open; nil shuts it, as the open one's own row does.
+HDG.Actions:Register{ name = "OPTIMIZER_TOGGLE_ROW",
     persists = false, combatUnsafe = false,
-    invalidates = { "session.ui.mogul.goblin.expansion" },
+    invalidates = { OPTIMIZER .. "openedItemID" },
     reduce = function(state, payload)
-        -- Toggle-to-clear: re-clicking the active expansion clears the filter ("").
-        local cur = state.session.ui.mogul.goblin.expansion
-        state.session.ui.mogul.goblin.expansion = (cur == payload.expansion) and "" or payload.expansion
+        local o = state.session.ui.mogul.optimizer
+        o.openedItemID = payload.itemID ~= o.openedItemID and payload.itemID or nil
+    end }
+
+-- The character whose crafts alone are shown; a second click shows everyone's again.
+HDG.Actions:Register{ name = "OPTIMIZER_TOGGLE_MAKER",
+    persists = false, combatUnsafe = false,
+    invalidates = { OPTIMIZER .. "maker" },
+    reduce = function(state, payload)
+        local o = state.session.ui.mogul.optimizer
+        o.maker = payload.charKey ~= o.maker and payload.charKey or nil
+    end }
+
+HDG.Actions:Register{ name = "OPTIMIZER_TOGGLE_REST",
+    persists = false, combatUnsafe = false,
+    invalidates = { OPTIMIZER .. "restOpen" },
+    reduce = function(state) _toggleBool(state.session.ui.mogul.optimizer, "restOpen") end }
+
+-- ===== Goblin =================================================================
+
+local GF = HDG.GoblinFilters
+local GOBLIN = "session.ui.mogul.goblin."
+
+HDG.Actions:Register{ name = "GOBLIN_TOGGLE_FILTER",
+    persists = false, combatUnsafe = false,
+    invalidates = { GOBLIN .. "ticks" },
+    reduce = function(state, payload) GF.Toggle(state.session.ui.mogul.goblin.ticks, payload.tick) end }
+
+HDG.Actions:Register{ name = "GOBLIN_CLEAR_FILTERS",
+    persists = false, combatUnsafe = false,
+    invalidates = { GOBLIN .. "ticks", GOBLIN .. "search", GOBLIN .. "haveLumber" },
+    reduce = function(state, payload)
+        local g = state.session.ui.mogul.goblin
+        if payload.menu then return GF.ClearChip(g.ticks, payload.menu) end
+        g.ticks, g.search, g.haveLumber = {}, "", false
     end }
 
 HDG.Actions:Register{ name = "GOBLIN_SET_SEARCH",
     persists = false, combatUnsafe = false, noisy = true,
-    invalidates = { "session.ui.mogul.goblin.search" },
-    reduce = function(state, payload)
-        state.session.ui.mogul.goblin.search    = payload.query
-    end }
-
-HDG.Actions:Register{ name = "GOBLIN_SET_KNOWLEDGE",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.mogul.goblin.knowledge" },
-    reduce = function(state, payload)
-        state.session.ui.mogul.goblin.knowledge = payload.mode
-    end }
-
-HDG.Actions:Register{ name = "GOBLIN_SET_QUEUE",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.mogul.goblin.queue" },
-    reduce = function(state, payload)
-        state.session.ui.mogul.goblin.queue     = payload.mode
-    end }
-
-HDG.Actions:Register{ name = "GOBLIN_TOGGLE_AUCTIONS",
-    persists = false, combatUnsafe = false,
-    invalidates = { "session.ui.mogul.goblin.auctionsOnly" },
-    reduce = function(state, payload)
-        local g = state.session.ui.mogul.goblin
-        _toggleBool(g, "auctionsOnly")
-    end }
+    invalidates = { GOBLIN .. "search" },
+    reduce = function(state, payload) state.session.ui.mogul.goblin.search = payload.query end }
 
 HDG.Actions:Register{ name = "GOBLIN_TOGGLE_HAVE_LUMBER",
     persists = false, combatUnsafe = false,
-    invalidates = { "session.ui.mogul.goblin.haveLumber" },
-    reduce = function(state, payload)
-        local g = state.session.ui.mogul.goblin
-        _toggleBool(g, "haveLumber")
-    end }
+    invalidates = { GOBLIN .. "haveLumber" },
+    reduce = function(state) _toggleBool(state.session.ui.mogul.goblin, "haveLumber") end }
 
+-- The decor whose box is open; nil shuts it, as the open one's own row does.
 HDG.Actions:Register{ name = "GOBLIN_TOGGLE_ROW_EXPAND",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.mogul.goblin.expandedItemID" },
+    persists = false, combatUnsafe = false,
+    invalidates = { GOBLIN .. "expandedItemID" },
     reduce = function(state, payload)
-        -- Click row: toggle expansion. Same itemID as currently expanded
-        -- collapses; different/new itemID switches the detail panel to it.
         local g = state.session.ui.mogul.goblin
-        if g.expandedItemID == payload.itemID then
-            g.expandedItemID = nil
-        else
-            g.expandedItemID = payload.itemID
-        end
+        g.expandedItemID = payload.itemID ~= g.expandedItemID and payload.itemID or nil
     end }
 
 HDG.Actions:Register{ name = "GOBLIN_SET_SORT",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.mogul.goblin.sortCol",
-                            "session.ui.mogul.goblin.sortDir" },
+    persists = false, combatUnsafe = false,
+    invalidates = { GOBLIN .. "sortCol", GOBLIN .. "sortDir" },
     reduce = function(state, payload)
-        -- Click on header: same column flips direction, new column resets
-        -- to the column's natural-desc default (most useful first sort).
-        -- Name column defaults to ascending (alphabetical reads better).
         local g = state.session.ui.mogul.goblin
-        local col = payload.col
-        if g.sortCol == col then
-            g.sortDir = (g.sortDir == "desc") and "asc" or "desc"
-        else
-            g.sortCol = col
-            g.sortDir = (col == "name" or col == "lumber") and "asc" or "desc"
-        end
-
-    -- ===== Recipes tab session UI ================================
+        g.sortCol, g.sortDir = payload.col, payload.dir
     end }

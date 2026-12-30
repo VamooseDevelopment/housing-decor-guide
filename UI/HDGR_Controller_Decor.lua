@@ -75,7 +75,6 @@ local function _layoutDecorRow(row)
     storedFs:SetWidth(22)
     storedFs:SetJustifyH("RIGHT")
     storedFs:SetDrawLayer("OVERLAY", 3)   -- ON TOP of the underlaid craftable star (sublevel 1)
-    storedFs:SetShadowColor(0, 0, 0, 1)   -- dark halo keeps digits legible over the star
     storedFs:SetShadowOffset(1, -1)
     row._storedCountFs = storedFs
 
@@ -142,6 +141,7 @@ local function _paintFavAndCount(row, ed)
         local c = ed.shownCount
         if c > 0 then
             row._storedCountFs:SetText(tostring(c))
+            row._storedCountFs:SetShadowColor(0, 0, 0, HDG.Theme:GetScheme().isLight and 0 or 1)   -- a dark halo keeps light digits legible over the star
             row._storedCountFs:Show()
         else
             row._storedCountFs:Hide()
@@ -777,7 +777,7 @@ function DecorController:_wireFilterStrip(rootFrame)
     local A = HDG.Constants.ACTIONS
     DecorController.WireSideButtons(rootFrame, "decorPanel")
     self:_wireSetButtons(rootFrame)
-    -- The two ticks under the search are the Collection menu's own.
+    -- The two ticks and the heart under the search are the Collection menu's own.
     HDG.UI.OnClick(rootFrame, "decorPanel.onlyUncollectedToggle", function()
         HDG.Store:Dispatch({ type = A.DECOR_TOGGLE_FILTER,
                              payload = { tick = HDG.DecorFilters.Tick("status", "uncollected") } })
@@ -785,6 +785,10 @@ function DecorController:_wireFilterStrip(rootFrame)
     HDG.UI.OnClick(rootFrame, "decorPanel.newInToggle", function()
         HDG.Store:Dispatch({ type = A.DECOR_TOGGLE_FILTER,
                              payload = { tick = HDG.DecorFilters.Tick("status", "new") } })
+    end)
+    HDG.UI.OnClick(rootFrame, "decorPanel.onlyFavoritesToggle", function()
+        HDG.Store:Dispatch({ type = A.DECOR_TOGGLE_FILTER,
+                             payload = { tick = HDG.DecorFilters.Tick("status", "favorites") } })
     end)
     HDG.UI.OnClick(rootFrame, "decorPanel.onlyStoredToggle", function()
         HDG.Store:Dispatch({ type = A.DECOR_TOGGLE_ONLY_STORED })

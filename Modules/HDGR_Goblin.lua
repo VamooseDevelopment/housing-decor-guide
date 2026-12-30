@@ -6,7 +6,7 @@
 --   * sellPrice       -- AH/TSM price of the crafted item
 --   * materialCost    -- sum of non-lumber, non-BoP reagent prices * qty; nil
 --                        when any of them has no price
---   * profit          -- sellPrice - materialCost
+--   * profit          -- sellPrice, less the Auction House's cut, less materialCost
 --   * margin          -- profit / sellPrice * 100  (percentage)
 --   * lumberQty       -- total lumber units consumed per craft
 --   * lumberType      -- itemID of the dominant lumber for this recipe
@@ -107,20 +107,20 @@ function G:ScoreRecipe(recipe)
     -- Every figure below takes the material cost off, so none is known without it.
     local profit, margin, lumberValue
     if sellPrice and materialCost then
-        profit = sellPrice - materialCost
+        profit = PS:AfterCut(sellPrice) - materialCost
         if sellPrice > 0 then margin = profit / sellPrice * 100 end
         if lumberQty > 0 then lumberValue = profit / lumberQty end
     end
 
-        -- Raw TSM prices (all 3 shown side-by-side when TSM loaded).
-    -- tsmPct = margin vs region sale avg (cross-realm value); distinct from `margin` (preferred source).
+    -- TSM's own figures, whatever source the prices come from. tsmPct: the margin at the
+    -- region's average sale, where `margin` is at the source the player picked.
     local tsmMin, tsmMarket, tsmRegion, tsmPct, saleRate, soldPerDay
     if PS:IsTSMAvailable() then
         tsmMin    = PS:GetTSMMinBuyout(recipe.itemID)
         tsmMarket = PS:GetTSMMarket(recipe.itemID)
         tsmRegion = PS:GetRegionSaleAvg(recipe.itemID)
         if tsmRegion and tsmRegion > 0 and materialCost then
-            tsmPct = (tsmRegion - materialCost) / tsmRegion * 100
+            tsmPct = (PS:AfterCut(tsmRegion) - materialCost) / tsmRegion * 100
         end
         saleRate   = PS:GetRegionSaleRate(recipe.itemID)    -- "Rate" column
         soldPerDay = PS:GetRegionSoldPerDay(recipe.itemID)  -- "/Day" column

@@ -55,9 +55,8 @@ function W.Spend(rows)
     return list
 end
 
--- Stamp each spend entry with the balance it draws on: have, short (cannot pay),
--- pct (share of the balance) and flagged (affordable, but MORE than the warn
--- fraction of it). Returns the same list.
+-- Stamp each spend entry with the balance it draws on: have, short (cannot pay)
+-- and flagged (affordable, but MORE than the warn fraction of it). Returns the same list.
 function W.Assess(spend, wallet)
     local warn = HDG.Constants.MERCHANT_SPEND_WARN_FRACTION
     for _, e in ipairs(spend) do
@@ -67,8 +66,6 @@ function W.Assess(spend, wallet)
         e.have    = wallet[e.key] or 0   -- exception(nullable): stale rows can name a payment the open vendor no longer takes
         e.short   = e.amount > e.have
         e.flagged = not e.short and e.amount > e.have * warn
-        -- WoW Lua errors on x/0: a zero balance is short whenever anything is spent.
-        e.pct     = e.have > 0 and math.floor(e.amount * 100 / e.have) or 0
     end
     return spend
 end
@@ -96,8 +93,7 @@ end
 -- Runtime-only (Theme + Locale); callers that are selectors declare
 -- account.config.scheme and account.config.locale.
 
-local function _colorToken(e)
-    local tokens = HDG.Constants.MERCHANT_COST_COLOR_TOKENS
+local function _colorToken(e, tokens)
     if e.kind == "currency" and e.id == HDG.Constants.COUPON_CURRENCY_ID then return tokens.coupon end
     return tokens[e.kind]
 end
@@ -119,41 +115,19 @@ function W.PlainAmount(e, amount)
     return HDG.Format.FormatAmount(amount)
 end
 
--- The amount in its kind's colour, with the payment's icon: "75 <icon>".
-function W.FormatAmount(e, amount)
+-- The amount in its kind's colour, with the payment's icon: "75 <icon>". `tokens` the
+-- colours, a panel's unless given.
+function W.FormatAmount(e, amount, tokens)
     local text = W.PlainAmount(e, amount)
     if e.kind ~= "gold" then text = text .. " " .. HDG.Format.IconMarkup(e.icon, 14) end
-    return HDG.Theme:ColorCode(_colorToken(e)) .. text .. "|r"
+    return HDG.Theme:ColorCode(_colorToken(e, tokens or HDG.Constants.MERCHANT_COST_COLOR_TOKENS)) .. text .. "|r"
 end
 
 -- A whole cost list at a quantity: "60 <coin> + 10 <icon>".
-function W.FormatCosts(costs, qty)
+function W.FormatCosts(costs, qty, tokens)
     local parts = {}
-    for _, cost in ipairs(costs) do parts[#parts + 1] = W.FormatAmount(cost, cost.amount * qty) end
+    for _, cost in ipairs(costs) do parts[#parts + 1] = W.FormatAmount(cost, cost.amount * qty, tokens) end
     return table.concat(parts, " + ")
-end
-
--- A spend list as one line, named: "1,315 <coin>  .  320 <icon> Undercoin".
-function W.SpendLine(spend)
-    local parts = {}
-    for _, e in ipairs(spend) do
-        local text = W.FormatAmount(e, e.amount)
-        if e.kind ~= "gold" then text = text .. " " .. e.name end
-        parts[#parts + 1] = text
-    end
-    return table.concat(parts, "   ")
-end
-
--- "This uses 80% of your Undercoin (320 of 400)." for each flagged wallet.
-function W.WarnLines(spend)
-    local lines = {}
-    for _, e in ipairs(spend) do
-        if e.flagged then
-            lines[#lines + 1] = HDG.Locale:Get("MERCHANT_SPEND_WARN"):format(
-                e.pct, W.Name(e), W.PlainAmount(e, e.amount), W.PlainAmount(e, e.have))
-        end
-    end
-    return lines
 end
 
 -- "Not enough Undercoin: needs 320, you have 100."

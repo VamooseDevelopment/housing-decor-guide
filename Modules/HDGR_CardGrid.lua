@@ -16,7 +16,7 @@
 --   HDG.CardGrid:Clear(widget)
 --   HDG.CardGrid:RegisterCellKind(name, { template?, initFunc, resetFunc? })
 --   HDG.CardGrid:EnsureDefaultAnatomy(cell, cfg) -- lazy-build helper
---   HDG.CardGrid:PaintIcon / PaintSelected / PaintCollected / PaintBadge /
+--   HDG.CardGrid:PaintIcon / PaintSelected / PaintBadge /
 --                  PaintBand            -- visual helpers for initFunc bodies
 --   HDG.CardGrid.BAND_TINT             -- shared band-stripe palette
 --
@@ -236,12 +236,6 @@ function M:PaintSelected(cell, isSelected)
     cell.bg:SetAtlas(isSelected and CELL_ATLAS_ACTIVE or CELL_ATLAS_DEFAULT)
 end
 
-function M:PaintCollected(cell, isCollected)
-    if not cell then return end
-    if cell.checkmark then cell.checkmark:SetShown(isCollected) end
-    if cell.redX      then cell.redX:SetShown(not isCollected) end
-end
-
 function M:PaintBadge(cell, text, r, g, b)
     if not (cell and cell.badge) then return end
     if text and text ~= "" then
@@ -268,7 +262,7 @@ function M:PaintMemberBadge(cell, count)
         cell._memberBadge = fs
     end
     if count and count > 0 then
-        cell._memberBadge:SetText(count >= 5 and "5+" or tostring(count))
+        cell._memberBadge:SetText(count)
         cell._memberBadge:Show()
     else
         cell._memberBadge:Hide()
@@ -344,6 +338,9 @@ end
 -- so the next provider set lays the grid out at the new size.
 function M:SetCellSize(widget, size)
     widget._cardGridCfg.cellSize = size
+end
+function M:SetCellHeight(widget, height)
+    widget._cardGridCfg.cellHeight = height
 end
 
 -- Exact column count, centred: pad both sides so the view's visible width holds

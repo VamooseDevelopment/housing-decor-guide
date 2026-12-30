@@ -207,6 +207,20 @@ HDG.Actions:Register{ name = "FAVORITES_SET",
         end
     end }
 
+HDG.Actions:Register{ name = "WISHLIST_SET",
+    persists = true, combatUnsafe = false,
+    invalidates = { "account.wishlist" },
+    reduce = function(state, payload)
+        local wishlist = state.account.wishlist
+        for _, itemID in ipairs(payload.itemIDs) do
+            if not payload.on then
+                wishlist[itemID] = nil
+            elseif not wishlist[itemID] then   -- one already there keeps its place
+                wishlist[itemID] = _G.time()   -- exception(boundary): wall-clock stamp
+            end
+        end
+    end }
+
 HDG.Actions:Register{ name = "FAVORITE_TOGGLE",
     persists = true, combatUnsafe = false,
             invalidates = { "account.favorites" },

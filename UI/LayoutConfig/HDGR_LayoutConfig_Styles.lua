@@ -3,12 +3,12 @@
 -- Per-tab LayoutConfig file. Mutates HDG.LayoutConfig at file-load time
 -- after the main UI/HDGR_LayoutConfig.lua has assembled the base table.
 --
--- Styles tab: five visibility-gated sub-views (landing / detail / curator / smartset / import).
+-- Styles tab: the view, and stylesPanel's visibility-gated pages (curator / smartset / import /
+-- export). Browse and an opened set are HDGR_LayoutConfig_StylesPages.lua.
 -- Curator math: 964 - padding(12) - leftCol+gap(208) - rightPad(8) - rightCol+gap(208) = 528
 --   -> 6 cards a row (6*80+5*1 spacing=485).
 --
 -- Dynamic widget blocks:
---   stylesPanel.filter_<value>            (from STYLES_FILTER_CHIPS)
 --   stylesPanel.smartsetSeverity_<value>  (from STYLES_SMARTSET_SEVERITY_CHIPS)
 
 HDG = HDG or {}
@@ -18,13 +18,19 @@ local SCREEN = HDG.Constants.SCREEN   -- the size every main-window screen share
 -- ===== View ==================================================================
 
 LC.window.views.styles = {
-    controllers = { "styles" },
+    controllers = { "styles", "stylesBrowse", "stylesOpen" },
     width    = SCREEN.WIDTH,
     height   = SCREEN.HEIGHT,
-    columns  = { "fill" },
-    rows     = { "fill" },
+    -- Static fallback; the selector gives the box along the foot its height.
+    columns  = { HDG.Constants.DECOR_STAGE.LIST_WIDTH, "fill" },
+    rows     = { "fill", 0 },
+    dynamicRows = "styles.gridRows",
     cells    = {
-        body   = { col = 1, row = 1, colSpan = 1, rowSpan = 1 },
+        body   = { col = 1, row = 1, colSpan = 2, rowSpan = 2 },   -- every page but an opened set
+        side   = { col = 1, row = 1, colSpan = 1, rowSpan = 2 },
+        frame  = { col = 2, row = 1, colSpan = 1, rowSpan = 2 },
+        stage  = { col = 2, row = 1, colSpan = 1, rowSpan = 1 },
+        foot   = { col = 2, row = 2, colSpan = 1, rowSpan = 1 },
     },
 }
 
@@ -33,6 +39,7 @@ LC.panels.stylesPanel = {
     kind = "panel",
     cell = { styles = "body" },
     visibleInViews = { "styles" },
+    visible = "styles.isPanelView",
     slots = {
         header = {
             height = 34, layout = "horizontal", gap = "md",
@@ -40,72 +47,6 @@ LC.panels.stylesPanel = {
             chrome = "PanelHeader",
         },
     },
-}
-
--- ===== Sections -- Landing ===================================================
-
-LC.sections["styles.landing"] = {
-    ["in"]   = "stylesPanel",
-    layout   = "vertical",
-    padding  = "md",
-    gap      = "md",
-    order    = 10,
-    visible  = "styles.isView_landing",
-}
-LC.sections["styles.landing.heroRow"] = {
-    ["in"]   = "styles.landing",
-    layout   = "horizontal",
-    height   = 22,
-    gap      = "md",
-    order    = 10,
-}
--- Filter chip strip (7 chips).
-LC.sections["styles.landing.filterRow"] = {
-    ["in"]   = "styles.landing",
-    layout   = "horizontal",
-    height   = 22,
-    gap      = "sm",
-    order    = 20,
-}
--- Count + search row.
-LC.sections["styles.landing.searchRow"] = {
-    ["in"]   = "styles.landing",
-    layout   = "horizontal",
-    height   = 24,
-    gap      = "md",
-    order    = 30,
-}
--- Sections scrollbox.
-LC.sections["styles.landing.sectionsList"] = {
-    ["in"]    = "styles.landing",
-    layout    = "fill",
-    order     = 40,
-    chrome    = "inset",
-}
-
--- ===== Sections -- Detail ====================================================
-
-LC.sections["styles.detail"] = {
-    ["in"]  = "stylesPanel",
-    layout  = "vertical",
-    padding = "md",
-    gap     = "sm",
-    order   = 20,
-    visible = "styles.isView_detail",
-}
--- Source URL copy box: hides when no source URL (zero cost for collections without one).
-LC.sections["styles.detail.sourceRow"] = {
-    ["in"]   = "styles.detail",
-    layout   = "horizontal",
-    height   = 28,
-    order    = 10,
-    visible  = "styles.detail.hasSourceUrl",
-}
-LC.sections["styles.detail.list"] = {
-    ["in"]   = "styles.detail",
-    layout   = "fill",
-    order    = 30,
-    chrome   = "inset",
 }
 
 -- ===== Sections -- Curator ===================================================
@@ -492,14 +433,6 @@ LC.sections["styles.export.footer"] = {
 }
 
 -- ===== Widgets -- panel header ================================================
--- Back shown only on `detail` (no nav leaf); Browse/Curator/Smart Sets use the nav to go back.
-
-LC.widgets["stylesPanel.headerBack"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "stylesPanel", slot = "header", font = "small",
-    text = "locale:STY_BACK", width = "auto", height = 22, order = 5, variant = "tertiary",
-    visible = "styles.isView_detail",
-}
 LC.widgets["stylesPanel.title"] = {
     tooltip = false,
     kind = "label", ["in"] = "stylesPanel", slot = "header",
@@ -528,93 +461,6 @@ LC.widgets["stylesPanel.headerCount"] = {
     height = 14, width = "auto", order = 20,
     -- Unified per-view count; returns "" for views without one.
     binding = "styles.headerCount",
-}
-
--- ===== Widgets -- landing surface ============================================
-LC.widgets["stylesPanel.heroTagline"] = {
-    tooltip = false,
-    kind = "label", ["in"] = "styles.landing.heroRow", font = "subheading",
-    text = "locale:STY_LANDING_TAGLINE",
-    height = 22, width = "fill", order = 10,
-}
-LC.widgets["stylesPanel.saveSnapshot"] = {
-    tooltip = { recipe = "StylesSnapshot" },
-    kind = "button", ["in"] = "styles.landing.heroRow", font = "small",
-    text = "locale:STY_SAVE_PLACED_DECOR", width = "auto", height = 22, order = 17, variant = "tertiary",
-    binding = { enabled = "styles.snapshot.canSave" },
-}
-LC.widgets["stylesPanel.openImport"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "styles.landing.heroRow", font = "small",
-    text = "locale:STY_IMPORT_BTN", width = "auto", height = 22, order = 18, variant = "tertiary",
-}
-LC.widgets["stylesPanel.openExport"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "styles.landing.heroRow", font = "small",
-    text = "locale:STY_EXPORT_BTN", width = "auto", height = 22, order = 19, variant = "tertiary",
-}
-LC.widgets["stylesPanel.totalLabel"] = {
-    tooltip = false,
-    kind = "label", role = "TextDim", ["in"] = "styles.landing.heroRow", font = "small",
-    text = "", height = 14, width = "auto", order = 20,
-    binding = "styles.landing.totalStylesLabel",
-}
--- Sections scrollbox.
-LC.widgets["stylesPanel.sectionsList"] = {
-    tooltip = false,
-    kind = "scrollbox", ["in"] = "styles.landing.sectionsList",
-    binding = "styles.landing.rows",
-    rowKind = "stylesLandingRow",
-    spacing = 2,
-    order = 10,
-}
--- Search box (right of count label); filters by displayName substring.
-LC.widgets["stylesPanel.landingSearch"] = {
-    search = true,   -- magnifier + clear "x", as Recipe Sources (Vamoose, 2026-10-26)
-    tooltip = false,
-    kind = "editbox", ["in"] = "styles.landing.searchRow", font = "small",
-    height = 22, width = 200, order = 20,
-    placeholder = "locale:STY_SEARCH_STYLES_PLACEHOLDER",
-    binding = { text = "styles.landing.search" },
-}
-
--- ===== Widgets -- detail surface ==============================================
-
-LC.widgets["stylesPanel.detailDescription"] = {
-    tooltip = false,
-    kind = "label", role = "TextDim", ["in"] = "styles.detail", font = "small",
-    text = "", height = 28, width = "fill", order = 15,
-    binding = "styles.detail.descriptionLabel",
-}
--- Source URL copy button: shows the source host (+ wowhead logo); click pops
--- the shared slimline URL copy field under it (see UrlCopyPopup). Section
--- visibility is gated on hasSourceUrl, so the button only shows when present.
-LC.widgets["stylesPanel.detailSourceLink"] = {
-    tooltip = false,
-    kind = "button", ["in"] = "styles.detail.sourceRow",
-    text = "", font = "small",
-    width = "fill", height = 22, order = 10,
-    binding = { text = "styles.detail.sourceButtonText" },
-}
--- Detail item search in the panel header (detail view only).
-LC.widgets["stylesPanel.detailSearch"] = {
-    search = true,   -- magnifier + clear "x", as Recipe Sources (Vamoose, 2026-10-26)
-    tooltip = false,
-    kind = "editbox", ["in"] = "stylesPanel", slot = "header", font = "small",
-    height = 20, width = 200, order = 12,
-    placeholder = "locale:STY_SEARCH_ITEMS_PLACEHOLDER",
-    visible = "styles.isView_detail",
-    binding = { text = "styles.detail.search" },
-}
--- Detail items: CardGrid.
-LC.widgets["stylesPanel.detailList"] = {
-    tooltip = false,
-    kind = "cardGrid", ["in"] = "styles.detail.list",
-    binding = "styles.detail.items",
-    cellKind    = "stylesDetailTile",
-    cellsPerRow = 8,
-    cellSize    = 80,
-    order = 10,
 }
 
 -- ===== Widgets -- curator surface ============================================
@@ -1069,25 +915,6 @@ LC.widgets["stylesPanel.smartsetSave"] = {
 }
 
 -- ===== Widgets -- dynamic (generated at load time) ===========================
-
--- Landing filter chips: 7 chips ("All" + 6 collection types).
-local STYLES_FILTER_CHIPS = {
-    { value = "all",        label = "All"         },
-    { value = "style",      label = "My Styles"   },
-    { value = "smartset",   label = "Smart Sets" },
-    { value = "shopping",   label = "Shopping"    },
-    { value = "snapshot",   label = "Snapshots"   },
-    { value = "concept",    label = "Room Concepts" },
-    { value = "collection", label = "Collections" },
-}
-for i, c in ipairs(STYLES_FILTER_CHIPS) do
-    LC.widgets["stylesPanel.filter_" .. c.value] = {
-    tooltip = false,
-        kind = "button", ["in"] = "styles.landing.filterRow", font = "caption",
-        text = c.label, width = "auto", height = 20, order = i, variant = "chip",
-        binding = { active = "styles.landing.isFilter_" .. c.value },
-    }
-end
 
 -- Severity tab chips: All / Signature / Accent / Versatile / Clashing.
 local STYLES_SMARTSET_SEVERITY_CHIPS = {

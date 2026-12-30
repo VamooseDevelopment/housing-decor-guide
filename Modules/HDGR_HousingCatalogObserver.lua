@@ -49,6 +49,7 @@ R._settlingHasEntries = R._settlingHasEntries or false  -- exception(false-posit
 -- and after a clear or a manual reload.
 R._rowsStamp = R._rowsStamp or false  -- exception(false-positive): idempotent module-load init
 R._acquiredSeq = R._acquiredSeq or 0  -- exception(false-positive): idempotent module-load init (R:AcquiredSeq)
+R._decorSeq = R._decorSeq or 0  -- exception(false-positive): idempotent module-load init (R:DecorSeq)
 
 -- ===== Reconciler ============================================================
 -- Two entry points:
@@ -828,6 +829,7 @@ function R:_CommitSweep(result)
     R.byVendor       = result.byVendor
     R:_WriteReusedCounts(result)
     R._acquiredSeq   = R._acquiredSeq + 1
+    R._decorSeq      = R._decorSeq + 1
     R._rowsStamp     = result.rowsStamp
     R._catalogSchemaVersion = HDG.Constants.CATALOG_SCHEMA_VERSION
     R._sweepInFlight = false
@@ -1043,11 +1045,14 @@ function R:_ApplyEntry(entryID, decorID, wasOwned)
     local total    = (info.totalNumStored or 0) + (info.remainingRedeemable or 0) + (info.totalNumPlaced or 0)  -- exception(boundary): Blizzard struct field sparse
     local isOwned  = total > 0
 
-    -- New row path: build + ROW_ADDED immediately (don't defer to next full sweep).
+    -- New row path: build + ROW_ADDED immediately (don't defer to next full sweep). The row
+    -- is in the store before the signal, as counts are: subscribers hear a signal in no
+    -- fixed order, and a list the window built first would stay without the decor.
     if not row then
         -- BuildRow keys on info.recordID, nil on a just-acquired entry; the event's identity wins.
         info.recordID = decorID
         local newRow = R:BuildRow(info)
+        R:UpsertRow(decorID, newRow)
         HDG.Store:Dispatch({
             type = A.COLLECTION_CATALOG_ROW_ADDED,
             payload = { decorID = decorID, entry = newRow },
@@ -2854,7 +2859,7 @@ function R:IsSoldInNeighborhood(row)
     return false
 end
 
--- decorID -> itemID via byDecorID (used by ShoppingCodec + StyleEngine).
+-- decorID -> itemID via byDecorID (used by ShoppingCodec).
 function R:GetItemIDByDecorID(decorID)
     if not decorID then return nil end
     local row = R.byDecorID[decorID]
@@ -2868,22 +2873,12 @@ function R:GetDecorIDByItemID(itemID)
     return row and row.decorID
 end
 
-function R:GetIcon(itemID)
-    local row = R:GetRow(itemID)
-    return row and row.iconTexture
-end
-
 -- Every expansion the catalog tags the item with, oldest first ("Classic, Midnight"):
 -- the row's own value, so the Expansion filter, the list and the details agree.
 -- Take it apart with HDG.Expansion.Members / Has.
 function R:GetExpansionForItem(itemID)
     local row = R:GetRow(itemID)
     return row and row.expansion   -- exception(nullable): not ready, an unknown item, or a decor tagged with no expansion
-end
-
-function R:GetVendorsForItem(itemID)
-    local row = R:GetRow(itemID)
-    return row and row.vendors
 end
 
 -- Crafted decor -- has a profession recipe (row.recipe -> sourceType 6 / [PROF] chip)
@@ -3188,6 +3183,7 @@ function R:UpsertRow(decorID, entry)
     R.byDecorID[decorID] = row
     if row.itemID then R.byItemID[row.itemID] = row end
     R._acquiredSeq = R._acquiredSeq + 1
+    R._decorSeq    = R._decorSeq + 1
 end
 
 function R:PatchCounts(decorID, counts)
@@ -3214,7 +3210,14 @@ function R:AcquiredSeq()
     return R._acquiredSeq
 end
 
+-- Moves whenever the catalog's decor may have changed: a new index, an added row, a
+-- cleared store. A count moves nothing: a list by name or tag stands until this does.
+function R:DecorSeq()
+    return R._decorSeq
+end
+
 function R:ClearStore()
+    R._decorSeq = R._decorSeq + 1
     R.byDecorID = {}
     R.byItemID  = {}
     R.byVendor  = {}
@@ -3303,7 +3306,7 @@ HDG.Modules:Declare({
         local A = HDG.Constants.ACTIONS
         R:HookPurchases()
         -- UI_SET_PERSISTENT: load-on-demand trigger (filter on account.ui.view writes).
-        -- Also handles row mutations (ROW_ADDED/REMOVED/COUNTS_UPDATED) and COLLECTION_RESET
+        -- Also handles COLLECTION_RESET
         -- so byDecorID/byItemID stay consistent (observer = sole writer; reducer = no-op).
         self._storeToken = HDG.Store:Subscribe(function(actionType, invalidation, action)
             if actionType == A.UI_SET_PERSISTENT then
@@ -3364,12 +3367,8 @@ HDG.Modules:Declare({
                     R:ReconcileRooms()         -- storage change -> refresh room stock too
                     R:QueueCategoryTreeRebuild()   -- category ownership (anyStoredEntries) may have changed
                 end
-            elseif actionType == A.COLLECTION_CATALOG_ROW_ADDED then
-                if action and action.payload then
-                    R:UpsertRow(action.payload.decorID, action.payload.entry)
-                end
-            -- COLLECTION_CATALOG_ROW_COUNTS_UPDATED: the rows were patched
-            -- synchronously in _ApplyEntry before the signal; nothing to do here.
+            -- COLLECTION_CATALOG_ROW_ADDED / _ROW_COUNTS_UPDATED: _ApplyEntry wrote the
+            -- rows before the signal; nothing to do here.
             elseif actionType == A.COLLECTION_RESET then
                 R:ClearStore()
             -- COLLECTION_BULK_LOAD: handled reducer-side only (writes ownedDecorIDs).

@@ -364,7 +364,7 @@ function HDG:BuildMainWindow(parent)
     if not parent then return end
     _openBuildProfile()
 
-    -- The spec is checked at ship time, not here: tests/test_layout_validate.lua
+    -- The spec is checked at ship time, not here: gate/addons/hdg/test_layout_validate.lua
     -- runs Layout:Validate, and deploy and release refuse to go past it. Run at
     -- every first open it re-checked a fixed spec for 1.36 MB (/hdgmem build).
 
@@ -544,6 +544,10 @@ PIPELINE_STAGES[#PIPELINE_STAGES + 1] = {
     predicate = _paintsMainWindow,   -- don't resize a hidden window (also keeps targetW/H paired with PrepareContext)
     run  = function(ctx)
         local frame = ctx.frame
+        -- Most passes change no size, and re-anchoring the window costs 0.4 ms (in-game
+        -- profile 2026-12-30).
+        if frame._sizedW == ctx.targetWidth and frame._sizedH == ctx.targetHeight then return end
+        frame._sizedW, frame._sizedH = ctx.targetWidth, ctx.targetHeight
         local preservedL, preservedT
         if frame.GetLeft and frame.GetTop then
             preservedL, preservedT = frame:GetLeft(), frame:GetTop()

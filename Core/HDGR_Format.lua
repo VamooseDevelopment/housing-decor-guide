@@ -27,6 +27,15 @@ function F.FriendlyDate(d)
     return tostring(d)
 end
 
+-- The same date in words, "9 March 2026", with the client's own month names.
+function F.LongDate(d)
+    local text = F.FriendlyDate(d)
+    local year, month, day = (text or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)")   -- exception(nullable): not every source dates its lists
+    local name = month and _G.CALENDAR_FULLDATE_MONTH_NAMES[tonumber(month)]
+    if not name then return text end   -- exception(boundary): a date written some other way shows as it came
+    return ("%d %s %s"):format(tonumber(day), name, year)
+end
+
 -- An icon inline in text, cropped as HDG crops its icon textures (ICON_CROP).
 local CROP_PX = {}
 for i, f in ipairs(HDG.Constants.ICON_CROP) do CROP_PX[i] = math.floor(f * 64 + 0.5) end
@@ -125,6 +134,14 @@ function F.FormatCost(amount, e)
     return n .. " (item #" .. tostring(e.itemID) .. ")"
 end
 
+-- The payment's picture alone, for a texture: its file, or its atlas; neither when nobody
+-- knows one. A picture in a line of words grows with the font, over what stands beside it.
+function F.CostIcon(e)
+    if e.currencyID == HDG.Constants.CURRENCY_GOLD then return nil, HDG.Constants.COIN_ART end
+    local info = not e.icon and e.currencyID and _currencyInfo(e.currencyID)
+    return e.icon or info and info.icon or nil   -- exception(nullable): untracked and unknown to the client
+end
+
 -- Display name for either identity. Items go through the resolver boundary
 -- (placeholder + async kick on a cold cache); a currency is nil when neither the
 -- curated table nor the client knows the ID.
@@ -145,23 +162,17 @@ function F.FormatGoldZero(copper)
     return F.FormatGold(copper)
 end
 
--- An amount nobody can price is "?", the Mogul and Goblin tables' mark for unknown,
--- never FormatGoldZero's "0 <coin>": a zero reads as a real price (owner ruling
--- 2026-10-31). nil = unknown; anything else formats as FormatGoldZero does.
-function F.FormatGoldOrUnknown(copper)
-    if copper == nil then return "?" end  -- exception(nullable): an unpriced sale, mat or total
-    return F.FormatGoldZero(copper)
-end
-
--- A profit or net, signed: "+<gold>" a gain, "-<gold>" a loss, "0 <coin>" break-even,
--- "?" when a price in it is unknown. Every profit and net cell paints through this:
--- FormatGoldZero shows anything below zero as 0, which hid losses (owner ruling
--- 2026-10-31, negative everywhere).
-function F.FormatGoldSigned(copper)
+-- An amount for a narrow column: "1,234g", "52s" or "7c", its largest coin alone, "-" in front
+-- of a loss, "?" when nothing says what it is worth. The letters are the client's own.
+local COPPER_PER_SILVER, COPPER_PER_GOLD = 100, 10000
+function F.ShortMoney(copper)
     if copper == nil then return "?" end  -- exception(nullable): an unpriced sale or mat
-    if copper < 0 then return "-" .. F.FormatGoldZero(-copper) end
-    if copper > 0 then return "+" .. F.FormatGoldZero(copper) end
-    return F.FormatGoldZero(0)
+    local sign, amount = copper < 0 and "-" or "", math.abs(copper)
+    if amount >= COPPER_PER_GOLD then
+        return sign .. BreakUpLargeNumbers(math.floor(amount / COPPER_PER_GOLD)) .. GOLD_AMOUNT_SYMBOL
+    end
+    if amount >= COPPER_PER_SILVER then return sign .. math.floor(amount / COPPER_PER_SILVER) .. SILVER_AMOUNT_SYMBOL end
+    return sign .. math.floor(amount) .. COPPER_AMOUNT_SYMBOL
 end
 
 -- Relative-time label from a PRE-COMPUTED elapsed-seconds value (impure subtraction stays at call site).
@@ -284,7 +295,7 @@ local LOG_LEVEL_COLOR = {
     debug   = { 0.53, 0.53, 0.53 },  -- muted gray (~text.dim)
     info    = { 0.31, 0.64, 0.95 },  -- accent blue
     warn    = { 0.95, 0.79, 0.30 },  -- amber
-    error   = { 0.85, 0.30, 0.55 },  -- magenta
+    error   = { 0.92, 0.38, 0.62 },  -- magenta
     success = { 0.00, 0.66, 0.59 },  -- teal
 }
 function F.LogColor(level)
@@ -343,6 +354,11 @@ function F.DayStart(now)
     local t = _G.date("*t", now)  -- exception(boundary): WoW's `date` global
     return now - ((t.hour * 60 + t.min) * 60 + t.sec)
 end
+
+-- The day as a number, one more each local midnight: for picking something a day at a time.
+-- Counted from midday, so an hour of daylight saving never lands on the day before.
+local DAY = 24 * 60 * 60
+function F.DayNumber(now) return math.floor((F.DayStart(now) + DAY / 2) / DAY) end
 
 -- A day before yesterday, short: "3 Dec" this year, "3 Dec 2025" before it. The
 -- Acquired line has to fit one line of the details card.

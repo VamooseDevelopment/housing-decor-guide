@@ -4,9 +4,15 @@
 HDG = HDG or {}
 
 local _toggleSetMember = HDG.StoreShared.ToggleSetMember
-local _acqToggleFilter = HDG.StoreShared.ToggleFilter
+local _toggleBool      = HDG.StoreShared.ToggleBool
+local CF = HDG.CraftFilters
+local C  = HDG.Constants
+
+-- The queue, and the one Clear queue can put back: a new recipe in an emptied queue drops it.
+local QUEUE_PATHS = { "account.craft.queue", "session.ui.recipes.undoQueue" }
 
 local function _queueRecipe(state, payload)
+    state.session.ui.recipes.undoQueue = nil
     local q   = state.account.craft.queue
     local qty = payload.qty or 1   -- exception(boundary): slash-command dispatcher may omit qty for default-1 add
     -- Coalesce into an existing row with the same recipeID so repeated
@@ -38,14 +44,14 @@ end
 
 HDG.Actions:Register{ name = "CRAFT_QUEUE_ADD",
     persists = true, combatUnsafe = false,
-    invalidates = { "account.craft.queue" },
+    invalidates = QUEUE_PATHS,
     reduce = _queueRecipe }
 
 -- One of each, in one step: a refresh per recipe would stall on a long selection.
 -- A decor's recipe goes by the decor's own itemID.
 HDG.Actions:Register{ name = "CRAFT_QUEUE_ADD_ALL",
     persists = true, combatUnsafe = false,
-    invalidates = { "account.craft.queue" },
+    invalidates = QUEUE_PATHS,
     reduce = function(state, payload)
         for _, itemID in ipairs(payload.itemIDs) do
             _queueRecipe(state, { recipeID = itemID, itemID = itemID })
@@ -64,9 +70,30 @@ HDG.Actions:Register{ name = "CRAFT_QUEUE_REMOVE",
 
 HDG.Actions:Register{ name = "CRAFT_QUEUE_CLEAR",
     persists = true, combatUnsafe = false,
-            invalidates = { "account.craft.queue" },
-    reduce = function(state, payload)
+    invalidates = QUEUE_PATHS,
+    reduce = function(state)
+        state.session.ui.recipes.undoQueue = state.account.craft.queue
         state.account.craft.queue = {}
+    end }
+
+HDG.Actions:Register{ name = "CRAFT_QUEUE_UNDO_CLEAR",
+    persists = true, combatUnsafe = false,
+    invalidates = QUEUE_PATHS,
+    reduce = function(state)
+        local r = state.session.ui.recipes
+        state.account.craft.queue, r.undoQueue = r.undoQueue, nil
+    end }
+
+HDG.Actions:Register{ name = "CRAFT_QUEUE_SET_COUNT",
+    persists = true, combatUnsafe = false,
+    invalidates = { "account.craft.queue" },
+    reduce = function(state, payload)
+        for _, row in ipairs(state.account.craft.queue) do
+            if row.recipeID == payload.recipeID then
+                row.requested, row.remaining = payload.count, payload.count
+                return
+            end
+        end
     end }
 
 HDG.Actions:Register{ name = "CRAFT_QUEUE_DECREMENT",
@@ -179,136 +206,159 @@ HDG.Actions:Register{ name = "RECIPE_HARVEST_PROGRESS",
         h.name   = payload.name or ""   -- exception(optional): phase-dependent payload
     end }
 
-HDG.Actions:Register{ name = "RECIPES_SET_SEARCH",
-    persists = false, combatUnsafe = false, noisy = true,
-    invalidates = { "session.ui.recipes.searchQuery" },
-    reduce = function(state, payload)
-        state.session.ui.recipes.searchQuery = payload.query
-    end }
+-- ===== The list and its filters ==============================================
 
-HDG.Actions:Register{ name = "RECIPES_SET_MATERIALS_DEPTH",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.recipes.materialsDepth" },
-    reduce = function(state, payload)
-        state.session.ui.recipes.materialsDepth = payload.value
-    end }
+HDG.Actions:Register{ name = "RECIPES_TOGGLE_FILTER",
+    persists = true, combatUnsafe = false,
+    invalidates = function(action) return { CF.PathOf((CF.Split(action.payload.tick))) } end,
+    reduce = function(state, payload) CF.Toggle(state, payload.tick) end }
 
-HDG.Actions:Register{ name = "RECIPES_TOGGLE_MATERIALS_GROUPING",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.recipes.materialsGrouping" },
-    reduce = function(state, payload)
-        local r = state.session.ui.recipes
-        r.materialsGrouping = (r.materialsGrouping == "byRecipe") and "totals" or "byRecipe"
-    end }
-
-HDG.Actions:Register{ name = "RECIPES_SELECT_RECIPE",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.recipes.selectedRecipeID", "session.ui.recipes.queueSelectedRecipeID",
-                    "session.ui.recipes.materialsRecipeID" },
-    reduce = function(state, payload)
-        state.session.ui.recipes.selectedRecipeID = payload.recipeID
-        -- Picking a recipe from the list resets queue scoping: the queue row
-        -- deselects + Materials returns to the full-queue aggregate. (Last
-        -- selection wins; recipe-list and queue selections are mutually exclusive.)
-        state.session.ui.recipes.queueSelectedRecipeID = nil
-        state.session.ui.recipes.materialsRecipeID = nil
-    end }
-
--- A recipe opened from another window: the list click's selection and focus, and
--- the materials list goes to this recipe alone even when the queue has rows (the
--- player came to see what IT needs). selectedRecipeID is named in invalidates so
--- the list reveals the row, a re-open of the same recipe included.
-HDG.Actions:Register{ name = "RECIPES_SHOW_RECIPE",
+HDG.Actions:Register{ name = "RECIPES_TOGGLE_CAN_CRAFT",
     persists = false, combatUnsafe = false,
-    invalidates = { "session.ui.recipes.selectedRecipeID", "session.ui.recipes.queueSelectedRecipeID",
-                    "session.ui.recipes.materialsRecipeID", "session.ui.recipes.focusedItemID" },
+    invalidates = { "session.ui.recipes.canCraft" },
+    reduce = function(state) _toggleBool(state.session.ui.recipes, "canCraft") end }
+
+local ALL_FILTER_PATHS = { CF.PATHS.prof, CF.PATHS.exp, "session.ui.recipes.ticks",
+                           "session.ui.recipes.canCraft", "session.ui.recipes.searchQuery" }
+local function _clearFilters(state)
+    local r = state.session.ui.recipes
+    CF.Clear(state)
+    r.canCraft, r.searchQuery = false, ""
+end
+
+HDG.Actions:Register{ name = "RECIPES_CLEAR_FILTERS",
+    persists = true, combatUnsafe = false,
+    invalidates = function(action)
+        return action.payload.menu and { CF.PathOf(action.payload.menu) } or ALL_FILTER_PATHS
+    end,
+    reduce = function(state, payload)
+        if payload.menu then return CF.Clear(state, payload.menu) end
+        _clearFilters(state)
+    end }
+
+HDG.Actions:Register{ name = "RECIPES_TOGGLE_GROUP",
+    persists = false, combatUnsafe = false, retainsScroll = true,   -- a fold is clicked mid-list
+    invalidates = { "session.ui.recipes.collapsed" },
+    reduce = function(state, payload)
+        _toggleSetMember(state.session.ui.recipes.collapsed, payload.key)
+    end }
+
+-- ===== The page ===============================================================
+
+-- A page opened afresh makes one, with its crafted parts shut.
+local PAGE_PATHS = { "session.ui.recipes.selectedRecipeID", "session.ui.recipes.makeCount", "session.ui.recipes.openParts" }
+local function _openPage(state, recipeID)
+    local r = state.session.ui.recipes
+    r.selectedRecipeID, r.makeCount, r.openParts = recipeID, 1, {}
+end
+
+local PAGE_UNFOLD_PATHS = { "session.ui.recipes.collapsed", unpack(PAGE_PATHS) }
+HDG.Actions:Register{ name = "RECIPES_SELECT_RECIPE",
+    persists = false, combatUnsafe = false,
+    -- The folds only when it opens one: a click on a row must leave its list's scroll alone.
+    invalidates = function(action) return action.payload.unfold and PAGE_UNFOLD_PATHS or PAGE_PATHS end,
+    reduce = function(state, payload)
+        if payload.unfold then state.session.ui.recipes.collapsed[payload.unfold] = nil end
+        _openPage(state, payload.recipeID)
+    end }
+
+-- A recipe opened from another window or from the queue's pictures: every recipe is listed when
+-- the filters hide this one, and its page shows.
+HDG.Actions:Register{ name = "RECIPES_SHOW_RECIPE",
+    persists = true, combatUnsafe = false,
+    invalidates = { "session.ui.recipes", CF.PATHS.prof, CF.PATHS.exp },
+    reduce = function(state, payload)
+        if payload.isHidden then _clearFilters(state) end
+        local r = state.session.ui.recipes
+        r.viewMode, r.collapsed = "all", {}
+        _openPage(state, payload.recipeID)
+    end }
+
+HDG.Actions:Register{ name = "RECIPES_PICK_QUEUED",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.recipes.queuePickID", "session.ui.recipes.openParts" },
     reduce = function(state, payload)
         local r = state.session.ui.recipes
-        r.selectedRecipeID      = payload.recipeID
-        r.focusedItemID         = payload.recipeID   -- recipeID == the crafted item's id
-        r.materialsRecipeID     = payload.recipeID
-        r.queueSelectedRecipeID = nil
+        r.queuePickID, r.openParts = payload.recipeID, {}
     end }
 
-HDG.Actions:Register{ name = "RECIPES_TOGGLE_QUEUE_SELECTION",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.recipes.queueSelectedRecipeID", "session.ui.recipes.materialsRecipeID" },
+HDG.Actions:Register{ name = "RECIPES_SET_MAKE_COUNT",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.recipes.makeCount" },
     reduce = function(state, payload)
-        -- Toggle: click-on-selected clears (so mats list returns to the
-        -- full-queue aggregate); click-on-other sets to that recipeID.
-        -- A queue click takes the materials list back from an opened recipe.
-        state.session.ui.recipes.materialsRecipeID = nil
-        local cur = state.session.ui.recipes.queueSelectedRecipeID
-        if cur == payload.recipeID then
-            state.session.ui.recipes.queueSelectedRecipeID = nil
-        else
-            state.session.ui.recipes.queueSelectedRecipeID = payload.recipeID
-        end
+        state.session.ui.recipes.makeCount = math.max(1, math.min(C.CRAFT_MAX, payload.count))
     end }
 
-HDG.Actions:Register{ name = "RECIPES_TOGGLE_PROFESSION",
-    persists = true,  combatUnsafe = false,
-            invalidates = { "account.ui.recipes.professionFilterByChar" },
+HDG.Actions:Register{ name = "RECIPES_TOGGLE_PART",
+    persists = false, combatUnsafe = false, retainsScroll = true,
+    invalidates = { "session.ui.recipes.openParts" },
+    reduce = function(state, payload) _toggleSetMember(state.session.ui.recipes.openParts, payload.path) end }
+
+HDG.Actions:Register{ name = "RECIPES_TOGGLE_BY_RECIPE",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.recipes.byRecipe" },
+    reduce = function(state) _toggleBool(state.session.ui.recipes, "byRecipe") end }
+
+HDG.Actions:Register{ name = "RECIPES_TOGGLE_BROKEN_DOWN",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.ui.recipes.brokenDown" },
+    reduce = function(state) _toggleBool(state.session.ui.recipes, "brokenDown") end }
+
+HDG.Actions:Register{ name = "RECIPES_TOGGLE_QUEUE_BOX",
+    persists = true, combatUnsafe = false,
+    invalidates = { "account.ui.recipes.queueFolded" },
+    reduce = function(state) _toggleBool(state.account.ui.recipes, "queueFolded") end }
+
+-- ===== At the bench (Modules/HDGR_CraftRunner) ===============================
+
+HDG.Actions:Register{ name = "CRAFT_BENCH_SET",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.craftRun.profession" },
+    reduce = function(state, payload) state.session.craftRun.profession = payload.profession end }
+
+HDG.Actions:Register{ name = "CRAFT_RUN_SET",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.craftRun.recipeID", "session.craftRun.done", "session.craftRun.total" },
     reduce = function(state, payload)
-        -- Per-character multi-select set toggle (persisted in account.ui, keyed by
-        -- charKey). payload.profession == "all" stores an empty set (-> show every
-        -- profession); == "mine" presets to THIS character's scanned professions;
-        -- otherwise flip that profession's membership.
-        local charKey = state.session.identity.charKey
-        local byChar  = state.account.ui.recipes.professionFilterByChar
-        local char    = state.account.characters[charKey]  -- exception(nullable): char record may not exist yet
-        local set     = byChar[charKey]
-        if not set then
-            -- First explicit choice for this char. Materialize the pristine default
-            -- (this char's professions) so a single-profession toggle builds on what
-            -- was actually shown -- UNLESS the click is "all" (which wants empty).
-            set = {}
-            if payload.profession ~= "all" and char then
-                for profName in pairs(HDG.Profession.NamesOf(char)) do set[profName] = true end
-            end
-            byChar[charKey] = set
-        end
-        if payload.profession == "all" then
-            wipe(set)
-        elseif payload.profession == "mine" then
-            wipe(set)
-            if char then
-                for profName in pairs(HDG.Profession.NamesOf(char)) do set[profName] = true end
-            end
-        else
-            _toggleSetMember(set, payload.profession)
-        end
+        local run = state.session.craftRun
+        run.recipeID, run.done, run.total = payload.recipeID, payload.done, payload.total
     end }
 
-HDG.Actions:Register{ name = "RECIPES_TOGGLE_EXPANSION",
-    persists = true,  combatUnsafe = false,
-            invalidates = { "account.ui.recipes.expansionFilter" },
-    reduce = function(state, payload)
-        -- Multi-select set toggle (persisted in account.ui). payload.expansion
-        -- == "all" clears the set (master "All Expansions" toggle -> show every
-        -- expansion); otherwise flip that expansion's membership. Empty = all.
-        _acqToggleFilter(state.account.ui.recipes.expansionFilter, payload.expansion)
-    end }
+-- ===== The Warehouse's list of materials =====================================
 
-HDG.Actions:Register{ name = "RECIPES_SET_LIST_FILTER",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.recipes.listFilter" },
-    reduce = function(state, payload)
-        state.session.ui.recipes.listFilter = payload.filter
-    end }
+local WF = HDG.WarehouseFilters
+local WAREHOUSE = "session.ui.warehouse."
 
-HDG.Actions:Register{ name = "RECIPES_SELECT_MATERIAL",
-    persists = false, combatUnsafe = false, 
-    invalidates = { "session.ui.warehouse.selectedMaterialID" },
-    reduce = function(state, payload)
-        state.session.ui.warehouse.selectedMaterialID = payload.itemID
-    end }
+-- Which half shows, whose lumber, whose page.
+HDG.Actions:Register{ name = "WAREHOUSE_SET",
+    persists = false, combatUnsafe = false, retainsScroll = true,
+    invalidates = function(action) return { WAREHOUSE .. action.payload.key } end,
+    reduce = function(state, payload) state.session.ui.warehouse[payload.key] = payload.value end }
 
-HDG.Actions:Register{ name = "RECIPES_SET_WH_MAT_SEARCH",
+HDG.Actions:Register{ name = "WAREHOUSE_TOGGLE",
+    persists = false, combatUnsafe = false,
+    invalidates = function(action) return { WAREHOUSE .. action.payload.key } end,
+    reduce = function(state, payload) _toggleBool(state.session.ui.warehouse, payload.key) end }
+
+HDG.Actions:Register{ name = "WAREHOUSE_TOGGLE_FILTER",
+    persists = false, combatUnsafe = false,
+    invalidates = { WAREHOUSE .. "ticks" },
+    reduce = function(state, payload) WF.Toggle(state, payload.tick) end }
+
+HDG.Actions:Register{ name = "WAREHOUSE_TOGGLE_SECTION",
+    persists = false, combatUnsafe = false, retainsScroll = true,
+    invalidates = { WAREHOUSE .. "collapsed" },
+    reduce = function(state, payload) _toggleBool(state.session.ui.warehouse.collapsed, payload.source) end }
+
+HDG.Actions:Register{ name = "WAREHOUSE_SET_SEARCH",
     persists = false, combatUnsafe = false, noisy = true,
-    invalidates = { "session.ui.warehouse.matSearch" },
-    reduce = function(state, payload)
-        state.session.ui.warehouse.matSearch = payload.query
+    invalidates = { WAREHOUSE .. "search" },
+    reduce = function(state, payload) state.session.ui.warehouse.search = payload.query end }
 
-    -- ===== Cross-feature observer dispatches =====================
+HDG.Actions:Register{ name = "WAREHOUSE_CLEAR_FILTERS",
+    persists = false, combatUnsafe = false,
+    invalidates = { WAREHOUSE .. "ticks", WAREHOUSE .. "search", WAREHOUSE .. "onHand", WAREHOUSE .. "queueNeeds" },
+    reduce = function(state)
+        local ui = state.session.ui.warehouse
+        ui.ticks, ui.search, ui.onHand, ui.queueNeeds = {}, "", false, false
     end }

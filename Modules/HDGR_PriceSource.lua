@@ -4,20 +4,19 @@
 -- browse scan / vendor-sell prices from HDGR_ReagentsDB.
 --
 -- Source priority (when state.account.config.preferredPriceAddon == nil):
---   1. TSM            (DBMinBuyout | DBMarket | DBRegionSaleAvg, per tsmPriceMode)
+--   1. TSM            (DBMinBuyout, the lowest buyout on the realm)
 --   2. Auctionator    (Auctionator.API.v1.GetAuctionPriceByItemID)
 --   3. Direct cache   (C_AuctionHouse browse scan into account.prices.directCache)
 --   4. Vendor         (HDGR_ReagentsDB "Vendor:N" entries)
 --
--- Pinned source ("TSM" / "Auctionator" / "Direct") is tried first; Vendor
--- is always the final fallback. We never silently return a Vendor floor
--- when the user explicitly wants AH.
+-- A pinned source ("TSM" / "Auctionator" / "Direct") is the only one tried before Vendor,
+-- the final fallback; pinned to an addon that is no longer there, prices go by the order above.
 --
 -- All cache mutations flow through Store actions (PRICES_DIRECT_SCAN_*);
 -- writes go via Dispatch -> reducer so persistence middleware marks the
 -- bucket dirty and SavedVariables write follows.
 
-HDG.Log:RegisterTags({ prices_scan = { user = false, level = "warn" } })
+HDG.Log:RegisterTags({ prices_scan = { user = true, level = "warn", duration = 6 } })
 
 HDG = HDG or {}
 HDG.PriceSource = HDG.PriceSource or {}
@@ -67,22 +66,25 @@ function P:IsAuctionatorAvailable()
        and _G.Auctionator.API.v1.GetAuctionPriceByItemID and true or false
 end
 
+-- The source the player picked, while it is still there; nil = Auto.
+function P:PinnedSource()
+    local picked = HDG.Store:GetState().account.config.preferredPriceAddon
+    if picked == "TSM" and not self:IsTSMAvailable() then return nil end
+    if picked == "Auctionator" and not self:IsAuctionatorAvailable() then return nil end
+    return picked
+end
+
 -- ===== Per-source price lookups ============================================
 
-local function getTSMPrice(itemID)
-    if not P:IsTSMAvailable() then return nil end
+-- One of TSM's own figures for an item. With Mock TSM on, a flat 100g for every key.
+local function getTSMByKey(itemID, key)
+    if not (itemID and P:IsTSMAvailable()) then return nil end
     if P:IsMockTSM() then return MOCK_TSM_COPPER end
-    local state = HDG.Store:GetState()
-    local mode  = state.account.config.tsmPriceMode
-    local key
-    if     mode == "market" then key = "DBMarket"
-    elseif mode == "region" then key = "DBRegionSaleAvg"
-    else                         key = "DBMinBuyout"
-    end
     local price = _G.TSM_API.GetCustomPriceValue(key, "i:" .. tostring(itemID))
     if type(price) == "number" and price > 0 then return price end
     return nil
 end
+local function getTSMPrice(itemID) return getTSMByKey(itemID, "DBMinBuyout") end
 
 local function getAuctionatorPrice(itemID)
     if not P:IsAuctionatorAvailable() then return nil end
@@ -104,10 +106,7 @@ end
 -- Returns: copper, source ("TSM" | "Auctionator" | "Direct" | "Vendor" | nil)
 function P:GetItemPrice(itemID, forceSource)
     if not itemID then return nil, nil end
-    local preferred = forceSource
-    if not preferred then
-        preferred = HDG.Store:GetState().account.config.preferredPriceAddon
-    end
+    local preferred = forceSource or self:PinnedSource()
 
     if     preferred == "TSM" then
         local p = getTSMPrice(itemID); if p then return p, "TSM" end
@@ -130,18 +129,7 @@ function P:GetItemPrice(itemID, forceSource)
     return nil, nil
 end
 
--- Direct accessors for each TSM mode -- bypasses the preferredPriceAddon
--- chain so the Goblin tab can show all 3 TSM-mode columns side by side
--- regardless of which mode the user picked for Profit calc. Honors the
--- mock toggle (returns a flat 100g for every key when Mock TSM is on).
-local function getTSMByKey(itemID, key)
-    if not (itemID and P:IsTSMAvailable()) then return nil end
-    if P:IsMockTSM() then return MOCK_TSM_COPPER end
-    local price = _G.TSM_API.GetCustomPriceValue(key, "i:" .. tostring(itemID))
-    if type(price) == "number" and price > 0 then return price end
-    return nil
-end
-
+-- TSM's figures on their own, for Goblin's six columns, whatever source the prices come from.
 function P:GetTSMMinBuyout(itemID)   return getTSMByKey(itemID, "DBMinBuyout")     end
 function P:GetTSMMarket(itemID)       return getTSMByKey(itemID, "DBMarket")        end
 function P:GetRegionSaleAvg(itemID)   return getTSMByKey(itemID, "DBRegionSaleAvg") end
@@ -162,6 +150,11 @@ end
 function P:GetRegionSoldPerDay(itemID)
     local v = getTSMByKey(itemID, "1000 * DBRegionSoldPerDay")
     return v and v / 1000 or nil
+end
+
+-- What a sale leaves once the Auction House has kept its part.
+function P:AfterCut(copper)
+    return copper - math.floor(copper * HDG.Constants.AH_CUT_PERCENT / 100)
 end
 
 -- Units currently listed on the AH for this item, from the live Direct browse scan
@@ -197,148 +190,102 @@ function P:RefreshAddonAvailability()
 end
 
 -- ===== Direct AH scan state machine ========================================
--- C_AuctionHouse browse-query pump. All cache writes flow through Store
--- actions; the module orchestrates the AH events.
+-- C_AuctionHouse browse-query pump: it asks for everything listed and keeps the price of what
+-- it was given. The Store gets the prices once the whole Auction House was read; a scan cut
+-- short leaves the last one's prices, and their date, as they were.
+
+local STALL_SECONDS = 60   -- this long without a page of results and the scan gives up
 
 local scanFrame
-local scan = {
-    active = false,
-    needed = {},      -- [itemID] = true; items we want prices for
-    found  = 0,
-    total  = 0,
-    timeoutTimer = nil,
-}
+local scan = { active = false }   -- while active: needed, prices, quantities, found, total, stallTimer
 
-function P:IsAHOpen()
-    return _G.AuctionHouseFrame and _G.AuctionHouseFrame:IsShown() and true or false
+function P:IsAHOpen() return HDG.Store:GetState().session.prices.isAHOpen end
+
+local function _dispatch(name, payload)
+    HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS[name], payload = payload })
 end
 
-local function processBatch(results)
-    if not scan.active or not results then return end
-    local batch, qtyBatch = {}, {}
-    local n = 0
-    for _, info in ipairs(results) do
-        local itemID = info.itemKey and info.itemKey.itemID
-        if itemID and scan.needed[itemID]
-           and info.totalQuantity and info.totalQuantity > 0 then
-            batch[itemID]    = info.minPrice
-            qtyBatch[itemID] = info.totalQuantity   -- units currently listed (#AH column)
-            n = n + 1
-        end
-    end
-    if n > 0 then
-        scan.found = scan.found + n
-        HDG.Store:Dispatch({
-            type    = HDG.Constants.ACTIONS.PRICES_DIRECT_SCAN_BATCH,
-            payload = { prices = batch, quantities = qtyBatch },
-        })
-        HDG.Store:Dispatch({
-            type    = HDG.Constants.ACTIONS.PRICES_DIRECT_SCAN_PROGRESS,
-            payload = { found = scan.found, total = scan.total },
-        })
-    end
-end
-
-local function finalizeScan()
-    if not scan.active then return end
+local function _endScan()
     scan.active = false
-    if scan.timeoutTimer then scan.timeoutTimer:Cancel() end
-    scan.timeoutTimer = nil
-    HDG.Store:Dispatch({
-        type    = HDG.Constants.ACTIONS.PRICES_DIRECT_SCAN_COMPLETED,
-        payload = { neededItems = scan.needed, now = _G.time and _G.time() or 0 },
-    })
-    scan.needed = {}
+    scan.stallTimer:Cancel()
+end
+local function _stopScan(messageKey)
+    _endScan()
+    _dispatch("PRICES_DIRECT_SCAN_STOPPED")
+    HDG.Log:Warn("prices_scan", HDG.Locale:Get(messageKey))
+end
+local function _finishScan()
+    _endScan()
+    for itemID in pairs(scan.needed) do
+        scan.prices[itemID]     = scan.prices[itemID] or 0       -- exception(nullable): none listed
+        scan.quantities[itemID] = scan.quantities[itemID] or 0   -- exception(nullable): none listed
+    end
+    _dispatch("PRICES_DIRECT_SCAN_COMPLETED", { prices = scan.prices, quantities = scan.quantities, now = _G.time() })
+    HDG.Log:Success("prices_scan", HDG.Locale:Get("GOB_SCAN_DONE"))
 end
 
-local function onScanEvent(_, event, ...)
+local function _watchForStall()
+    if scan.stallTimer then scan.stallTimer:Cancel() end   -- exception(nullable): the first scan of the session
+    scan.stallTimer = C_Timer.NewTimer(STALL_SECONDS, function() _stopScan("GOB_SCAN_STALLED") end)
+end
+
+-- One item can be several listings (its levels, its suffixes): the lowest price, all of them counted.
+local function _readListing(info)
+    local itemID = info.itemKey.itemID
+    if not scan.needed[itemID] or info.totalQuantity == 0 then return end
+    local lowest = scan.prices[itemID]
+    if not lowest then scan.found = scan.found + 1 end
+    scan.prices[itemID]     = lowest and math.min(lowest, info.minPrice) or info.minPrice
+    scan.quantities[itemID] = (scan.quantities[itemID] or 0) + info.totalQuantity   -- exception(nullable): its first listing
+end
+
+local function _readPage(results)
+    for _, info in ipairs(results) do _readListing(info) end
+    _dispatch("PRICES_DIRECT_SCAN_PROGRESS", { found = scan.found })
+    if C_AuctionHouse.HasFullBrowseResults() then return _finishScan() end
+    _watchForStall()
+    C_AuctionHouse.RequestMoreBrowseResults()
+end
+
+local function _forgetRead() scan.found, scan.prices, scan.quantities = 0, {}, {} end
+
+-- "Added" hands over the new page; "updated" means the whole list, from its top.
+local function _onScanEvent(_, event, added)
     if not scan.active then return end
-    local CA = _G.C_AuctionHouse
-    if not CA then return end
-    if event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" then
-        processBatch(CA.GetBrowseResults())
-        if CA.HasFullBrowseResults and CA.HasFullBrowseResults() then  -- exception(boundary): Auctionator optional dependency
-            finalizeScan()
-        elseif CA.RequestMoreBrowseResults then  -- exception(boundary): RequestMoreBrowseResults is a C_AuctionHouse API that may be absent in some client builds
-            CA.RequestMoreBrowseResults()
-        end
-    elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
-        local added = ...
-        processBatch(added)
-        if CA.HasFullBrowseResults and CA.HasFullBrowseResults() then  -- exception(boundary): Auctionator optional dependency
-            finalizeScan()
-        elseif CA.RequestMoreBrowseResults then  -- exception(boundary): RequestMoreBrowseResults is a C_AuctionHouse API that may be absent in some client builds
-            CA.RequestMoreBrowseResults()
-        end
-    elseif event == "AUCTION_HOUSE_CLOSED" then
-        scan.active = false
-        if scan.timeoutTimer then scan.timeoutTimer:Cancel(); scan.timeoutTimer = nil end
-        scan.needed = {}
-        HDG.Store:Dispatch({
-            type    = HDG.Constants.ACTIONS.PRICES_DIRECT_SCAN_COMPLETED,
-            payload = { neededItems = {}, now = _G.time and _G.time() or 0 },
-        })
+    if event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then return _readPage(added) end
+    _forgetRead()
+    _readPage(C_AuctionHouse.GetBrowseResults())
+end
+
+local function _beginScan(itemIDs)
+    scan.active, scan.total, scan.needed = true, 0, {}
+    _forgetRead()
+    for _, itemID in ipairs(itemIDs) do
+        if not scan.needed[itemID] then scan.needed[itemID], scan.total = true, scan.total + 1 end
     end
 end
 
--- StartDirectScan(itemIDs, force) -- AH must be open.
--- Prices stream in via PRICES_DIRECT_SCAN_BATCH; PRICES_DIRECT_SCAN_COMPLETED
--- finalizes (zeroes unfound items, records cacheTime).
--- force = true scans EVERY id regardless of cache state. Without it, a
--- completed scan makes every id non-nil (COMPLETED zeroes the unfound ones),
--- so the needed-filter goes to 0 and "Refresh from AH" was a forever no-op
--- against a full cache -- the explicit refresh button must force.
--- Returns: true if started (or already scanning), false if AH not open.
-function P:StartDirectScan(itemIDs, force)
+-- Reads the Auction House for the prices of `itemIDs`. False when it is not open; one scan at
+-- a time, so a second ask while one runs is the first's.
+function P:StartDirectScan(itemIDs)
     if not self:IsAHOpen() then return false end
-    if not _G.C_AuctionHouse or not _G.C_AuctionHouse.SendBrowseQuery then return false end
-    if scan.active then return true end   -- one browse query at a time; the label already shows progress
-
+    if scan.active then return true end
     if not scanFrame then
-        scanFrame = _G.CreateFrame("Frame")
+        scanFrame = CreateFrame("Frame")
         scanFrame:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
         scanFrame:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
-        scanFrame:RegisterEvent("AUCTION_HOUSE_CLOSED")
-        scanFrame:SetScript("OnEvent", onScanEvent)
+        scanFrame:SetScript("OnEvent", _onScanEvent)
     end
-
-    local cache = HDG.Store:GetState().account.prices.directCache
-
-    -- Skip already-cached items (0 = "scanned but unlisted"; don't re-scan)
-    -- unless forced -- PRICES_DIRECT_SCAN_STARTED wipes the cache anyway
-    -- (replace-on-scan), so a forced scan is a fresh snapshot end to end.
-    local needed, n = {}, 0
-    for _, id in ipairs(itemIDs or {}) do
-        if force or cache[id] == nil then needed[id] = true; n = n + 1 end
-    end
-    if n == 0 then return true end
-
-    scan.active = true
-    scan.needed = needed
-    scan.found  = 0
-    scan.total  = n
-    HDG.Store:Dispatch({
-        type    = HDG.Constants.ACTIONS.PRICES_DIRECT_SCAN_STARTED,
-        payload = { total = n },
-    })
-
-    -- Safety timeout (60s for a full browse scan). Fires = the AH browse
-    -- stalled; say so -- "prices never load" reports were undiagnosable.
-    scan.timeoutTimer = C_Timer.NewTimer(60, function()
-        if scan.active then
-            HDG.Log:Warn("prices_scan", ("Auction browse scan stalled -- gave up after 60s (%d/%d items priced); prices may be incomplete")
-                :format(scan.found or 0, scan.total or 0))
-            finalizeScan()
-        end
-    end)
-
-    _G.C_AuctionHouse.SendBrowseQuery({
-        searchString     = "",
-        sorts            = {},
-        filters          = {},
-        itemClassFilters = {},
-    })
+    _beginScan(itemIDs)
+    _dispatch("PRICES_DIRECT_SCAN_STARTED", { total = scan.total })
+    _watchForStall()
+    C_AuctionHouse.SendBrowseQuery({ searchString = "", sorts = {}, filters = {}, itemClassFilters = {} })
     return true
+end
+
+function P:OnAuctionHouse(isOpen)
+    if self:IsAHOpen() ~= isOpen then _dispatch("PRICES_AUCTION_HOUSE_CHANGED", { isOpen = isOpen }) end   -- the game says closed twice
+    if not isOpen and scan.active then _stopScan("GOB_SCAN_CLOSED") end
 end
 
 -- ===== Owned auctions ======================================================
@@ -374,14 +321,17 @@ HDG.Modules:Declare({
     dependencies = {},
     blizzardEvents = {
         -- BROWSE events are consumed by the scan machine's own frame (registered
-        -- lazily in StartDirectScan). Only owned-auctions events here.
+        -- lazily in StartDirectScan). Here: whether it is open, and what is yours in it.
         -- No requiresMainWindow -- cache helps Goblin tab on next open.
-        AUCTION_HOUSE_SHOW    = { handler = "OnAHOpened"   },
+        AUCTION_HOUSE_SHOW     = { handler = "OnAHOpened"   },
+        AUCTION_HOUSE_CLOSED   = { handler = "OnAHClosed"   },
         OWNED_AUCTIONS_UPDATED = { handler = "OnOwnedUpdated" },
     },
-    OnAHOpened = function(self)
+    OnAHOpened = function()
+        P:OnAuctionHouse(true)
         P:QueryOwnedAuctions()
     end,
+    OnAHClosed = function() P:OnAuctionHouse(false) end,
     OnOwnedUpdated = function(self)
         P:ProcessOwnedAuctions()
     end,

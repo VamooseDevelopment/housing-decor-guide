@@ -15,7 +15,7 @@
 --   HDGR_DecorDB               -> Recipes:Get / GetAll  (recipe-backed subset)
 --   HDGR_RecipeSourceAugment   -> RecipeSources:Get / GetAll / GetByNpcID / VendorCounts
 --   HDGR_DecorQuestIndex       -> DecorQuests:Line / StepMap / StepStart / ChainOf / SoloStep /
---                                 SoloStart / Gate / Title / Repeat / Build / Campaigns / ChapterOf / ChaptersFor
+--                                 SoloStart / Gate / Title / Repeat / Build / ChapterOf / ChaptersFor
 --                                 (packed lines; decoded on read)
 --   HDGR_ProfessionsDB         -> Professions:VisitAll  (packed; decoded on read)
 --   HDGR_ProfessionQualityGroups -> Professions:GetQualityVariants
@@ -365,7 +365,7 @@ S.DecorQuests = S.DecorQuests or {}
 
 local _lines, _linesSource
 local _tokens, _tokensSource      -- [lineID] = { step token, ... }, cached weakly as the lines are
-local _soloMap, _soloMapH, _soloGate, _soloSource   -- [questID] = uiMapID / Horde uiMapID / gate code, read off the solo string
+local _solo, _soloSource          -- [questID] = its token in the solo string
 local _gates = {}                 -- [code] = parsed gate; 41 codes ship, kept for the session
 
 -- One step token -> questID, uiMapID (0 = none), gate code ("" = anyone), the Horde
@@ -443,19 +443,23 @@ function S.DecorQuests:ChainOf(questID, side)
     return c.A or c.H
 end
 
+-- A decor quest's token in the solo string, or nil for one in no line the index ships.
+local function _soloToken(questID)
+    local db = _table("HDGR_DecorQuestIndex")
+    if _soloSource ~= db then
+        _solo, _soloSource = {}, db
+        for token in db.solo:gmatch("%S+") do _solo[tonumber(token:match("^%d+"))] = token end
+    end
+    return _solo[questID]
+end
+
 -- A decor quest in no line -> uiMapID for a character on side (0 = none), gate code;
 -- nil when not solo.
 function S.DecorQuests:SoloStep(questID, side)
-    local db = _table("HDGR_DecorQuestIndex")
-    if _soloSource ~= db then
-        _soloMap, _soloMapH, _soloGate, _soloSource = {}, {}, {}, db
-        for token in db.solo:gmatch("%S+") do
-            local q, map, gate, mapH = _decodeStep(token)
-            _soloMap[q], _soloMapH[q], _soloGate[q] = map, mapH, gate
-        end
-    end
-    local mapH = side == "H" and _soloMapH[questID]   -- exception(nullable): few solo quests carry a Horde spot
-    return mapH or _soloMap[questID], _soloGate[questID]   -- nil, nil: chained and unindexed decor quests are not solo
+    local token = _soloToken(questID)
+    if not token then return nil end   -- exception(nullable): chained and unindexed decor quests are not solo
+    local _, map, gate, mapH = _decodeStep(token)
+    return side == "H" and mapH or map, gate   -- exception(nullable): few solo quests carry a Horde spot
 end
 
 -- ----- Where a step starts (waypoints, the giver line) -----
@@ -568,14 +572,6 @@ function S.DecorQuests:StepEnd(lineID, i, side)
     return _decodeEnd(_tokenAt(lineID, i), side)
 end
 
--- A decor quest's token in the solo string, or nil for one in no line the index ships.
-local function _soloToken(questID)
-    for token in _table("HDGR_DecorQuestIndex").solo:gmatch("%S+") do
-        if tonumber(token:match("^%d+")) == questID then return token end
-    end
-    return nil
-end
-
 -- A decor quest in no line, the same way; nil for a catalog quest the index does not ship.
 function S.DecorQuests:SoloStart(questID, side)
     local token = _soloToken(questID)
@@ -678,12 +674,8 @@ function S.DecorQuests:Build()
     return _table("HDGR_DecorQuestIndex").build
 end
 
--- The campaign cards (Garrison Campaign): { { id, name, order, chapters } }, each chapter
--- one line per faction ({ A = { lineID, name, giverNpcID }, H = ... }).
-function S.DecorQuests:Campaigns()
-    return _table("HDGR_DecorQuestIndex").campaigns
-end
-
+-- A campaign: { id, name, order, chapters }, each chapter one line per faction
+-- ({ A = { lineID, name, giverNpcID }, H = ... }).
 local _chapterAt, _chapterSource   -- [lineID] = { campaign, index, side }, every chapter line of either faction
 
 local function _indexCampaign(c, at)
@@ -723,7 +715,8 @@ S.Professions = S.Professions or {}
 
 -- Each recipe ships as one string (build_pruned_professions.lua; as tables they
 -- held 1.7 MB from login, memory plan 2026-10-19 S2):
---   name^recipeID^categoryName^outputQtyMin^slot~slot~...
+--   name^recipeID^categoryName^profession^outputQtyMin^slot~slot~...
+--   (profession: a crafted part's; a decor recipe's is HDGR_DecorDB's)
 --   slot = kind,qty,itemID[,name]     kind: b = basic, f = finishing, m = modifying
 -- The key is the itemID; an absent field is empty. Decoded records are cached
 -- weakly: the craft graph holds the ones in use, and the rest go back to the
@@ -738,13 +731,14 @@ local function _decodeSlot(text)
 end
 
 local function _decodeRecord(itemID, packed)
-    local name, recipeID, categoryName, outputQtyMin, slotText =
-        packed:match("^([^^]*)%^(%d+)%^([^^]*)%^(%d*)%^(.*)$")
+    local name, recipeID, categoryName, profession, outputQtyMin, slotText =
+        packed:match("^([^^]*)%^(%d+)%^([^^]*)%^([^^]*)%^(%d*)%^(.*)$")
     assert(name, "HDG.StaticData: malformed HDGR_ProfessionsDB record " .. tostring(itemID))
     local slots = {}
     for text in slotText:gmatch("[^~]+") do slots[#slots + 1] = _decodeSlot(text) end
     return { name = name, recipeID = tonumber(recipeID), itemID = itemID,
              categoryName = categoryName ~= "" and categoryName or nil,
+             profession = profession ~= "" and profession or nil,
              outputQtyMin = tonumber(outputQtyMin), slots = slots }
 end
 
@@ -784,7 +778,7 @@ end
 function S.Professions:GetHeader(itemID)
     local packed = _table("HDGR_ProfessionsDB")[itemID]  -- exception(nullable): a captured recipe the seed does not ship
     if not packed then return nil end
-    local name, categoryName, outputQtyMin = packed:match("^([^^]*)%^%d+%^([^^]*)%^(%d*)%^")
+    local name, categoryName, outputQtyMin = packed:match("^([^^]*)%^%d+%^([^^]*)%^[^^]*%^(%d*)%^")
     assert(name, "HDG.StaticData: malformed HDGR_ProfessionsDB record " .. tostring(itemID))
     return name, categoryName ~= "" and categoryName or nil, tonumber(outputQtyMin)
 end
@@ -910,6 +904,12 @@ S.Styles = S.Styles or {}
 
 function S.Styles:GetDefinitions()
     return _table("HDGR_StyleDefinitions")
+end
+
+-- { picture file, left, right, top, bottom } for a decor on a style's card or with a recipe. nil
+-- for any other, and for the few whose picture is locked: a miss is a valid answer.
+function S.Styles:GetCover(itemID)
+    return _table("HDGR_StyleCovers")[itemID]
 end
 
 -- ============================================================================

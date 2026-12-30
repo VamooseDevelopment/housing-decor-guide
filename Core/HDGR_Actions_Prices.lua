@@ -3,67 +3,43 @@
 
 HDG = HDG or {}
 
+-- A scan keeps what it reads to itself (HDG.PriceSource) until it is whole: the prices of the
+-- last one stand while it runs, and when it is cut short.
+
+HDG.Actions:Register{ name = "PRICES_AUCTION_HOUSE_CHANGED",
+    persists = false, combatUnsafe = false,
+    invalidates = { "session.prices.isAHOpen" },
+    reduce = function(state, payload) state.session.prices.isAHOpen = payload.isOpen end }
+
+local SCAN_PATHS = { "session.prices.scanning", "session.prices.scanFound", "session.prices.scanTotal" }
+local function _setScan(state, isRunning, total)
+    local s = state.session.prices
+    s.scanning, s.scanFound, s.scanTotal = isRunning, 0, total
+end
+
 HDG.Actions:Register{ name = "PRICES_DIRECT_SCAN_STARTED",
-    persists = true, combatUnsafe = false,
-            invalidates = { "session.prices.scanning", "session.prices.scanTotal",
-                            "session.prices.scanFound",
-                            "account.prices.directCache", "account.prices.directQtyCache",
-                            "account.prices.directCacheTime" },
-    reduce = function(state, payload)
-        -- Replace-on-scan: wipe the previous cache so each scan is a fresh snapshot.
-        -- B-side: the account.prices path invalidation IS the consumer signal
-        -- (price selectors read account.prices; tick bump dissolved 2026-06-11).
-        state.account.prices.directCache = {}
-        state.account.prices.directQtyCache = {}
-        state.account.prices.directCacheTime = nil
-        local s = state.session.prices
-        s.scanning  = true
-        s.scanFound = 0
-        s.scanTotal = payload.total
-    end }
+    persists = false, combatUnsafe = false, invalidates = SCAN_PATHS,
+    reduce = function(state, payload) _setScan(state, true, payload.total) end }
 
 HDG.Actions:Register{ name = "PRICES_DIRECT_SCAN_PROGRESS",
-    persists = false, combatUnsafe = false, 
+    persists = false, combatUnsafe = false,
     invalidates = { "session.prices.scanFound" },
-    reduce = function(state, payload)
-        local s = state.session.prices
-        s.scanFound = payload.found or s.scanFound
-        s.scanTotal = payload.total or s.scanTotal
-    end }
+    reduce = function(state, payload) state.session.prices.scanFound = payload.found end }
 
-HDG.Actions:Register{ name = "PRICES_DIRECT_SCAN_BATCH",
-    persists = true,  combatUnsafe = false,
-            invalidates = { "account.prices.directCache", "account.prices.directQtyCache" },
-    reduce = function(state, payload)
-        local cache = state.account.prices.directCache
-        for itemID, copper in pairs(payload.prices) do
-            cache[itemID] = copper
-        end
-        local qty = state.account.prices.directQtyCache
-        for itemID, n in pairs(payload.quantities or {}) do
-            qty[itemID] = n
-        end
-    end }
+HDG.Actions:Register{ name = "PRICES_DIRECT_SCAN_STOPPED",
+    persists = false, combatUnsafe = false, invalidates = SCAN_PATHS,
+    reduce = function(state) _setScan(state, false, 0) end }
 
+-- `prices` and `quantities` hold every item asked for: 0 = none listed.
 HDG.Actions:Register{ name = "PRICES_DIRECT_SCAN_COMPLETED",
     persists = true,  combatUnsafe = false,
-            invalidates = { "account.prices.directCache", "account.prices.directQtyCache",
-                            "account.prices.directCacheTime",
-                            "session.prices.scanning", "session.prices.scanFound", "session.prices.scanTotal" },
+    invalidates = { "account.prices.directCache", "account.prices.directQtyCache", "account.prices.directCacheTime",
+                    unpack(SCAN_PATHS) },
     reduce = function(state, payload)
-        local cache = state.account.prices.directCache
-        local qty   = state.account.prices.directQtyCache
-        -- Zero out items we wanted but never saw -- prevents re-scan
-        -- attempts every session for items that simply aren't on the AH.
-        for itemID in pairs(payload.neededItems) do
-            if cache[itemID] == nil then cache[itemID] = 0 end
-            if qty[itemID]   == nil then qty[itemID]   = 0 end
-        end
-        state.account.prices.directCacheTime = payload.now
-        local s = state.session.prices
-        s.scanning = false
-        s.scanFound = 0
-        s.scanTotal = 0
+        local prices = state.account.prices
+        prices.directCache, prices.directQtyCache = payload.prices, payload.quantities
+        prices.directCacheTime = payload.now
+        _setScan(state, false, 0)
     end }
 
 HDG.Actions:Register{ name = "PRICES_OWNED_AUCTIONS_UPDATED",
@@ -71,6 +47,4 @@ HDG.Actions:Register{ name = "PRICES_OWNED_AUCTIONS_UPDATED",
             invalidates = { "account.prices.ownedAuctions" },
     reduce = function(state, payload)
         state.account.prices.ownedAuctions = payload.auctions
-
-    -- ===== Styles ==================================================
     end }

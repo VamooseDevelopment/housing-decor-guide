@@ -163,7 +163,6 @@ HDGR_VendorAugment = {
     [143244] = { name = "Victor Esquivias", zone = "Boralus", mapID = 1161, x = 71.4, y = 15.4, faction = "A", exp = "Battle for Azeroth" },
     [143325] = { name = "Jeni", zone = "Vol'dun", mapID = 864, x = 56.4, y = 50.4, faction = "N", exp = "Battle for Azeroth" },
     [144129] = { name = "Plugger Spazzring", zone = "Searing Gorge", mapID = 32, x = 34.8, y = 83.5, faction = "N", exp = "Classic", note = "Dark Iron Dwarf Mole Machine to Shadowforge City, then up the ramp to the bar" },
-    [145695] = { name = "\"Bad Luck\" Symmes", zone = "Brawl'gar Arena", mapID = 503, x = 51.4, y = 27.4, faction = "H", exp = "Mists of Pandaria" },
     [148923] = { name = "Captain Zen'taga", zone = "Dazar'alor", mapID = 1165, x = 44.5, y = 94.4, faction = "H", exp = "Battle for Azeroth" },
     [148924] = { name = "Provisioner Mukra", zone = "Dazar'alor", mapID = 1165, x = 51.2, y = 95.1, faction = "H", exp = "Battle for Azeroth" },
     [150359] = { name = "Pascal-K1N6", zone = "Mechagon", mapID = 1462, x = 71.2, y = 32.7, faction = "N", exp = "Battle for Azeroth", note = "Junkyard Tinkering crafts -- interact with Pascal-K1N6 to craft" },

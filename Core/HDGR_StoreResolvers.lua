@@ -63,7 +63,12 @@ HDG.Resolver:Register{ name = "rep", facade = "RepObserver",
           noisy = true },  -- UPDATE_FACTION fires in bursts (debounced, but still chatty)
     } }
 
--- Requirements answers through the three facades above, so its callers read what they do.
+-- What the player holds of what a price asks for. HDG.Wallet reads the live money, currency
+-- and item counts.
+HDG.Resolver:Register{ name = "wallet", facade = "Wallet",
+    actions = { { name = "WALLET_CHANGED", noisy = true } } }
+
+-- Requirements answers through the quest, achievement and reputation facades above, so its callers read what they do.
 -- questLog too: a quest's flag can land after its turn-in, and leaving the log asks again.
 HDG.Resolver:RegisterFacadeReads{
     facade   = { { module = "Requirements", method = "State" },
@@ -95,7 +100,11 @@ HDG.Resolver:Register{ name = "catalog", facade = "HousingCatalogObserver",
         { name = "DECOR_CATALOG_READY",                   bump = false },
         -- retainsScroll: a per-row patch re-pushes every grid reading the tick;
         -- resetting them to the top loses the player's place mid-placement.
-        { name = "COLLECTION_CATALOG_ROW_ADDED",          bump = false, retainsScroll = true },
+        -- itemCount: what a selector reads that asks which decor there are and nothing of
+        -- how many are owned, so a count (below) doesn't rebuild it.
+        { name = "COLLECTION_CATALOG_ROW_ADDED",          bump = false, retainsScroll = true,
+          invalidates = { "session.catalog.itemCount" },
+          reduce = function(state) state.session.catalog.itemCount = state.session.catalog.itemCount + 1 end },
         { name = "COLLECTION_CATALOG_ROW_COUNTS_UPDATED", bump = false, retainsScroll = true },
         { name = "CATALOG_LOAD_COMPLETED",
           invalidates = { "session.catalog", "session.catalog.refreshPending" },

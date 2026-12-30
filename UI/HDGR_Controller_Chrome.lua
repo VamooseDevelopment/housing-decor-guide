@@ -9,8 +9,7 @@ HDG.ChromeController = HDG.ChromeController or {}
 
 local ChromeController = HDG.ChromeController
 
--- Essence of Lumber badge: account-wide count painted onto the glyph, greyed
--- when none owned. The count FontString is created once, lazily, on the glyph;
+-- Essence of Lumber: greyed when none owned. The count beside it is its own label, and
 -- the per-alt breakdown lives in the EssenceBadge tooltip recipe. Refresh
 -- only fires while the main window paints, so the glyph is always present here.
 local function _paintEssence(rootFrame, state)
@@ -24,12 +23,8 @@ local function _paintEssence(rootFrame, state)
         local tex = btn:GetNormalTexture()
         tex:SetTexCoord(unpack(HDG.Constants.ICON_CROP))
         HDG.UI.CircleMask(tex)
-        local badge = HDG.UI:Label(btn, "", "caption", "RIGHT", { role = "Text" })
-        badge:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 2, -1)
-        btn._essenceBadge = badge
         btn._essenceReady = true
     end
-    btn._essenceBadge:SetText(sel.owned and tostring(sel.total) or "")
     btn:GetNormalTexture():SetDesaturated(not sel.owned)
 end
 
@@ -57,7 +52,7 @@ function ChromeController:Wire(rootFrame)
 end
 
 function ChromeController:Refresh(rootFrame, ctx)
-    -- The essence badge is imperative (count + desaturation). Tab/view
+    -- The essence icon's grey is imperative. Tab/view
     -- navigation state lives in NavController (sidebar), not here.
     _paintEssence(rootFrame, ctx.state)
 end

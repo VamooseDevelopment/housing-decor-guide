@@ -33,12 +33,6 @@ HDG.Theme.BACKDROP_FLAT = {
     insets = { left = 0, right = 0, top = 0, bottom = 0 },
 }
 
--- Borderless flat fill: no edge, so the sidebar nav doesn't double-border the window.
-HDG.Theme.BACKDROP_NOEDGE = {
-    bgFile = "Interface\\Buttons\\WHITE8x8",
-    insets = { left = 0, right = 0, top = 0, bottom = 0 },
-}
-
 -- Path resolution helpers ---------------------------------------------------
 
 local function _walkPath(root, path)
@@ -232,7 +226,7 @@ end
 
 -- :ColorCode(path) -> "|cFFrrggbb" for inline SetText use.
 -- Validates the namespace is owned by Theme (not Palette) per ADR-023.
--- All 12 top-level scheme color families (HDGR_SchemeConstants). Kept in sync
+-- All 15 top-level scheme color families (HDGR_SchemeConstants). Kept in sync
 -- with that file; Palette.OWNED_NAMESPACES (expansion/faction/source) is disjoint.
 HDG.Theme.OWNED_COLOR_NAMESPACES = {
     surface  = true,
@@ -247,6 +241,9 @@ HDG.Theme.OWNED_COLOR_NAMESPACES = {
     chip     = true,
     pin      = true,
     region   = true,
+    nav      = true,
+    bar      = true,
+    ondark   = true,
 }
 
 local function _checkThemeNamespace(path)
@@ -314,38 +311,28 @@ end
 -- worst (test audit B8, 2026-10-31).
 -- Memoised per scheme table.
 -- A GameTooltip stays dark whatever the scheme: tooltips use Format.ClassName as is.
-local LIGHT_CLASS_FLOOR = 4.5
 -- A ground is a surface at 95% alpha or more: the canvas paints at 95%, and a 5% blend
 -- can't lift a name off it. The translucent ones (hover, selected, overlay, divider)
 -- are tints and lines laid over a ground that is already counted.
 local OPAQUE_GROUND_ALPHA = 0.95
 local _lightClassHex = setmetatable({}, { __mode = "k" })   -- [scheme] = { [classFile] = "ffRRGGBB" }
 
-local function _linear(c)
-    if c <= 0.03928 then return c / 12.92 end
-    return ((c + 0.055) / 1.055) ^ 2.4
+-- "ffRRGGBB" darkened until it reads on ground: HDGR_ColorMath's rule.
+local function _hexColor(hex)
+    return { r = tonumber(hex:sub(3, 4), 16) / 255, g = tonumber(hex:sub(5, 6), 16) / 255, b = tonumber(hex:sub(7, 8), 16) / 255 }
 end
-local function _luminance(r, g, b) return 0.2126 * _linear(r) + 0.7152 * _linear(g) + 0.0722 * _linear(b) end
-
--- "ffRRGGBB" darkened step by step until its contrast with ground reaches the floor.
+local function _colorHex(c)
+    return ("ff%02x%02x%02x"):format(math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5))
+end
 local function _darkenToFloor(hex, ground)
-    local r, g, b = tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255, tonumber(hex:sub(7, 8), 16) / 255
-    local floorLum = _luminance(ground.r, ground.g, ground.b)
-    for _ = 1, 60 do
-        local lum = _luminance(r, g, b)
-        if (math.max(lum, floorLum) + 0.05) / (math.min(lum, floorLum) + 0.05) >= LIGHT_CLASS_FLOOR then break end
-        r, g, b = r * 0.96, g * 0.96, b * 0.96
-    end
-    -- Truncated, not rounded: a channel rounded up lightens the name, and a colour
-    -- that just cleared the floor drops under it (Solarized Light Shaman, 4.49:1).
-    return ("ff%02x%02x%02x"):format(math.floor(r * 255), math.floor(g * 255), math.floor(b * 255))
+    return _colorHex(HDGR_ColorMath.Darken(_hexColor(hex), ground, HDGR_ColorMath.WORD))
 end
 
 -- The scheme's darkest opaque surface: the ground a darkened name must clear.
 local function _darkestGround(scheme)
     local darkest, darkestLum
     for _, ground in pairs(scheme.surface) do
-        local lum = _luminance(ground.r, ground.g, ground.b)
+        local lum = HDGR_ColorMath.Luminance(ground)
         if ground.a >= OPAQUE_GROUND_ALPHA and (not darkestLum or lum < darkestLum) then
             darkest, darkestLum = ground, lum
         end
@@ -354,13 +341,48 @@ local function _darkestGround(scheme)
 end
 
 function HDG.Theme:ClassName(name, classFile)
-    local scheme = self.currentScheme
+    local scheme = self:GetScheme()
     local base = HDG.Constants.CLASS_COLORS[classFile]   -- exception(nullable): legacy roster records predate classFile capture
     if not (scheme.isLight and base) then return HDG.Format.ClassName(name, classFile) end
     _lightClassHex[scheme] = _lightClassHex[scheme] or {}   -- exception(nullable): first class name painted under this scheme
     local perScheme = _lightClassHex[scheme]
     perScheme[classFile] = perScheme[classFile] or _darkenToFloor(base, _darkestGround(scheme))   -- exception(nullable): first paint of this class
     return "|c" .. perScheme[classFile] .. name .. "|r"
+end
+
+-- ===== The game's own colours as words on a panel ===========================
+-- An expansion's, a source's and a faction's colour are the same in every theme and tuned for
+-- a dark ground, so on a light one the word is darkened as a class name is. Bars and squares
+-- of the colour keep it as it is, and so do words on a dark ground (HDG.Expansion,
+-- HDG.Format.SourceChip).
+local _wordColors = setmetatable({}, { __mode = "k" })   -- [scheme] = { [colour table] = the word's }
+
+function HDG.Theme:WordColor(c)
+    local scheme = self:GetScheme()
+    if not scheme.isLight then return c end
+    _wordColors[scheme] = _wordColors[scheme] or {}   -- exception(nullable): first such word under this scheme
+    local words = _wordColors[scheme]
+    words[c] = words[c] or HDGR_ColorMath.Darken(c, _darkestGround(scheme), HDGR_ColorMath.WORD)   -- exception(nullable): first paint of this colour
+    return words[c]
+end
+
+local function _code(c) return "|c" .. _colorHex(c) end
+
+-- "|cffRRGGBB" of an expansion's name, under any of its names; nil for one HDG does not know.
+function HDG.Theme:ExpansionCode(name)
+    local full = HDG.Expansion.GetFull(name)
+    return full and _code(self:WordColor(HDG.Palette:GetColor("expansion." .. full))) or nil   -- exception(nullable): not an expansion
+end
+
+-- Format.SourceChip on a panel. `dimmed`: a step it takes is still to do.
+local DIMMED = 0.4
+function HDG.Theme:SourceChip(key, dimmed, label)
+    local scheme = self:GetScheme()
+    local kind = HDG.Constants.SOURCE_KIND_BY_KEY[key]
+    if not (scheme.isLight and kind) then return HDG.Format.SourceChip(key, dimmed, label) end   -- exception(nullable): a kind with no colour is plain text
+    local c = self:WordColor(HDG.Palette:GetColor("source." .. kind.donorCode))
+    if dimmed then c = HDGR_ColorMath.Mix(c, scheme.surface.panel, DIMMED) end
+    return _code(c) .. "[" .. (label or kind.chipLabel) .. "]|r"   -- exception(optional): only a HOLIDAY tag names its own chip
 end
 
 -- Color an item name by collection state: uncollected = text.uncollected (accent),
@@ -479,58 +501,11 @@ function HDG.Theme:_applyChromeBg(frame, key, chromeKey, sublevel)
     return false
 end
 
--- NavRow paint helpers (file-scope: NavRow lives inside the Skinners literal).
--- Accent spine shows on the active parent + every child in the open group.
-local function _paintNavAccentBar(chrome, show)
-    if not chrome.accentBar then return end
-    if show then
-        local accent = HDG.Theme:GetColor("semantic.accent")
-        chrome.accentBar:SetVertexColor(accent.r, accent.g, accent.b, 1)
-        chrome.accentBar:Show()
-    else
-        chrome.accentBar:Hide()
-    end
-end
-
--- Highlight fill colour for a nav row, or nil (transparent -- panel_soft shows
--- through). home + active hub/parent/config -> panel_header; active leaf -> selected.
-local function _navRowFill(tier, active)
-    if tier == "home" then
-        return HDG.Theme:GetColor("surface.panel_header")
-    elseif active and (tier == "hub" or tier == "parent" or tier == "config") then
-        return HDG.Theme:GetColor("surface.panel_header")
-    elseif active and tier == "leaf" then
-        return HDG.Theme:GetColor("surface.selected")
-    end
-    return nil
-end
-
--- Paint (or clear) the nav row's highlight fill. Highlighted rows get watercolor
--- paper + a vertical gloss for depth; cleared rows hide both.
-local function _paintNavRowFill(frame, chrome, fill)
-    if not chrome.selectedBg then return end
-    if not fill then
-        chrome.selectedBg:Hide()
-        if frame._navGloss then frame._navGloss:Hide() end
-        return
-    end
-    if not frame._navFillTextured and chrome.selectedBg.SetTexture then
-        chrome.selectedBg:SetTexture("Interface\\AddOns\\HousingDecorGuide\\textures\\watercolor")
-        frame._navFillTextured = true
-    end
-    chrome.selectedBg:SetVertexColor(fill.r, fill.g, fill.b, fill.a)
-    chrome.selectedBg:Show()
-    local gloss = frame._navGloss
-    if not gloss and frame.CreateTexture then
-        gloss = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-        gloss:SetAllPoints()
-        gloss:SetTexture("Interface\\Buttons\\WHITE8x8")
-        if gloss.SetGradient and _G.CreateColor then
-            gloss:SetGradient("VERTICAL", _G.CreateColor(1, 1, 1, 0), _G.CreateColor(1, 1, 1, 0.10))
-        end
-        frame._navGloss = gloss
-    end
-    if gloss then gloss:Show() end
+-- A word on a painting: its colour, and a shadow that holds it off a light patch.
+local function onPicture(text, token)
+    setTextColor(text, HDG.Theme:GetColor(token))
+    text:SetShadowColor(0, 0, 0, 1)   -- scheme-invariant: a shadow
+    text:SetShadowOffset(1, -1)
 end
 
 -- Skinners: per-widgetType paint functions. New kinds go here; callers never call
@@ -626,12 +601,14 @@ HDG.Theme.Skinners = {
     -- Button: design-time variant + runtime state.active in one paint pass.
     -- Active wins paint regardless of variant family.
     -- Variants: primary / danger / tertiary / ghost / default
-    Button = function(button, _scheme, state)
+    Button = function(button, scheme, state)
+        if button._badge then HDG.Plate.PaintBadge(button, scheme, state) end   -- exception(optional): only a menu button has one
         -- Native UIPanelButton (BlizzardUI): Blizzard owns the art/font/states; the
         -- HDG skin would only fight it. (_hdgrNative set by HDG.UI:Button.)
         -- _ownedArt: content-icon buttons whose atlas IS the art (minimap glyphs);
         -- skip skinning so the coloured glyph isn't vertex-tinted by the scheme.
         if button._hdgrNative or button._ownedArt then return end
+        if HDG.Plate.Paint(button, scheme, state) then return end
         local variant = button._hdgrVariant or "default"
         local active  = state and state.active and true or false
         -- Atlas-based (SetNormalAtlas) vs backdrop-based (SetBackdrop).
@@ -641,10 +618,10 @@ HDG.Theme.Skinners = {
             setBackdrop(button, HDG.Theme.BACKDROP_FLAT)
             if active then
                 local accent  = HDG.Theme:GetColor("semantic.accent")
-                local inverse = HDG.Theme:GetColor("text.inverse")
+                local onAccent = HDG.Theme:GetColor("text.on_accent")
                 setBackdropColor(button, { r = accent.r, g = accent.g, b = accent.b, a = 0.85 })
                 setBackdropBorderColor(button, accent)
-                setTextColor(button, inverse)
+                setTextColor(button, onAccent)
             else
                 local bg     = HDG.Theme:GetColor("button.default.bg.normal")
                 local border = HDG.Theme:GetColor("button.default.border.normal")
@@ -713,81 +690,17 @@ HDG.Theme.Skinners = {
         if not button._hdgrHoverHooked and button.HookScript then
             button._hdgrHoverHooked = true
             button:HookScript("OnEnter", function(btn)
-                if HDG.Theme.states[btn] and HDG.Theme.states[btn].active then return end
+                if btn._plateOn or HDG.Theme.states[btn] and HDG.Theme.states[btn].active then return end
                 local c = (btn._textTone and HDG.Theme:GetColor("semantic." .. btn._textTone))
                        or HDG.Theme:GetColor("button.tertiary.text.hover")
                 if c then setTextColor(btn, c) end
             end)
             button:HookScript("OnLeave", function(btn)
-                if HDG.Theme.states[btn] and HDG.Theme.states[btn].active then return end
+                if btn._plateOn or HDG.Theme.states[btn] and HDG.Theme.states[btn].active then return end
                 local c = (btn._textTone and HDG.Theme:GetColor("semantic." .. btn._textTone))
                        or HDG.Theme:GetColor("button.tertiary.text.normal")
                 if c then setTextColor(btn, c) end
             end)
-        end
-    end,
-
-    -- SlotButton: scheme-aware tint for UIMenuButtonStretchTemplate 9-slice chrome.
-    -- SetVertexColor persists across Blizzard's texture path swaps (mouse-down/up).
-    -- state.tone: "default" = native silver; "accent"/"warning"/"success"/"danger" = semantic.*
-    SlotButton = function(button, _scheme, state)
-        -- Active overrides tone + un-mutes chrome (bright silver IS the accent showcase).
-        -- Inactive muted slot recedes; active pops.
-        local active = state and state.active == true
-        local tone   = active and "accent" or ((state and state.tone) or "default")
-        local muted  = (not active) and ((state and state.muted) == true)
-        local borderSlices = { "TopLeft", "TopRight", "BottomLeft", "BottomRight",
-                               "TopMiddle", "BottomMiddle", "MiddleLeft", "MiddleRight" }
-        local interiorSlice = "MiddleMiddle"
-        -- Tone tint: default = white (identity = native silver).
-        local r, g, b = 1, 1, 1
-        if tone ~= "default" then
-            local token = (tone == "danger" or tone == "error") and "semantic.error"
-                       or ("semantic." .. tone)
-            local c = HDG.Theme:GetColor(token)
-            if c then r, g, b = c.r, c.g, c.b end
-        end
-        -- Muted: darken border slices to 55% (kills bright-silver highlights);
-        -- interior keeps full tint. Net effect: flush inset slot vs stamped button.
-        local borderMul = muted and 0.55 or 1.0
-        for _, key in ipairs(borderSlices) do
-            local t = button[key]
-            if t and t.SetVertexColor then
-                t:SetVertexColor(r * borderMul, g * borderMul, b * borderMul)
-            end
-        end
-        local mid = button[interiorSlice]
-        if mid and mid.SetVertexColor then mid:SetVertexColor(r, g, b) end
-        -- Hover highlight: tint the auto-applied silver swoosh once at paint.
-        -- Vertex color persists across mouse-down texture swaps.
-        -- All tones use semantic.accent glow (avoids muddy hover colors).
-        local hl = button.GetHighlightTexture and button:GetHighlightTexture()
-        if hl and hl.SetVertexColor then
-            local accent = HDG.Theme:GetColor("semantic.accent")
-            if accent then
-                hl:SetVertexColor(accent.r, accent.g, accent.b, 1)
-            end
-        end
-        -- Text color: text.primary by default; opt-in tone via state.textTone.
-        -- "match" mirrors the chrome tone (textTone="match" + tone="warning" -> amber).
-        -- Matters most at small button sizes where chrome tint is harder to read.
-        local fs = button.GetFontString and button:GetFontString()
-        if fs and fs.SetTextColor then
-                -- text.primary is readable on both dark/light schemes.
-            -- text.inverse disappeared on dark schemes against accent chrome.
-            local tc
-            local textTone = state and state.textTone
-            if not active and textTone == "match" and tone ~= "default" then
-                local token = (tone == "danger" or tone == "error") and "semantic.error"
-                           or ("semantic." .. tone)
-                tc = HDG.Theme:GetColor(token)
-            elseif not active and type(textTone) == "string" and textTone ~= "" then
-                local token = (textTone == "danger" or textTone == "error") and "semantic.error"
-                           or ("semantic." .. textTone)
-                tc = HDG.Theme:GetColor(token)
-            end
-            tc = tc or HDG.Theme:GetColor("text.primary")
-            if tc then fs:SetTextColor(tc.r, tc.g, tc.b, tc.a) end
         end
     end,
 
@@ -807,9 +720,14 @@ HDG.Theme.Skinners = {
         setTextColor(editbox, HDG.Theme:GetColor("text.dim"))
     end,
 
-    -- TextInverse: the number on an accent-filled badge.
-    TextInverse = function(text, _scheme)
-        setTextColor(text, HDG.Theme:GetColor("text.inverse"))
+    -- TextOnAccent: the number on an accent-filled badge.
+    TextOnAccent = function(text, _scheme)
+        setTextColor(text, HDG.Theme:GetColor("text.on_accent"))
+    end,
+
+    -- A quest's number on its map pin: white in every scheme, as the blue under it is.
+    MapPinNumber = function(text, _scheme)
+        setTextColor(text, { r = 1, g = 1, b = 1, a = 1 })
     end,
 
     -- Status text: accent-colored FontString (capture form status row, etc.).
@@ -849,10 +767,17 @@ HDG.Theme.Skinners = {
     end,
 
     -- ToneTexture: SetVertexColor a white atlas to the token stamped at build.
-    -- Token on the texture -> scheme switches re-tint automatically.
+    -- Token on the texture -> scheme switches re-tint automatically. `_hdgrWash`: how strongly,
+    -- for a wash words stand on.
+    -- MouseGlyph: Blizzard's white picture of a mouse, darkened where the panel is pale.
+    MouseGlyph = function(tex, scheme)
+        local c = scheme.isLight and scheme.text.dim or { r = 1, g = 1, b = 1 }
+        tex:SetVertexColor(c.r, c.g, c.b, 1)
+    end,
+
     ToneTexture = function(tex, _scheme)
         local c = HDG.Theme:GetColor(tex._hdgrToneToken)
-        tex:SetVertexColor(c.r, c.g, c.b, c.a)
+        tex:SetVertexColor(c.r, c.g, c.b, tex._hdgrWash or c.a)   -- exception(optional): only a wash is thinner than its token
     end,
 
     -- ScrollThumb: tints Begin/Middle/End textures of MinimalScrollBar Thumb.
@@ -968,30 +893,11 @@ HDG.Theme.Skinners = {
         tex:SetColorTexture(c.r, c.g, c.b, 0.35)
     end,
 
-    -- PieTrack / PieSwipe: HDG.UI:Pie's disc (the empty share, faint text.dim) and its
-    -- swipe (the done share, semantic.warning -- the "under way" gold of the state text).
-    PieTrack = function(tex, _scheme)
-        local c = HDG.Theme:GetColor("text.dim")
-        tex:SetVertexColor(c.r, c.g, c.b, 0.35)
-    end,
-    PieSwipe = function(cooldown, _scheme)
-        local c = HDG.Theme:GetColor("semantic.warning")
-        cooldown:SetSwipeColor(c.r, c.g, c.b, 1)
-    end,
-
     -- AccentBar: solid accent fill (status banner left bar, selected row bar).
     AccentBar = function(tex, _scheme)
         if not (tex and tex.SetColorTexture) then return end
         local accent = HDG.Theme:GetColor("semantic.accent")
         tex:SetColorTexture(accent.r, accent.g, accent.b, 1)
-    end,
-
-    -- ProgressFillTint: vertex-tint an atlas-based progress fill (vs ProgressBarFill's
-    -- solid SetColorTexture). state.variant selects the semantic token.
-    ProgressFillTint = function(tex, _scheme, state)
-        if not (tex and tex.SetVertexColor) then return end
-        local c = HDG.Theme:GetColor("semantic." .. ((state and state.variant) or "success"))
-        tex:SetVertexColor(c.r, c.g, c.b, 1)
     end,
 
     -- RoomOutline: room-edge lines. Selected = accent; default = border.default.
@@ -1072,20 +978,13 @@ HDG.Theme.Skinners = {
         setBackdropBorderColor(frame, HDG.Theme:GetColor(state and state.active and "semantic.accent" or "border.default"))
     end,
 
-    -- Plaque: a board over the large picture. Housing: the carved frame; elsewhere a box with
-    -- rounded corners. Dark enough to read on, whatever the background behind it.
+    -- Plaque: a board with rounded corners over the large picture. Solid, so it reads whatever
+    -- the background behind it; its edge is the wood's own tone where the scheme has one.
     Plaque = function(frame, _scheme)
-        setBackdrop(frame, HDG.Theme.BACKDROP_FLAT)
-        local c, b = HDG.Theme:GetColor("surface.sunken"), HDG.Theme:GetColor("border.default")
-        local atlas = HDG.Theme:Chrome("windowBorder")
-        setBackdropColor(frame, { r = c.r, g = c.g, b = c.b, a = atlas and 0.92 or 0 })
-        setBackdropBorderColor(frame, { r = b.r, g = b.g, b = b.b, a = 0 })
-        frame._edge:SetVertexColor(b.r, b.g, b.b)
-        frame._face:SetVertexColor(c.r, c.g, c.b)
-        frame._edge:SetShown(atlas == nil)
-        frame._face:SetShown(atlas == nil)
-        frame._wood:SetShown(atlas ~= nil)
-        if atlas then frame._wood:SetAtlas(atlas) end
+        local face = HDG.Theme:GetColor("surface.board")
+        local edge = HDG.Theme:Chrome("boardEdge") or HDG.Theme:GetColor("border.default")   -- exception(optional): only the wooden scheme declares chrome
+        frame._edge:SetVertexColor(edge.r, edge.g, edge.b)
+        frame._face:SetVertexColor(face.r, face.g, face.b)
     end,
 
     -- PictureFrame: the carved corners over the large picture (Housing only).
@@ -1096,8 +995,13 @@ HDG.Theme.Skinners = {
     end,
 
     -- Glyph: the marks on a button that shows no words, lit while it is the chosen one.
-    Glyph = function(tex, _scheme, state)
-        local c = HDG.Theme:GetColor(state and state.active and "semantic.accent" or "text.primary")
+    -- A tick box, hand-built on UICheckButtonTemplate (HDG.UI.TickBox).
+    TickBox = function(check, scheme, state) HDG.Plate.PaintTick(check, scheme, state) end,
+    -- TemplateMenu: a dropdown built on Blizzard's own template.
+    TemplateMenu = function(dd, scheme) HDG.Plate.PaintMenu(dd, scheme) end,
+    Glyph = function(tex, scheme, state)
+        local lit = scheme.button.plate and "button.plate.lit.text" or "semantic.accent"   -- a light theme's chosen button is filled with the accent
+        local c = HDG.Theme:GetColor(state and state.active and lit or "text.primary")
         tex:SetColorTexture(c.r, c.g, c.b, 1)
     end,
 
@@ -1110,25 +1014,12 @@ HDG.Theme.Skinners = {
         tex:SetVertexColor(c.r, c.g, c.b, 1)
     end,
 
-    -- PinDot: map-pin texture. selected = warning amber; default = accent blue.
-    PinDot = function(dot, _scheme, state)
-        if not (dot and dot.SetVertexColor) then return end
-        local fill
-        if state and state.selected then
-            fill = HDG.Theme:GetColor("semantic.warning")
-        else
-            fill = HDG.Theme:GetColor("pin.default.fill")
-        end
-        dot:SetVertexColor(fill.r, fill.g, fill.b, 1)
-    end,
-
-    -- PanelHeaderMain: bg/gloss/edges base for ALL header bars. Used directly by
-    -- the main window title bar (its ends carry the wordmark + close button, so
-    -- no foliage). Per-view header bars use `PanelHeader` (below) = this + foliage.
+    -- PanelHeaderMain: bg/gloss/edges base for the panels' header bars, and the title of
+    -- the Winter Veil offer. Per-view header bars use `PanelHeader` (below) = this +
+    -- foliage. The main window's own bars are UI/HDGR_WindowPaint.lua's.
     PanelHeaderMain = function(frame, _scheme)
         -- SetBackdrop is unreliable here (stale Backdrop API between reskins).
         -- Direct CreateTexture + watercolor bg + gloss sheen for consistent depth.
-        -- One skinner for all panel headers (main title, Decor Browser, tabs).
         local bg = frame._hdgrHeaderBg
         if not bg and frame.CreateTexture then
             bg = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
@@ -1224,85 +1115,24 @@ HDG.Theme.Skinners = {
     -- EditBox: surface.sunken backdrop + focus ring (accent border on focus,
     -- border.default at rest; WoW has no box-shadow so the border IS the ring).
     -- Focus state set by editbox builder OnEditFocusGained/Lost -> Theme:SetState.
-    EditBox = function(frame, _scheme)
+    EditBox = function(frame, scheme)
+        local focused = HDG.Theme.states[frame] and HDG.Theme.states[frame].focused
+        local edge = HDG.Theme:GetColor(focused and "border.focus" or "border.default")
+        if frame.multiLine then
+            return HDG.Plate.PaintTextBox(frame, scheme, { ground = scheme.surface.sunken, word = scheme.text.primary, edge = edge })
+        end
         setBackdrop(frame, HDG.Theme.BACKDROP_FLAT)
         setBackdropColor(frame, HDG.Theme:GetColor("surface.sunken"))
-        local focused = HDG.Theme.states[frame] and HDG.Theme.states[frame].focused
-        setBackdropBorderColor(frame, HDG.Theme:GetColor(focused and "border.focus" or "border.default"))
+        setBackdropBorderColor(frame, edge)
         setTextColor(frame, HDG.Theme:GetColor("text.primary"))
     end,
 
-    PanelFooter = function(frame, _scheme)
-        setBackdrop(frame, HDG.Theme.BACKDROP_FLAT)
-        setBackdropColor(frame, HDG.Theme:GetColor("surface.panel_footer"))
-        setBackdropBorderColor(frame, HDG.Theme:GetColor("border.subtle"))
+    -- LogBox: the Debug page's log. Its levels' colours are the same in every theme and made
+    -- for a dark ground, so a light theme gives it one.
+    LogBox = function(frame, scheme)
+        HDG.Plate.PaintTextBox(frame, scheme, { ground = scheme.ondark.ground, word = scheme.ondark.text, edge = scheme.border.default })
     end,
 
-    -- StatusRail: window bottom band. Full-bleed watercolor + gloss, matching PanelHeader.
-    -- Dark = surface.statusline; light = surface.panel_footer (statusline reads loud on Kanagawa Lotus).
-    -- Direct CreateTexture (SetBackdrop unreliable here, same reason as PanelHeader).
-    StatusRail = function(frame, _scheme)
-        -- Watercolor paper bg tinted to rail color.
-        local bg = frame._hdgrRailBg
-        if not bg and frame.CreateTexture then
-            bg = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
-            bg:SetAllPoints()
-            bg:SetTexture("Interface\\AddOns\\HousingDecorGuide\\textures\\watercolor")
-            frame._hdgrRailBg = bg
-        end
-        -- Housing: wood-sign atlas along the bottom band; other schemes keep the
-        -- watercolor paper tinted to the rail color (teardown via SetTexture).
-        local sign = HDG.Theme:Chrome("headerSign")
-        if sign and bg and bg.SetAtlas then
-            bg:SetAtlas(sign)
-            bg:SetVertexColor(1, 1, 1, 1)
-        else
-            local light = HDG.Theme.currentScheme and HDG.Theme.currentScheme.isLight
-            local bgColor = HDG.Theme:GetColor(light and "surface.panel_footer" or "surface.statusline")
-            if bg and bg.SetTexture then
-                bg:SetTexture("Interface\\AddOns\\HousingDecorGuide\\textures\\watercolor")
-                -- Clear atlas texcoords: atlas->file keeps them (wow-api SetAtlas gotcha),
-                -- which would render the watercolor cropped on switch-away from Housing.
-                if bg.SetTexCoord then bg:SetTexCoord(0, 1, 0, 1) end
-            end
-            if bg and bg.SetVertexColor and bgColor then
-                bg:SetVertexColor(bgColor.r, bgColor.g, bgColor.b, bgColor.a)
-            end
-        end
-
-        -- Gloss sheen overlay (same vertical gradient as PanelHeader).
-        local gloss = frame._hdgrRailGloss
-        if not gloss and frame.CreateTexture then
-            gloss = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-            gloss:SetAllPoints()
-            gloss:SetTexture("Interface\\Buttons\\WHITE8x8")
-            if gloss.SetGradient and _G.CreateColor then
-                gloss:SetGradient("VERTICAL", _G.CreateColor(1, 1, 1, 0), _G.CreateColor(1, 1, 1, 0.12))
-            end
-            frame._hdgrRailGloss = gloss
-        end
-
-        local edge = frame._hdgrRailEdge
-        if not edge and frame.CreateTexture then
-            edge = frame:CreateTexture(nil, "BORDER")
-            if edge.SetPoint then  -- exception(false-positive): Texture always has SetPoint; mock-fidelity guard
-                edge:SetPoint("TOPLEFT", 0, 0)
-                edge:SetPoint("TOPRIGHT", 0, 0)
-            end
-            edge:SetHeight(1)
-            frame._hdgrRailEdge = edge
-        end
-        local edgeColor = HDG.Theme:GetColor("border.subtle")
-        if edge and edge.SetColorTexture and edgeColor then
-            edge:SetColorTexture(edgeColor.r, edgeColor.g, edgeColor.b, edgeColor.a)
-        end
-
-        -- Outer window edges: band is full-bleed at base, so these complete the Canvas border.
-        local frameEdge = HDG.Theme:GetColor("border.default")
-        bandEdge(frame, "_hdgrRailEdgeBottom", "BOTTOMLEFT", "BOTTOMRIGHT", true,  frameEdge)
-        bandEdge(frame, "_hdgrRailEdgeLeft",   "TOPLEFT",    "BOTTOMLEFT",  false, frameEdge)
-        bandEdge(frame, "_hdgrRailEdgeRight",  "TOPRIGHT",   "BOTTOMRIGHT", false, frameEdge)
-    end,
 
     Sunken = function(frame, _scheme)
         setBackdrop(frame, HDG.Theme.BACKDROP_FLAT)
@@ -1317,13 +1147,24 @@ HDG.Theme.Skinners = {
         tex:SetColorTexture(c.r, c.g, c.b, c.a)
     end,
 
+    -- PageGround: a page of words over a painting. The painting is brown, so it stays only in the
+    -- wooden scheme; every other lays its own panel colour over it (Vamoose, 2026-12-29).
+    PageGround = function(tex, _scheme)
+        local c = HDG.Theme:GetColor("surface.panel")
+        tex:SetColorTexture(c.r, c.g, c.b, 1)
+        tex:SetAlpha(HDG.Theme:Chrome("windowBorder") and 0 or 1)
+    end,
+
     TextHeading = function(text, _scheme)
         setTextColor(text, HDG.Theme:GetColor("text.heading"))
     end,
 
-    TextSubheading = function(text, _scheme)
-        setTextColor(text, HDG.Theme:GetColor("text.subheading"))
-    end,
+    -- Words over a painting or a model, dark in every theme.
+    HeadingOnPicture = function(text, _scheme) onPicture(text, "ondark.heading") end,
+    TextOnPicture    = function(text, _scheme) onPicture(text, "ondark.text") end,
+
+    -- The shade under a page's words where no painting covers it: a light theme's words are dark.
+    PageShade = function(tex, scheme) tex:SetShown(not scheme.isLight) end,
 
     TextMuted = function(text, _scheme)
         setTextColor(text, HDG.Theme:GetColor("text.muted"))
@@ -1348,51 +1189,15 @@ HDG.Theme.Skinners = {
         end
     end,
 
-    -- ===== Nav sidebar skinners =============================================
-    -- NavRegion: borderless sidebar container (surface.panel_soft; avoids double-border).
-    NavRegion = function(frame, _scheme)
-        setBackdrop(frame, HDG.Theme.BACKDROP_NOEDGE)
-        -- Housing: stone sidebar atlas; other schemes paint the solid panel_soft fill.
-        if HDG.Theme:_applyChromeBg(frame, "_hdgrNavBg", "navPanel", -7) then
-            setBackdropColor(frame, { r = 0, g = 0, b = 0, a = 0 })
-        else
-            setBackdropColor(frame, HDG.Theme:GetColor("surface.panel_soft"))
-        end
-    end,
 
-    -- NavRow: TreeList nav row by tier + active + spine (no zebra).
-    -- state: { tier, active, spine }. Uses EnsureRowChrome accentBar + selectedBg.
-    NavRow = function(frame, _scheme, state)
-        if not (frame and frame._hdgrChrome) then return end
-        local chrome = frame._hdgrChrome
-        local tier   = state and state.tier
-        local active = state and state.active and true or false
-        local spine  = state and state.spine  and true or false
-        _paintNavAccentBar(chrome, active or spine)
-        _paintNavRowFill(frame, chrome, _navRowFill(tier, active))
-        -- Mouseover: tint hover texture to surface.hover (defaults to solid white).
-        if chrome.hover then
-            local h = HDG.Theme:GetColor("surface.hover")
-            chrome.hover:SetVertexColor(h.r, h.g, h.b, h.a)
-        end
-        -- Icon tint: text.dim at rest, accent when active or spine.
-        if frame._navIcon then
-            local ic = (active or spine) and HDG.Theme:GetColor("semantic.accent")
-                or HDG.Theme:GetColor("text.dim")
-            frame._navIcon:SetVertexColor(ic.r, ic.g, ic.b, ic.a)
-        end
-        if frame._navGuide then
-            local gd = HDG.Theme:GetColor("border.subtle")
-            frame._navGuide:SetVertexColor(gd.r, gd.g, gd.b, gd.a)
-        end
-        if chrome.zebra then chrome.zebra:Hide() end
-    end,
 
     -- (NavItem / NavHome skinners retired: sidebar nav is a TreeList painted by NavRow.)
 }
 
 -- resolveScheme: env.scheme overrides currentScheme when provided (sub-tree previews,
--- test isolation, cross-addon themes per spec section 9.2).
+-- test isolation, cross-addon themes per spec section 9.2). The shared Environment holds no
+-- scheme: it is built before the save is read, and the default it kept there gave every
+-- widget its first paint in the wrong theme.
 
 -- Register a widget with a Skinner. state cached weak-keyed so Theme:Reload
 -- can re-run with the same state; passing state again replaces the cached entry.

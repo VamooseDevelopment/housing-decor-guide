@@ -4,7 +4,7 @@
 -- BagObserver and dispatches CHARACTER_REAGENT_BAGS_UPDATED /
 -- CHARACTER_REAGENT_BANK_UPDATED so the reducer persists it under
 -- account.characters[charKey].reagentStock. Those snapshots feed the
--- characters.reagentStock selector and the MaterialStock hover.
+-- characters.reagentStock selector, the materials' hovers and the Warehouse.
 --
 -- Cross-character truth: WoW cannot read another character's bags remotely, so
 -- alts sit at their last-login snapshot and only the logged-in char is live.

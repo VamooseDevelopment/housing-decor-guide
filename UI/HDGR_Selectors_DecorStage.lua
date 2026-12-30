@@ -87,6 +87,13 @@ Selectors:Register("decor.showFilterBar", {
         return Selectors:Call("decor.showSide", state, ctx) and Selectors:Call("decor.filterSet", state, ctx) ~= nil
     end,
 })
+-- Full view's own + Shopping list: the plaque that carries it is put away there.
+Selectors:Register("decor.showNameCart", {
+    calls = {"decor.isFullView", "decor.hasSelectedItem"},
+    fn = function(state, ctx)
+        return Selectors:Call("decor.isFullView", state, ctx) and Selectors:Call("decor.hasSelectedItem", state, ctx)
+    end,
+})
 Selectors:Register("decor.showWall", {
     calls = {"decor.showSide", "decor.hasManyPicks"},
     fn = function(state, ctx)
@@ -172,6 +179,7 @@ Selectors:Register("decor.stage.fullViewText", {
 })
 
 -- ===== The facts beside the model =============================================
+-- They stand on the picture, which is dark in every theme: the ondark colours.
 
 local function _selectedRow(state, ctx)
     local id = Selectors:Call("decor.selectedItemID", state, ctx)
@@ -180,11 +188,11 @@ end
 
 local function _collectedLine(row)
     if row.isOwned then
-        return _paint("semantic.success",
+        return _paint("ondark.success",
             HDG.Locale:Get("DECOR_STAGE_COLLECTED"):format(row.quantity, row.numPlaced))
     end
-    local line = _paint("semantic.error", HDG.Locale:Get("DECOR_STAGE_NOT_COLLECTED"))
-    if row.bonusXpLabel then line = line .. "  " .. _paint("semantic.success", row.bonusXpLabel) end   -- exception(nullable): some decor gives no house XP
+    local line = _paint("ondark.error", HDG.Locale:Get("DECOR_STAGE_NOT_COLLECTED"))
+    if row.bonusXpLabel then line = line .. "  " .. _paint("ondark.success", row.bonusXpLabel) end   -- exception(nullable): some decor gives no house XP
     return line
 end
 
@@ -284,7 +292,7 @@ local function _vendorRow(v)
     local link = v.npcID and { kind = "vendor", id = v.npcID }   -- exception(nullable): an unresolved vendor has no page to open
     return {
         key     = "vendor:" .. v.name .. ":" .. v.zone,
-        chip    = HDG.Format.SourceChip("VENDOR"),
+        chip    = HDG.Theme:SourceChip("VENDOR"),
         text    = link and _paint("semantic.accent", v.name) or v.name,
         plain   = v.name,
         link    = link or nil,
@@ -322,7 +330,7 @@ local function _tagRow(state, row, tag, i, hasSteps)
     local prefix = tag.factionPrefix and tag.factionPrefix .. " " or ""   -- exception(nullable): one side's sources only
     return {
         key     = "tag:" .. i,
-        chip    = HDG.Format.SourceChip(tag.kind, false, tag.chip),
+        chip    = HDG.Theme:SourceChip(tag.kind, false, tag.chip),
         text    = prefix .. (link and _paint("semantic.accent", text) or text),
         plain   = text,
         link    = link,
@@ -346,7 +354,7 @@ local function _addCraftRows(out, state, ctx, item)
     local named = item.sourceType == C.SOURCE_KIND_BY_KEY.CRAFT.donorCode and item.sourceName ~= "" and item.sourceName
     local text = named or (recipe and recipe.profession) or HDG.Locale:Get("DECOR_HOW_RECIPE")   -- exception(nullable): a captured recipe can lack its profession
     out[#out + 1] = {
-        key = "craft", chip = HDG.Format.SourceChip("CRAFT"), text = text, plain = text,
+        key = "craft", chip = HDG.Theme:SourceChip("CRAFT"), text = text, plain = text,
         meta = "", buttons = { "queue" },
     }
     local from = Selectors:Call("decor.selectedItem.recipeSource", state, ctx)
@@ -357,6 +365,22 @@ end
 local function _addWords(out, key, text, token)
     if text == "" then return end
     out[#out + 1] = { key = key, chip = "", text = token and _paint(token, text) or text, plain = text, meta = "", buttons = {} }
+end
+
+-- The same for any decor, for a screen with a few lines to say it in: its sources, its
+-- recipe by name, its vendors.
+HDG.DecorHow = HDG.DecorHow or {}
+function HDG.DecorHow.RowsFor(state, row)
+    local out = {}
+    _addTagRows(out, state, row, false)
+    for i, tag in ipairs(row.sourceTags) do
+        if tag.kind == "CRAFT" then out[#out + 1] = _tagRow(state, row, tag, i, false) end
+    end
+    for _, v in ipairs(_rankVendors(_vendorsOf(row), row, state.session.identity.factionGroup)) do
+        out[#out + 1] = _vendorRow(v)
+    end
+    if #out == 0 then _addWords(out, "unknown", HDG.Locale:Get("DECOR_HOW_UNKNOWN")) end
+    return out
 end
 
 Selectors:Register("decor.stage.howRows", {
@@ -452,21 +476,40 @@ Selectors:Register("decor.isOnShoppingList", {
     calls = {"shopping.activeListItemIDs", "decor.pickedItemIDs"},
     fn = _allListed,
 })
-Selectors:Register("decor.stage.cartText", {
-    reads = {"account.config.locale"},
-    calls = {"decor.isOnShoppingList", "decor.pickedItemIDs", "decor.hasManyPicks"},
-    fn = function(state, ctx)
-        local on = Selectors:Call("decor.isOnShoppingList", state, ctx)
-        local text = HDG.Locale:Get(on and "DECOR_ON_SHOPPING" or "COMMON_ADD_SHOPPING")
-        if not Selectors:Call("decor.hasManyPicks", state, ctx) then return text end
-        return ("%s (%d)"):format(text, #Selectors:Call("decor.pickedItemIDs", state, ctx))
-    end,
-})
-
 local function _forPicks(text, state, ctx)
     if not Selectors:Call("decor.hasManyPicks", state, ctx) then return text end
     return ("%s (%d)"):format(text, #Selectors:Call("decor.pickedItemIDs", state, ctx))
 end
+-- What a click does: one decor gets another copy each time, so it always offers that. Several
+-- get one each of what is missing, so once all of them are on the list there is nothing to add.
+Selectors:Register("decor.stage.cartText", {
+    reads = {"account.config.locale"},
+    calls = {"decor.isOnShoppingList", "decor.pickedItemIDs", "decor.hasManyPicks"},
+    fn = function(state, ctx)
+        local isDone = Selectors:Call("decor.hasManyPicks", state, ctx) and Selectors:Call("decor.isOnShoppingList", state, ctx)
+        return _forPicks(HDG.Locale:Get(isDone and "DECOR_ON_SHOPPING" or "COMMON_ADD_SHOPPING"), state, ctx)
+    end,
+})
+-- Everything selected is on the Wishlist: the button is lit, and takes it off.
+Selectors:Register("decor.isOnWishlist", {
+    reads = {"account.wishlist"},
+    calls = {"decor.pickedItemIDs"},
+    fn = function(state, ctx)
+        local itemIDs = Selectors:Call("decor.pickedItemIDs", state, ctx)
+        for _, itemID in ipairs(itemIDs) do
+            if not state.account.wishlist[itemID] then return false end
+        end
+        return #itemIDs > 0
+    end,
+})
+Selectors:Register("decor.stage.wishText", {
+    reads = {"account.config.locale"},
+    calls = {"decor.isOnWishlist", "decor.pickedItemIDs", "decor.hasManyPicks"},
+    fn = function(state, ctx)
+        local on = Selectors:Call("decor.isOnWishlist", state, ctx)
+        return _forPicks(HDG.Locale:Get(on and "WISHLIST_ON" or "WISHLIST_ADD"), state, ctx)
+    end,
+})
 Selectors:Register("decor.stage.favoriteText", {
     calls = {"decor.favoriteButtonText", "decor.pickedItemIDs", "decor.hasManyPicks"},
     fn = function(state, ctx) return _forPicks(Selectors:Call("decor.favoriteButtonText", state, ctx), state, ctx) end,

@@ -91,6 +91,17 @@ function HDG.VendorRank.Pick(row, preferredMapID, side)
     return best
 end
 
+-- What `vendor` ({ npcID?, name }) asks for the decor of a catalog row, as the catalog's cost
+-- entries: its own price when the catalog gives one, else the price the row shows. Nil or
+-- empty when nobody has recorded one.
+function HDG.VendorRank.CostAt(row, vendor)
+    for _, block in ipairs(row.vendors or {}) do   -- exception(nullable): decor no vendor sells
+        local isTheirs = vendor.npcID and block.npcID == vendor.npcID or not vendor.npcID and block.name == vendor.name
+        if isTheirs and block.costEntries and #block.costEntries > 0 then return block.costEntries end   -- exception(nullable): a vendor block with no price
+    end
+    return row.costEntries
+end
+
 -- The vendor + Map / + Way target: the first vendor with a known location, one your
 -- faction can shop at first (yours or neutral), else any with a location (owner
 -- 2026-10-15). vendors[1] alone left a mappable second vendor unreachable. nil when
