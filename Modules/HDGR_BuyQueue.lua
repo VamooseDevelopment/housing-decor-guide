@@ -96,7 +96,9 @@ local function _walletText()
     local wallet, keys = HDG.Store:GetState().session.merchant.wallet, {}
     for key in pairs(wallet) do keys[#keys + 1] = key end
     table.sort(keys)
-    for i, key in ipairs(keys) do keys[i] = ("%s %d"):format(key, wallet[key]) end
+    -- Joined, not %d: gold is in copper, and the game's %d raises an error past 32
+    -- bits, which is 214,748 gold.
+    for i, key in ipairs(keys) do keys[i] = key .. " " .. wallet[key] end
     return table.concat(keys, ", ")
 end
 
