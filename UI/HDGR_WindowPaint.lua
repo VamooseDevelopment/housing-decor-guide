@@ -1,7 +1,7 @@
 -- HDGR_WindowPaint.lua
 -- ============================================================================
 -- The paint of the main window's own parts: the title bar and the bar along the foot, the
--- buttons at the title's right end, the sidebar and its rows. Each is a role in
+-- buttons at the title's right end, the search between them, the sidebar and its rows. Each is a role in
 -- HDG.Theme.Skinners; the colours are the scheme's `nav` and `bar` tokens
 -- (Core/HDGR_SchemeConstants.lua) and the wood is the Housing scheme's own.
 
@@ -52,7 +52,7 @@ local function _strip(frame, edge, h, layer, sublevel)
     local tex = _fill(frame, layer, sublevel)
     tex:SetPoint(edge .. "LEFT")
     tex:SetPoint(edge .. "RIGHT")
-    tex:SetHeight(h)
+    HDG.Plate.Across(tex, h)
     return tex
 end
 
@@ -148,13 +148,12 @@ local function _buildSocket(button)
     HDG.Plate.Rounded(button._socketEdge)
     HDG.Plate.Rounded(button._socketFace)
     button._socketEdge:SetPoint("BOTTOMRIGHT")
+    HDG.Plate.Ring(button._socketEdge, button._socketFace, SOCKET.inset)
 end
 
 -- `drop`: how far the socket's top comes down, out of the snow.
 local function _placeSocket(button, drop)
     button._socketEdge:SetPoint("TOPLEFT", 0, -drop)
-    button._socketFace:SetPoint("TOPLEFT", SOCKET.inset, -drop - SOCKET.inset)
-    button._socketFace:SetPoint("BOTTOMRIGHT", -SOCKET.inset, SOCKET.inset)
     local size = button._iconSize * (drop > 0 and SOCKET.snowIcon or 1)
     for _, get in ipairs(ICON_STATES) do
         local tex = button[get](button)
@@ -164,7 +163,14 @@ local function _placeSocket(button, drop)
             tex:SetSize(size, size)
         end
     end
-    if button.icon then button.icon:SetPoint("CENTER", 0, -drop / 2) end   -- exception(optional): only the close button's
+    if button.icon then button.icon:SetPoint("CENTER", 0, -drop / 2) end   -- exception(optional): only the close button's and the search's ?
+end
+
+-- The face lets the bar through, and the edge under it would show there: an edge is a
+-- ring only when what is inside it is solid, so the ground is laid over it first.
+local function _socketGround()
+    local face = _token("bar.socket")
+    return HDGR_ColorMath.Mix(_token("bar.bg"), { r = face.r, g = face.g, b = face.b }, face.a)
 end
 
 -- state.active: the window the button opens is on the screen.
@@ -172,13 +178,41 @@ function Skinners.BarSocket(button, _scheme, state)
     if not button._socketEdge then _buildSocket(button) end
     _placeSocket(button, Theme:Chrome("decorations") and SOCKET.snow or 0)
     local open = state ~= nil and state.active == true
-    local face, accent = _token("bar.socket"), _token("bar.line")
-    -- The face lets the bar through, and the edge under it would show there: an edge is a
-    -- ring only when what is inside it is solid, so the ground is laid over it first.
-    local ground = _token("bar.bg")
-    local mix = HDGR_ColorMath.Mix(ground, { r = face.r, g = face.g, b = face.b }, face.a)
+    local accent, mix = _token("bar.line"), _socketGround()
     _tint(button._socketEdge, open and accent or _token("bar.socketEdge"))
     _tint(button._socketFace, open and HDGR_ColorMath.Mix(mix, accent, SOCKET.glow) or mix)
+end
+
+-- ===== The bottom bar's size buttons ==========================================
+local SIZE_STEP = { inset = 1, bar = 8, thick = 1.5, off = 0.45 }
+
+local function _buildSizeStep(button)
+    button._socketEdge = button:CreateTexture(nil, "BACKGROUND", nil, 1)
+    button._socketFace = button:CreateTexture(nil, "BACKGROUND", nil, 2)
+    HDG.Plate.Rounded(button._socketEdge)
+    HDG.Plate.Rounded(button._socketFace)
+    button._socketEdge:SetAllPoints()
+    HDG.Plate.Ring(button._socketEdge, button._socketFace, SIZE_STEP.inset)
+    button._across, button._down = _fill(button, "ARTWORK"), _fill(button, "ARTWORK")
+    button._across:SetPoint("CENTER")
+    button._across:SetSize(SIZE_STEP.bar, SIZE_STEP.thick)
+    button._down:SetPoint("CENTER")
+    button._down:SetSize(SIZE_STEP.thick, SIZE_STEP.bar)
+end
+-- state.isPlus; state.isOff: there is no further to go; state.over: the mouse is on it.
+function Skinners.SizeStep(button, _scheme, state)
+    if not button._socketEdge then _buildSizeStep(button) end
+    _tint(button._socketEdge, _token(state.over and not state.isOff and "bar.line" or "bar.socketEdge"))
+    _tint(button._socketFace, _socketGround())
+    _tint(button._across, _token("bar.icon"))
+    _tint(button._down, _token("bar.icon"))
+    button._down:SetShown(state.isPlus)
+    button:SetAlpha(state.isOff and SIZE_STEP.off or 1)
+end
+-- The line between two things a bar says.
+function Skinners.BarRule(tex)
+    local c = _token("bar.text")
+    tex:SetColorTexture(c.r, c.g, c.b, 0.4)
 end
 
 -- ===== The sidebar ===========================================================
@@ -196,7 +230,7 @@ local function _buildNavRegion(frame)
     local edge = _fill(frame, "BORDER")
     edge:SetPoint("TOPRIGHT")
     edge:SetPoint("BOTTOMRIGHT")
-    edge:SetWidth(1)
+    HDG.Plate.Down(edge, 1)
     frame._nav = { ground = ground, shade = shade, edge = edge }
     return frame._nav
 end
@@ -236,7 +270,7 @@ function Paint.BuildNavRow(row)
     divider:SetTexture(ART .. "hdg_fadeline")
     divider:SetPoint("TOPLEFT", 6, 0)
     divider:SetPoint("TOPRIGHT", -6, 0)
-    divider:SetHeight(1)
+    HDG.Plate.Across(divider, 1)
     divider:SetAlpha(0.45)
     row._paint = { first = first, second = second, bar = bar, hover = hover, divider = divider }
 end
@@ -275,4 +309,213 @@ function Skinners.NavRow(row, scheme, state)
     local word = _token(bright and "nav.current" or state.group and "nav.group" or "nav.page")
     row._label:SetTextColor(word.r, word.g, word.b, 1)
     Paint.WordShadow(row._label, scheme)
+end
+
+-- ===== The search ============================================================
+-- The box in the title bar and the results under it. Open, the two are one shape: each is a
+-- rounded box squared off along the side where the other joins it, and only the box's rule
+-- crosses between them.
+local SEARCH = {
+    edge   = 1,
+    radius = { shut = 4, open = 6 },
+    corner = 8,        -- of the open box, with a unit to spare
+    drop   = 3,        -- its top comes down this far, out from under the wooden frame or Winter Veil's snow
+    hint   = 0.82,     -- of the words' own strength
+    glassX = 8,
+    clearX = -2,
+}
+-- The list's ground and its headings'. A dark scheme's panel colour is made for a card on the
+-- window's dark ground; a whole panel of it is paler than the screen it hangs over.
+local function _searchGrounds(scheme)
+    if scheme.isLight then return _token("surface.panel"), _token("surface.panel_header") end
+    local list = HDGR_ColorMath.Mix(_token("surface.sunken"), _token("surface.panel"), 0.5)
+    return list, HDGR_ColorMath.Mix(list, _token("surface.panel_header"), 0.35)
+end
+
+-- What stands in a panel starts SEARCH.edge in from its frame, and would cover part of a border
+-- a whole pixel wide. So the border gives way: it stands this far outside the frame.
+local function _out(edge) return HDG.Plate.Pixels(edge, SEARCH.edge) - SEARCH.edge end
+
+-- `join`: the side the other half is on, "TOP" or "BOTTOM". `drop`: how far its top comes down.
+local function _placeHalf(half, join, drop)
+    HDG.Plate.Fit(half.edge, function(edge)
+        local out = _out(edge)
+        edge:SetPoint("TOPLEFT", -out, join == "TOP" and 0 or out - drop)
+        edge:SetPoint("BOTTOMRIGHT", out, join == "BOTTOM" and 0 or -out)
+    end)
+end
+local function _buildHalf(frame, join)
+    local half = { edge = frame:CreateTexture(nil, "BACKGROUND", nil, 1), face = frame:CreateTexture(nil, "BACKGROUND", nil, 2),
+                   squareEdge = _strip(frame, join, SEARCH.corner, "BACKGROUND", 3), squareFace = _fill(frame, "BACKGROUND", 4) }
+    _placeHalf(half, join, 0)
+    HDG.Plate.Ring(half.edge, half.face, SEARCH.edge)
+    half.squareEdge:SetPoint(join .. "LEFT", half.edge, join .. "LEFT")
+    half.squareEdge:SetPoint(join .. "RIGHT", half.edge, join .. "RIGHT")
+    HDG.Plate.Fit(half.squareFace, function(face)   -- its sides alone: it is open where the halves meet
+        local by = HDG.Plate.Pixels(face, SEARCH.edge)
+        face:SetPoint("TOPLEFT", half.squareEdge, "TOPLEFT", by, 0)
+        face:SetPoint("BOTTOMRIGHT", half.squareEdge, "BOTTOMRIGHT", -by, 0)
+    end)
+    return half
+end
+local function _paintHalf(half, edge, face, isJoined)
+    local radius = SEARCH.radius[isJoined and "open" or "shut"]
+    HDG.Plate.Rounded(half.edge, radius)
+    HDG.Plate.Rounded(half.face, radius)
+    _tint(half.edge, edge)
+    _tint(half.face, face)
+    _tint(half.squareEdge, edge)
+    _tint(half.squareFace, face)
+    half.squareEdge:SetShown(isJoined)
+    half.squareFace:SetShown(isJoined)
+end
+
+local function _placeBoxWords(box, drop)
+    box:SetTextInsets(box._padLeft, box._padRight, drop, 0)
+    box._glass:SetPoint("LEFT", SEARCH.glassX, -drop / 2)
+    box._hint:SetPoint("LEFT", box._padLeft, -drop / 2)
+    box._clear:SetPoint("RIGHT", SEARCH.clearX, -drop / 2)
+end
+local function _paintBoxWords(box, scheme, isOpen)
+    local word = _token(isOpen and "text.heading" or "bar.icon")
+    box:SetTextColor(word.r, word.g, word.b, 1)
+    box._hint:SetTextColor(word.r, word.g, word.b, SEARCH.hint)
+    box:SetShadowColor(0, 0, 0, (isOpen or scheme.isLight) and 0 or 0.8)
+    _tint(box._glass, isOpen and _token("semantic.accent") or _token("bar.iconOver"))
+    for _, stroke in ipairs(box._strokes) do stroke:SetColorTexture(word.r, word.g, word.b, 1) end
+end
+
+-- state.isOpen: its results hang under it. state.over: the mouse is on it.
+function Skinners.TitleSearchBox(box, scheme, state)
+    local half = box._half
+    if not half then
+        half = _buildHalf(box, "BOTTOM")
+        box._half = half
+    end
+    local isOpen = state ~= nil and state.isOpen == true
+    local drop = (Theme:Chrome("windowBorder") or Theme:Chrome("decorations")) and SEARCH.drop or 0
+    _placeHalf(half, "BOTTOM", drop)
+    _placeBoxWords(box, drop)
+    local isLit = isOpen or (state ~= nil and state.over == true)
+    _paintHalf(half, _token(isLit and "bar.frame" or "bar.socketEdge"), _token(isOpen and "surface.sunken" or "bar.well"), isOpen)
+    _paintBoxWords(box, scheme, isOpen)
+end
+
+-- state.active: the mouse is on it.
+function Skinners.TitleSearchHelp(help, scheme, state)
+    Skinners.BarSocket(help, scheme, state)
+    local word = _token(state ~= nil and state.active and "bar.iconOver" or "bar.icon")
+    help.icon:SetTextColor(word.r, word.g, word.b, 1)
+    Paint.WordShadow(help.icon, scheme)
+end
+
+function Skinners.TitleSearchPanel(frame, scheme)
+    local half = frame._half
+    if not half then
+        half = _buildHalf(frame, "TOP")
+        half.rule = _strip(frame, "TOP", 1, "BORDER", 1)
+        frame._half = half
+    end
+    _paintHalf(half, _token("bar.frame"), (_searchGrounds(scheme)), true)
+    _tint(half.rule, _token("bar.frame"))
+end
+
+-- The card under the ?. It is all the headings' colour; each block under a heading is laid over it.
+function Skinners.TitleSearchHelpCard(frame, scheme)
+    local card = frame._card
+    if not card then
+        card = { edge = frame:CreateTexture(nil, "BACKGROUND", nil, 1), face = frame:CreateTexture(nil, "BACKGROUND", nil, 2) }
+        HDG.Plate.Fit(card.edge, function(edge)
+            local out = _out(edge)
+            edge:SetPoint("TOPLEFT", -out, out)
+            edge:SetPoint("BOTTOMRIGHT", out, -out)
+        end)
+        HDG.Plate.Ring(card.edge, card.face, SEARCH.edge)
+        HDG.Plate.Rounded(card.edge, SEARCH.radius.open)
+        HDG.Plate.Rounded(card.face, SEARCH.radius.open)
+        frame._card = card
+    end
+    local _, band = _searchGrounds(scheme)
+    _tint(card.edge, _token("bar.frame"))
+    _tint(card.face, band)
+end
+function Skinners.TitleSearchHelpBlock(frame, scheme)
+    local tex = frame._block
+    if not tex then
+        tex = { list = _fill(frame, "BACKGROUND", 3), over = _strip(frame, "TOP", 1, "BORDER", 1), under = _strip(frame, "BOTTOM", 1, "BORDER", 1) }
+        tex.list:SetAllPoints()
+        frame._block = tex
+    end
+    _tint(tex.list, (_searchGrounds(scheme)))
+    _tint(tex.over, _token("border.default"))
+    _tint(tex.under, _token("border.default"))
+end
+
+-- What the results stand on: the kinds' ground, the list's, and the foot's, whose corners are
+-- the panel's own.
+local function _buildSearchGround(frame)
+    local S, tex = HDG.Constants.TITLE_SEARCH, {}
+    tex.foot = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    HDG.Plate.Rounded(tex.foot, SEARCH.radius.open)
+    tex.foot:SetPoint("BOTTOMLEFT")
+    tex.foot:SetPoint("BOTTOMRIGHT")
+    tex.foot:SetHeight(S.FOOT_H + SEARCH.corner)
+    tex.kinds, tex.list = _fill(frame, "BACKGROUND", 2), _fill(frame, "BACKGROUND", 2)
+    tex.kinds:SetPoint("TOPLEFT")
+    tex.kinds:SetPoint("BOTTOMLEFT", 0, S.FOOT_H)
+    tex.kinds:SetWidth(S.KINDS_W)
+    tex.list:SetPoint("TOPLEFT", S.KINDS_W, 0)
+    tex.list:SetPoint("BOTTOMRIGHT", 0, S.FOOT_H)
+    tex.side, tex.over = _fill(frame, "BORDER"), _fill(frame, "BORDER")
+    tex.side:SetPoint("TOPRIGHT", tex.kinds, "TOPRIGHT")
+    tex.side:SetPoint("BOTTOMRIGHT", tex.kinds, "BOTTOMRIGHT")
+    HDG.Plate.Down(tex.side, 1)
+    tex.over:SetPoint("BOTTOMLEFT", 0, S.FOOT_H)
+    tex.over:SetPoint("BOTTOMRIGHT", 0, S.FOOT_H)
+    HDG.Plate.Across(tex.over, 1)
+    return tex
+end
+function Skinners.TitleSearchGround(frame, scheme)
+    local tex = frame._ground or _buildSearchGround(frame)
+    frame._ground = tex
+    local list, band = _searchGrounds(scheme)
+    _tint(tex.foot, band)
+    _tint(tex.kinds, _token("surface.sunken"))
+    _tint(tex.list, list)
+    _tint(tex.side, _token("border.default"))
+    _tint(tex.over, _token("border.default"))
+end
+
+-- A heading in the results: its band, its words, and the button to the kind's own screen.
+function Skinners.TitleSearchBand(tex, scheme)
+    local _, band = _searchGrounds(scheme)
+    tex:SetColorTexture(band.r, band.g, band.b, 1)
+end
+-- A light scheme's colours are made to read on its palest ground; a dark one's are not on these.
+local function _writeOn(fs, scheme, c, ground)
+    if not scheme.isLight then c = HDGR_ColorMath.Lighten(c, ground, HDGR_ColorMath.WORD) end
+    fs:SetTextColor(c.r, c.g, c.b, 1)
+end
+function Skinners.TitleSearchTitle(fs, scheme)
+    local _, band = _searchGrounds(scheme)
+    _writeOn(fs, scheme, _token("bar.lead"), band)   -- not the accent: that is what lights the words found
+end
+-- What to type, in the card's examples.
+function Skinners.TitleSearchTyped(fs, scheme)
+    _writeOn(fs, scheme, _token("semantic.accent"), (_searchGrounds(scheme)))
+end
+function Skinners.TitleSearchLink(fs, scheme)
+    _writeOn(fs, scheme, _token("semantic.accent"), _token("surface.sunken"))
+end
+function Skinners.TitleSearchSeeAll(button, scheme, state)
+    if not button._edge then
+        button._edge, button._face = button:CreateTexture(nil, "BACKGROUND", nil, 3), button:CreateTexture(nil, "BACKGROUND", nil, 4)
+        HDG.Plate.Rounded(button._edge)
+        HDG.Plate.Rounded(button._face)
+        button._edge:SetAllPoints()
+        HDG.Plate.Ring(button._edge, button._face, SEARCH.edge)
+    end
+    local isOver = state ~= nil and state.over == true
+    _tint(button._edge, _token(isOver and "semantic.accent" or "border.default"))
+    _tint(button._face, _token(scheme.isLight and "surface.raised" or "surface.sunken"))
 end

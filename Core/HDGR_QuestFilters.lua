@@ -16,7 +16,7 @@
 --   byGroup    { [group] = { [value] = true } }
 --   todo       the To do tick
 --   zones      { [zone] = true } where the player stands, or nil while that tick is off
---   query      the search, folded; npcSearch, titleHits and me go with it (HDG.QuestModels.SaysQuery)
+--   words      the search's words (HDG.SearchText); npcSearch, titleHits and me go with it (HDG.QuestModels.SaysQuery)
 --   progress   decorQuests.progress
 --   zoneOf     decorQuests.nextZones: { [decorID] = zone }
 --   owned      { [decorID] = true }

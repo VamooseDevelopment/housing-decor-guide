@@ -11,7 +11,7 @@ HDG.Plate = HDG.Plate or {}
 local Plate = HDG.Plate
 
 local ART    = "Interface\\AddOns\\HousingDecorGuide\\textures\\"
-local MARGIN = 5              -- texels of hdg_round4 that are corner
+local ROUND  = { [4] = { art = ART .. "hdg_round4", margin = 5 }, [6] = { art = ART .. "hdg_round6", margin = 7 } }   -- [radius]; margin: the texels that are corner
 local GLOSS  = 0.35           -- the light on a face's upper half
 local TICK   = {
     share  = 2 / 3,           -- of the box: Blizzard's art keeps as much clear round it
@@ -20,11 +20,83 @@ local TICK   = {
 }
 local STATES = { "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }
 
--- A white rounded box that stretches to any size; tint it.
-function Plate.Rounded(tex)
-    tex:SetTexture(ART .. "hdg_round4")
-    tex:SetTextureSliceMargins(MARGIN, MARGIN, MARGIN, MARGIN)
+-- A white rounded box that stretches to any size; tint it. `radius`: 4, or 6 for a large panel.
+function Plate.Rounded(tex, radius)
+    local round = ROUND[radius or 4]   -- exception(optional): a button's corner
+    tex:SetTexture(round.art)
+    tex:SetTextureSliceMargins(round.margin, round.margin, round.margin, round.margin)
     tex:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
+end
+
+-- ===== Whole screen pixels ===================================================
+-- A thing 1 unit wide is under a pixel on a small screen scale, and rounds to one or to none as
+-- it happens to fall: the search's card lost its bottom border that way (Vamoose, 2027-01-01).
+-- So a thin line's width, and a border's, is a whole number of pixels and never none. `fit`
+-- lays `region` out, and runs again whenever the scale changes (Plate.Refit).
+local _fits = {}   -- [region] = fit; a region is never freed
+function Plate.Fit(region, fit)
+    _fits[region] = fit
+    fit(region)
+end
+function Plate.Refit()
+    for region, fit in pairs(_fits) do fit(region) end
+end
+function Plate.Pixels(region, units) return PixelUtil.GetNearestPixelSize(units, region:GetEffectiveScale(), 1) end
+
+-- A line across or down, `units` thick.
+function Plate.Across(tex, units) Plate.Fit(tex, function() tex:SetHeight(Plate.Pixels(tex, units)) end) end
+function Plate.Down(tex, units)   Plate.Fit(tex, function() tex:SetWidth(Plate.Pixels(tex, units)) end) end
+
+-- `face` lies on `edge` and leaves `units` of it bare all round: that is the border.
+function Plate.Ring(edge, face, units)
+    Plate.Fit(face, function()
+        local by = Plate.Pixels(edge, units)
+        face:SetPoint("TOPLEFT", edge, "TOPLEFT", by, -by)
+        face:SetPoint("BOTTOMRIGHT", edge, "BOTTOMRIGHT", -by, by)
+    end)
+end
+
+-- The same border, where `face` is the one that stays put.
+function Plate.Around(edge, face, units)
+    Plate.Fit(edge, function()
+        local by = Plate.Pixels(edge, units)
+        edge:SetPoint("TOPLEFT", face, "TOPLEFT", -by, by)
+        edge:SetPoint("BOTTOMRIGHT", face, "BOTTOMRIGHT", by, -by)
+    end)
+end
+
+-- Four lines round `host`, over all that is drawn in it: for a card its own picture fills, which
+-- would cover part of a border laid underneath.
+function Plate.Outline(host)
+    local function line(from, to, lay)
+        local tex = host:CreateTexture(nil, "OVERLAY", nil, 7)
+        tex:SetTexture("Interface\\Buttons\\WHITE8X8")
+        tex:SetPoint(from)
+        tex:SetPoint(to)
+        lay(tex, 1)
+        return tex
+    end
+    return { line("TOPLEFT", "TOPRIGHT", Plate.Across), line("BOTTOMLEFT", "BOTTOMRIGHT", Plate.Across),
+             line("TOPLEFT", "BOTTOMLEFT", Plate.Down), line("TOPRIGHT", "BOTTOMRIGHT", Plate.Down) }
+end
+
+-- A line in a menu. Blizzard sizes a menu only after it is drawn, so it is asked what size that
+-- will be; and once, as the menu's textures go back to Blizzard's pool when it closes.
+function Plate.MenuPixels(units) return PixelUtil.GetNearestPixelSize(units, GetAppropriateTopLevelParent():GetScale(), 1) end
+
+-- A frame drawn with Blizzard's backdrop and a 1-unit edge: the edge's eight pieces.
+local function _fitBackdrop(frame)
+    local by = Plate.Pixels(frame, 1)
+    for _, corner in ipairs({ frame.TopLeftCorner, frame.TopRightCorner, frame.BottomLeftCorner, frame.BottomRightCorner }) do corner:SetSize(by, by) end
+    frame.TopEdge:SetHeight(by)
+    frame.BottomEdge:SetHeight(by)
+    frame.LeftEdge:SetWidth(by)
+    frame.RightEdge:SetWidth(by)
+end
+function Plate.Backdrop(frame, backdrop)
+    if frame:HasBackdropInfo(backdrop) then return end   -- every repaint asks
+    frame:SetBackdrop(backdrop)
+    Plate.Fit(frame, _fitBackdrop)
 end
 
 local function _tint(tex, c, a) tex:SetVertexColor(c.r, c.g, c.b, a or 1) end
@@ -38,8 +110,9 @@ local function _buildPair(widget)
 end
 
 local function _insetFace(pair, by)
-    pair.face:SetPoint("TOPLEFT", pair.edge, "TOPLEFT", by, -by)
-    pair.face:SetPoint("BOTTOMRIGHT", pair.edge, "BOTTOMRIGHT", -by, by)
+    if pair.by == by then return end
+    pair.by = by
+    Plate.Ring(pair.edge, pair.face, by)
 end
 
 local function _showNative(widget, on)

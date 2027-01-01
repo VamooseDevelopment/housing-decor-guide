@@ -206,7 +206,9 @@ function Layout:GetViewDimensions(config, view)
     if not viewSpec then
         error(("Layout:GetViewDimensions: unknown view %q"):format(tostring(view)), 2)
     end
-    local pad = clamp(resolveSpacing(windowCfg.padding))
+    local vpad = viewSpec.padding
+    if vpad == nil then vpad = windowCfg.padding end   -- as computeWindowCells insets it
+    local pads = normalizePadding(vpad)
     local gap = clamp(resolveSpacing(windowCfg.gap))
     local cols = self:ResolveViewTracks(viewSpec, "columns")
     local rows = self:ResolveViewTracks(viewSpec, "rows")
@@ -226,10 +228,10 @@ function Layout:GetViewDimensions(config, view)
         return sum, occupied
     end
 
-    local function resolveDim(value, tracks, dimName)
+    local function resolveDim(value, tracks, dimName, before, after)
         if value == "auto" then
             local sum, count = sumTracks(tracks, dimName)
-            return pad * 2 + sum + math.max(0, count - 1) * gap
+            return clamp(before) + clamp(after) + sum + math.max(0, count - 1) * gap
         elseif type(value) == "number" then
             return value
         else
@@ -238,8 +240,8 @@ function Layout:GetViewDimensions(config, view)
         end
     end
 
-    local w = resolveDim(viewSpec.width,  cols, "columns")
-    local h = resolveDim(viewSpec.height, rows, "rows")
+    local w = resolveDim(viewSpec.width,  cols, "columns", pads.left, pads.right)
+    local h = resolveDim(viewSpec.height, rows, "rows", pads.top, pads.bottom)
     return w, h
 end
 

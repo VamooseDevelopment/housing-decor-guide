@@ -20,6 +20,9 @@
 --     binding   = "<selector>"    (optional) { x, y } saved position
 --     setAction = "<ACTIONS key>" (optional) dispatched on drag-stop
 --   }
+--   overlay = { level, skin }     (optional) not a window of its own but a part of the frame
+--                                  `parent` gives: `level` frame levels over it, in its
+--                                  strata, painted by the role `skin`; it cannot be moved
 --   resize = {                     (optional) the player drags the bottom edge
 --     binding   = "<selector>"     the height now; the view's dynamicRows reads the same slot
 --     setAction = "<ACTIONS key>"  dispatched as the edge is dragged, payload { height }
@@ -126,16 +129,56 @@ local function _fitToScreen(win, frame)
 end
 
 -- ===== Frame creation ========================================================
+-- Drag wiring: WoW gives bottom-up GetLeft/GetTop; convert to top-down TOPLEFT y
+-- so the reconciler can restore position symmetrically.
+local function _makeMovable(frame, setAction)
+    frame:EnableMouse(true)
+    frame:SetMovable(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", function(self) self._isDragging = true; self:StartMoving() end)
+    frame:SetScript("OnDragStop", function(self)
+        self._isDragging = false
+        self:StopMovingOrSizing()
+        if not setAction then return end
+        local left, top = self:GetLeft(), self:GetTop()
+        -- GetLeft/GetTop are screen-absolute. Use UIParent:GetHeight() (not self's parent)
+        -- so non-UIParent-parented satellites (companion) persist in the right space.
+        local screenH = _G.UIParent:GetHeight()
+        if left and top and screenH then
+            HDG.Store:Dispatch({
+                type    = HDG.Constants.ACTIONS[setAction],
+                payload = { x = left, y = top - screenH },
+            })
+        end
+    end)
+end
+
+-- MEDIUM strata; SetToplevel pops to front on click; SetClampedToScreen keeps on-screen.
+-- Canvas (surface.sunken) so content panels float above it, matching the main window.
+local function _standAlone(frame, win)
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetToplevel(true)
+    frame:SetClampedToScreen(true)
+    if not win.position or win.position.movable ~= false then  -- exception(boundary): win.position is SV-backed; movable absent = default-on
+        _makeMovable(frame, win.position and win.position.setAction)
+    end
+    HDG.Theme:Register(frame, "Canvas")
+end
+
+-- It takes the mouse and the wheel, or both would go through to what it covers.
+local function _standOver(frame, parent, overlay)
+    frame:SetFrameLevel(parent:GetFrameLevel() + overlay.level)
+    frame:EnableMouse(true)
+    frame:EnableMouseWheel(true)
+    HDG.Theme:Register(frame, overlay.skin)
+end
+
 function W:_CreateOne(name, win)
     -- parent: win.parent() for visibility cascade (e.g. companion -> HouseEditorFrame);
     -- falls back to UIParent when absent.
     local parent = (win.parent and win.parent()) or _G.UIParent
     local frame = CreateFrame("Frame", "HDGR_Window_" .. name, parent, "BackdropTemplate")
-
-    -- MEDIUM strata; SetToplevel pops to front on click; SetClampedToScreen keeps on-screen.
-    frame:SetFrameStrata("MEDIUM")
-    frame:SetToplevel(true)
-    frame:SetClampedToScreen(true)
+    if win.overlay then _standOver(frame, parent, win.overlay) else _standAlone(frame, win) end
 
     -- Size from the composed window (fill-only -> the content view's dims).
     local state = HDG.Store:GetState()
@@ -146,34 +189,6 @@ function W:_CreateOne(name, win)
     -- a position binding has a saved value.
     local pos = win.position and win.position.default or { x = 200, y = -150 }
     frame:SetPoint("TOPLEFT", parent, pos.relPoint or "TOPLEFT", pos.x, pos.y)  -- exception(optional): position.default.relPoint optional, parent TOPLEFT
-
-    -- Drag wiring: WoW gives bottom-up GetLeft/GetTop; convert to top-down TOPLEFT y
-    -- so the reconciler can restore position symmetrically.
-    if not win.position or win.position.movable ~= false then  -- exception(boundary): win.position is SV-backed; movable absent = default-on
-        frame:EnableMouse(true)
-        frame:SetMovable(true)
-        frame:RegisterForDrag("LeftButton")
-        frame:SetScript("OnDragStart", function(self) self._isDragging = true; self:StartMoving() end)
-        local setAction = win.position and win.position.setAction
-        frame:SetScript("OnDragStop", function(self)
-            self._isDragging = false
-            self:StopMovingOrSizing()
-            if not setAction then return end
-            local left, top = self:GetLeft(), self:GetTop()
-            -- GetLeft/GetTop are screen-absolute. Use UIParent:GetHeight() (not self's parent)
-            -- so non-UIParent-parented satellites (companion) persist in the right space.
-            local screenH = _G.UIParent:GetHeight()
-            if left and top and screenH then
-                HDG.Store:Dispatch({
-                    type    = HDG.Constants.ACTIONS[setAction],
-                    payload = { x = left, y = top - screenH },
-                })
-            end
-        end)
-    end
-
-    -- Canvas (surface.sunken) so content panels float above it, matching the main window.
-    HDG.Theme:Register(frame, "Canvas")
 
     -- Hidden before anything is built in it, as the main window is. A new frame is shown:
     -- hidden only once built, a build that raised left an empty dark box on screen that
@@ -192,7 +207,7 @@ function W:_CreateOne(name, win)
     -- Decorative window-frame overlay (Housing Decor Guide theme only) -- same
     -- pattern as the main window: a child frame above content; WindowFrameBorder
     -- shows + stamps chrome.windowBorder when the scheme declares it, else hides.
-    HDG.UI.AttachWindowFrameBorder(frame)
+    if not win.overlay then HDG.UI.AttachWindowFrameBorder(frame) end
     if win.resize then _buildGrip(frame, win) end
 
     -- Interest set: shown + position binding + the layout's own selectors

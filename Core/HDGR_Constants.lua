@@ -87,6 +87,9 @@ HDG.Constants = {
     -- turned collected. The storage entry event that flips it lands in the same
     -- burst (same second, live 12.1.5), so this leaves it room without a visible lag.
     DECOR_ARRIVAL_CHECK_DELAY = 1.0,
+    -- Milliseconds of one frame the catalog build may use before it waits for the next
+    -- (about 2,500 decor; a 60 fps frame is 16.7 ms).
+    CATALOG_SLICE_MS = 4,
     -- Seconds after login (or /reload) before a zone alert loads a cold catalog:
     -- login is when every addon loads and the client is busiest (owner 2026-10-22).
     ZONE_ALERT_LOGIN_DELAY = 30,
@@ -1274,16 +1277,16 @@ HDG.Constants = {
         { collapseKey = "tools", noNavigate = true, label = "Tools",
           icon = "decor-controls-inspect-active", children = {
             -- Order (owner, 2026-12-01): Config, Import, Export, Your Data, then the
-            -- floating windows' launchers.
+            -- floating windows' launchers (`window`: the selector that says it is open).
             { label = "Config",    view = "config" },
             -- Import: launcher (no hubView under noNavigate Tools) -- the action sets
             -- BOTH the Styles tab and the import sub-view, so one dispatch lands the user there.
             { label = "Import",    launcher = "STYLES_OPEN_IMPORT" },
             { label = "Export",    launcher = "STYLES_OPEN_EXPORT" },
             { label = "Your Data", view = "data" },
-            { label = "Shopping List", launcher = "SHOPPING_WIDGET_TOGGLE" },
-            { label = "Zone Scanner",  launcher = "ZONE_POPUP_TOGGLE" },
-            { label = "Quest Tracker", launcher = "DQ_TRACKER_TOGGLE" },
+            { label = "Shopping List", launcher = "SHOPPING_WIDGET_TOGGLE", window = "shopping.windowVisible" },
+            { label = "Zone Scanner",  launcher = "ZONE_POPUP_TOGGLE", window = "zone.popupShown" },
+            { label = "Quest Tracker", launcher = "DQ_TRACKER_TOGGLE", window = "decorQuests.trackerShown" },
             -- Debug leaf: shown only in debug mode (gatedBy selector -> omitted when false).
             { label = "Debug",     view = "debug", gatedBy = "config.debug" },
         }},
@@ -1301,6 +1304,10 @@ HDG.Constants = {
     ACTIONS = {
         CONFIG_SET          = "HDGR_CONFIG_SET",
         CONFIG_SCALE_STEP   = "HDGR_CONFIG_SCALE_STEP",   -- payload: { direction = "inc"|"dec" }
+        TITLE_SEARCH_ASK    = "HDGR_TITLE_SEARCH_ASK",    -- payload: { query }; opens the results
+        TITLE_SEARCH_OPEN   = "HDGR_TITLE_SEARCH_OPEN",   -- payload: { isOpen }
+        TITLE_SEARCH_PICK   = "HDGR_TITLE_SEARCH_PICK",   -- payload: { key }; the lit row
+        TITLE_SEARCH_HELP   = "HDGR_TITLE_SEARCH_HELP",   -- payload: { isShown }; the card under the ?
         CONFIG_OPEN_SECTION = "HDGR_CONFIG_OPEN_SECTION", -- payload: { section }; the Config tab at that settings section (a window's settings cog)
         HARD_RESET          = "HDGR_HARD_RESET",
         COLLECTION_RESET    = "HDGR_COLLECTION_RESET",    -- wipes ownedDecorIDs; triggers fresh sweep
@@ -2101,6 +2108,57 @@ HDG.Constants.CONFIG_SECTIONS = {
     { key = "lumber",       title = "CFG_SEC_LUMBER" },
     { key = "advanced",     title = "CFG_SEC_ADVANCED" },
     { key = "about",        title = "CFG_ABOUT_SECTION" },
+}
+
+-- The main window's size, as a share of its own (account.config.scale; UI/HDGR_Controller_WindowSize.lua).
+HDG.Constants.WINDOW_SIZE = {
+    MIN = 0.5, MAX = 1.5,
+    STEPS = 10,              -- from nothing to 100%
+    H = 17, STEP_W = 19, SHARE_W = 36,   -- the bottom bar's control: its height, a button, the number
+    ROOM = 130,              -- what a message leaves free for it
+}
+
+-- A search word of MIN letters can be a typo; one of LONG letters can be two edits off (HDG.SearchReader).
+HDG.Constants.SEARCH_TYPO = { MIN = 4, LONG = 8 }
+
+-- The title bar's search (UI/HDGR_Selectors_TitleSearch.lua). KINDS: what it finds, in the
+-- order they stand when two fit alike. `screen`: the one the group's button opens with the
+-- words in its own search (`tab`, HDG.ControllerHelpers.Mechanics.SearchIn). `needsCatalog`:
+-- there is nothing to find of it before the catalog is in.
+HDG.Constants.TITLE_SEARCH = {
+    MIN_LETTERS      = 2,
+    MATERIAL_LETTERS = 4,       -- a recipe's materials answer from here: "oak" is in half of them
+    PAUSE            = 0.15,    -- s; the typing stops this long before anything is looked for
+    WIDTH = 458, BOX_H = 23, MAX_H = 492, EDGE = 1,
+    LIFT = 80,                  -- frame levels over the box: over the whole window and Winter Veil's snow
+    KINDS_W = 123, KIND_H = 26, KINDS_PAD = 5,
+    HEADING_H = 30, ROW_H = 37, FOOT_H = 26, NONE_H = 73,
+    BAR_ROOM = 5,               -- right of the list: a scrollbar is that much wider than its gutter
+    KINDS = {
+        { key = "screen", title = "TS_SCREENS" },
+        { key = "style",  title = "TS_STYLES",      screen = "TS_STYLES",      tab = "styles",      icon = "catalog-palette-icon" },
+        { key = "vendor", title = "TS_VENDORS",     screen = "TS_VENDOR_PAGE", tab = "acquisition", icon = "housing-decor-vendor_32", needsCatalog = true },
+        { key = "rep",    title = "TS_REPUTATIONS", screen = "TS_REPUTATIONS", tab = "reputations", needsCatalog = true },
+        { key = "decor",  title = "TS_DECOR",       screen = "TS_DECOR",       tab = "decor",       needsCatalog = true },
+        { key = "quest",  title = "TS_QUESTS",      screen = "TS_QUESTS",      tab = "decorQuests", needsCatalog = true },
+        { key = "recipe", title = "TS_RECIPES",     screen = "TS_RECIPES",     tab = "recipes",     needsCatalog = true },
+    },
+}
+-- The card under the search's ?. An example is TS_TRY_n, and what it finds TS_FINDS_n.
+HDG.Constants.TITLE_SEARCH_HELP = {
+    WIDTH = 424, SOCKET = 20,   -- the ? is that wide, and the card ends where it does
+    DROP  = 9,                  -- under the ?: clear of it, and of the title bar
+    LIFT  = 120,                -- frame levels over the ?: over the results too
+    SIDE  = 12, HEAD_H = 25, TRY_W = 184,
+    LETTER_H = 12, LINE_H = 19, PAD = 12, TOP = 8,   -- a block: its lines and PAD, which is TOP over them and the rest under
+    EXAMPLES = {
+        { key = "all",   title = "TS_HELP_ALL",   from = 1, to = 3 },
+        { key = "decor", title = "TS_HELP_DECOR", from = 4, to = 9 },
+    },
+    WORDS = {
+        { key = "filters", title = "TS_HELP_FILTERS", words = "TS_FILTER_WORDS", columns = 4, lines = 3 },
+        { key = "nots",    title = "TS_HELP_NOTS",    words = "TS_NOT_WORDS",    columns = 5, lines = 1 },
+    },
 }
 
 -- Outreach URLs (Config tab About section). The tutorial also sits on the House tab.

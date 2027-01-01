@@ -242,7 +242,7 @@ end
 -- ===== The window's own paint: the sidebar, the title and bottom bars ==========
 
 local NAV = { shade = 0.20, headTo = 0.6, lit = { light = 0.30, dark = 0.26, step = 0.02, least = 0.12 }, hover = 0.08 }
-local BAR = { shade = 0.25, tile = 10.5, lead = 0.55 }
+local BAR = { shade = 0.25, tile = 10.5, lead = 0.55, well = 0.55 }
 
 -- How strongly the page you are on is lit: never so much that its own name stops reading.
 local function _litStrength(side, accent, heading, isLight)
@@ -274,13 +274,14 @@ local function _barColors(C, P)
         local tile = Color.Darken(P.text_header, P.raised, BAR.tile)
         local socket = rgba(tile.r, tile.g, tile.b, 1)
         return { bg = P.panel_header, text = C.text_header, line = P.accent, lead = C.accent,
-                 tile = tile, socket = socket, socketEdge = socket,
+                 tile = tile, socket = socket, socketEdge = socket, well = socket, frame = P.accent,
                  icon = P.raised, iconOver = Color.Lighten(Color.Mix(P.accent, WHITE, BAR.lead), tile, Color.WORD) }
     end
     local ground = Color.Mix(P.panel_header, BLACK, BAR.shade)
     local lead = Color.Lighten(Color.Mix(P.accent, C.text_header, NAV.headTo), ground, Color.WORD)
     return { bg = ground, text = C.text_header, line = P.accent, lead = lead, tile = ground,
-             socket = rgba(0, 0, 0, 0.24), socketEdge = P.border, icon = C.text_header, iconOver = lead }
+             socket = rgba(0, 0, 0, 0.24), socketEdge = P.border,
+             well = Color.Mix(ground, BLACK, BAR.well), frame = P.accent, icon = C.text_header, iconOver = lead }
 end
 
 -- Words on a ground that is dark in every theme: a tooltip, a menu, a painting.
@@ -1289,7 +1290,7 @@ Palettes.Housing = function()
     p.paint = {
         nav = { group = hex("#ffdc6b"), page = hex("#f8f2e6"), current = hex("#ffffff"), line = hex("#c99a54"), arrow = hex("#ffd100"),
                 hover = hex("#ffd100", 0.09), lit = hex("#7d5f0d", 0.90), litMiddle = hex("#614911", 0.72), litEnd = hex("#614911", 0.09) },
-        bar = { text = hex("#ffffff"), lead = hex("#ffdc6b"), icon = hex("#ffffff"), iconOver = hex("#ffdc6b"), socket = hex("#000000", 0.42), socketEdge = hex("#6d5334") },
+        bar = { text = hex("#ffffff"), lead = hex("#ffdc6b"), icon = hex("#ffffff"), iconOver = hex("#ffdc6b"), socket = hex("#000000", 0.42), socketEdge = hex("#6d5334"), frame = hex("#c99a54") },
     }
     -- Chrome atlas table -- the contract the atlas-aware Skinners read (step 2).
     -- All Blizzard atlas strings, confirmed present on 12.0.7. Absent on every

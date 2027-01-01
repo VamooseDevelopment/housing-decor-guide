@@ -255,7 +255,7 @@ local function _searchText(rep)
         parts[#parts + 1] = v.zone
     end
     for _, item in ipairs(rep.items) do parts[#parts + 1] = item.name end
-    return table.concat(parts, "\n"):lower()
+    return HDG.SearchText.Loose(table.concat(parts, "\n"))
 end
 
 -- The items in runs of one gate (they are sorted so): one tier per code, and one per
@@ -410,13 +410,18 @@ function M.Amount(n)
     return HDG.Format.FormatAmount(n)
 end
 
+-- A rank said as its number and its name: "Rank 3, Cordial".
+function M.IsNamedRank(prog)
+    return prog.type == "friendship" and prog.label ~= "" and not prog.label:find("%d")
+end
+
 -- Where the player stands: "Revered", "Renown 9", "Rank 3, Cordial". A rank the game names
 -- by its own number ("Stage 3") is left at that.
 function M.AtText(prog)
     if prog.type == "renown" then return L("REP_RENOWN_N"):format(prog.code - LEVEL_BASE) end
     if prog.type ~= "friendship" or prog.label:find("%d") then return prog.label end
     local rank = L("REP_RANK_N"):format(prog.code - LEVEL_BASE)
-    return prog.label == "" and rank or L("REP_AT_RANK"):format(rank, prog.label)
+    return M.IsNamedRank(prog) and L("REP_AT_RANK"):format(rank, prog.label) or rank
 end
 
 local STEP = { renown = "LEVEL", friendship = "RANK", standard = "STANDING" }

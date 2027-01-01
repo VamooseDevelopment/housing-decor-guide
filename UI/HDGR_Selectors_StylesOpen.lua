@@ -10,6 +10,7 @@ HDG = HDG or {}
 local Selectors = HDG.Selectors
 local C         = HDG.Constants
 local Resolve   = HDG.StyleResolve
+local ST        = HDG.SearchText
 
 local function _text(key) return HDG.Locale:Get(key) end
 local function _paint(token, text) return HDG.Theme:ColorCode(token) .. text .. "|r" end
@@ -98,9 +99,9 @@ Selectors:Register("styles.side.rows", {
     calls = { "styles.sets" },
     fn = function(state, ctx)
         local detail, out = state.session.ui.styles.detail, {}
-        local needle = HDG.Format.Trim(detail.sideSearch):lower()
+        local words = ST.Words(detail.sideSearch)
         for _, set in ipairs(Selectors:Call("styles.sets", state, ctx)[detail.group]) do
-            if set.name:lower():find(needle, 1, true) then
+            if ST.Says(ST.Loose(set.name), words) then
                 out[#out + 1] = { id = set.id, name = set.name, isDone = set.isDone,
                                   count = set.toCollect and set.have .. "/" .. set.total or tostring(set.total) }
             end
@@ -201,14 +202,14 @@ Selectors:Register("styles.open.shown", {
         local detail      = state.session.ui.styles.detail
         local part        = Selectors:Call("styles.open.parts", state, ctx)[detail.part]
         local isCollected = Selectors:Call("decor.isCollected", state, ctx)
-        local needle      = HDG.Format.Trim(detail.search):lower()
+        local words       = ST.Words(detail.search)
         local function pieces(ids, cover)
             local out = {}
             for _, itemID in ipairs(ids) do
                 local row = HDG.HousingCatalogObserver:GetRow(itemID)
                 local have = isCollected(itemID)
                 if row and (not part or part.holds[itemID]) and not (detail.uncollected and have)   -- exception(nullable): the catalog is cold, or no longer has the decor
-                    and row.name:lower():find(needle, 1, true) then out[#out + 1] = _piece(row, have) end
+                    and ST.Says(ST.Loose(row.name), words) then out[#out + 1] = _piece(row, have) end
             end
             return _sorted(out, cover)
         end

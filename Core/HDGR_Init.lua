@@ -235,6 +235,7 @@ HDG.BlizzardEvents:_internalSubscribe("PLAYER_LOGIN", function()
 end)
 -- Scale/display changes: re-run the layout pipeline so "auto"-width widgets repaint at new dimensions.
 local function _refreshOnScale()
+    HDG.Plate.Refit()
     HDG:RefreshMainWindow("*")
 end
 HDG.BlizzardEvents:_internalSubscribe("UI_SCALE_CHANGED",   _refreshOnScale)

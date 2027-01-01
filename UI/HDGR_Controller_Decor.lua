@@ -34,7 +34,7 @@ local function _buildShownEdges(row)
         local line = row:CreateTexture(nil, "OVERLAY")
         line:SetPoint(side[1])
         line:SetPoint(side[2])
-        if i == 3 then line:SetWidth(1) else line:SetHeight(1) end
+        if i == 3 then HDG.Plate.Down(line, 1) else HDG.Plate.Across(line, 1) end
         HDG.Theme:Register(line, "AccentBar")
         edges[i] = line
     end

@@ -28,7 +28,7 @@ Selectors:Register("reputations.ask", {
     calls = { "reputations.ticks", "reputations.searchQuery", "reputations.canBuy", "reputations.needRep", "reputations.myFaction", "reputations.stats" },
     fn = function(state, ctx)
         local function read(name) return Selectors:Call("reputations." .. name, state, ctx) end
-        return { byGroup = RF.ByGroup(read("ticks")), query = read("searchQuery"):match("^%s*(.-)%s*$"):lower(),
+        return { byGroup = RF.ByGroup(read("ticks")), words = HDG.SearchText.Words(read("searchQuery")),
                  canBuy = read("canBuy"), needRep = read("needRep"), myFaction = read("myFaction"), stats = read("stats") }
     end,
 })
@@ -286,8 +286,10 @@ Selectors:Register("reputations._rowCache", {
 
 local _put, _rowFor = HDG.Memo.Put, HDG.Memo.RowFor
 
--- "2 decor to buy", "1 recipe to buy", "1 decor, 2 recipes to buy".
+-- "2 decor to buy", "1 recipe to buy", "1 decor, 2 recipes to buy"; after a rank and its
+-- name there is only room for "3 to buy".
 local function _toBuyText(rep, st)
+    if RM.IsNamedRank(st.prog) then return _text("REP_N_TO_BUY"):format(st.count.buy) end
     local n = { decor = 0, recipe = 0 }
     for _, item in ipairs(rep.items) do
         if st.state[item.key] == "buy" then n[item.kind] = n[item.kind] + 1 end

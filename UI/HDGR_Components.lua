@@ -421,7 +421,9 @@ function HDG.UI:Divider(parent)
     frame:SetHeight(1)
     if frame.CreateTexture then  -- exception(false-positive): Frame always has CreateTexture; mock-fidelity guard
         local tex = frame:CreateTexture(nil, "ARTWORK")
-        tex:SetAllPoints()
+        tex:SetPoint("TOPLEFT")
+        tex:SetPoint("TOPRIGHT")
+        HDG.Plate.Across(tex, 1)
         -- Register with Theme.Skinners.Divider so theme repaints flow through.
         HDG.Theme:Register(tex, "Divider")
     end
@@ -883,7 +885,7 @@ function HDG.UI:ShowNameLink(row, nameFs, tooltipRecipe, onClick)
         btn:SetPoint("TOPLEFT", nameFs, "TOPLEFT", 0, 2)
         btn:SetPoint("BOTTOMLEFT", nameFs, "BOTTOMLEFT", 0, -3)
         local ul = btn:CreateTexture(nil, "OVERLAY")
-        ul:SetHeight(1)
+        HDG.Plate.Across(ul, 1)
         ul:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 1)
         ul:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 1)
         HDG.Theme:Register(ul, "AccentBar")
@@ -1277,8 +1279,9 @@ end
 local function _drawFindBox(row, dd, placeholder)
     _attachFill(row, 0, "border.default"):SetAllPoints()
     local fill = _attachFill(row, 1, "ondark.menu")
-    fill:SetPoint("TOPLEFT", 1, -1)
-    fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    local by = HDG.Plate.MenuPixels(1)
+    fill:SetPoint("TOPLEFT", by, -by)
+    fill:SetPoint("BOTTOMRIGHT", -by, by)
     local hint = row:AttachFontString()
     hint:SetFontObject("GameFontDisable")
     hint:SetPoint("LEFT", FIND_PAD, 0)
@@ -1719,8 +1722,7 @@ function HDG.UI.Plaque(frame)
     frame._edge:SetAllPoints()
     HDG.UI.RoundedFill(frame._edge)
     frame._face = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-    frame._face:SetPoint("TOPLEFT", 1, -1)
-    frame._face:SetPoint("BOTTOMRIGHT", -1, 1)
+    HDG.Plate.Ring(frame._edge, frame._face, 1)
     HDG.UI.RoundedFill(frame._face)
     HDG.Theme:Register(frame, "Plaque")
 end
@@ -4580,11 +4582,6 @@ function HDG.UI:UrlCopyPopup()
     local f = CreateFrame("Frame", "HDGR_UrlCopyPopup", UIParent, "BackdropTemplate")
     f:SetSize(340, 28)
     f:SetFrameStrata("DIALOG")
-    f:SetBackdrop({
-        bgFile   = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = 1,
-    })
     HDG.Theme:Register(f, "Frame")
 
     local eb = CreateFrame("EditBox", nil, f)

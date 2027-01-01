@@ -219,6 +219,51 @@ function Mech.JumpToDecorQuests(show)
     if show then Mech.Dispatch(HDG.Constants.ACTIONS.DQ_SHOW, show) end   -- exception(nullable): the empty tracker's Open has nothing to show, the tab opens as is
 end
 
+-- A reputation's page on Reputations (rep = its key), and a set's on Styles (reputations.index,
+-- styles.sets).
+function Mech.JumpToReputation(rep)
+    _openViewReset("reputations")
+    Mech.Dispatch(HDG.Constants.ACTIONS.REP_SELECT, { rep = rep })
+end
+function Mech.JumpToStyle(set)
+    _openView("styles")
+    Mech.Dispatch(HDG.Constants.ACTIONS.STYLES_SELECT_COLLECTION, { collectionID = set.id, group = set.group })
+end
+
+-- The words the title bar's search found things by, in a screen's own search: "See all in ...".
+-- Its filters go, or what was counted would not be listed. Recipes' are saved with the
+-- character: they go only when nothing found gets past them.
+local SEARCH_IN = {}
+local function _searchBucket(view)
+    return function(text)
+        _openViewReset(view)
+        Mech.SetUITransientView(view, "searchQuery", text)
+    end
+end
+SEARCH_IN.decor, SEARCH_IN.acquisition = _searchBucket("decor"), _searchBucket("acquisition")
+SEARCH_IN.reputations = _searchBucket("reputations")
+function SEARCH_IN.decorQuests(text)
+    _openView("decorQuests")
+    Mech.Dispatch(HDG.Constants.ACTIONS.DQ_CLEAR_FILTERS, {})
+    Mech.SetUITransientView("decorQuests", "searchQuery", text)
+end
+function SEARCH_IN.recipes(text)
+    _openView("recipes")
+    Mech.SetUITransientView("recipes", "viewMode", "all")
+    Mech.SetUITransientView("recipes", "searchQuery", text)
+    if #HDG.Selectors:Call("recipes.shown", Mech.GetState(), {}) > 0 then return end
+    Mech.Dispatch(HDG.Constants.ACTIONS.RECIPES_CLEAR_FILTERS, {})
+    Mech.SetUITransientView("recipes", "searchQuery", text)
+end
+function SEARCH_IN.styles(text)
+    local A = HDG.Constants.ACTIONS
+    _openView("styles")
+    Mech.Dispatch(A.STYLES_SET_VIEW, { view = "landing" })
+    Mech.Dispatch(A.STYLES_LANDING_SET_FILTER, { filter = "all" })
+    Mech.Dispatch(A.STYLES_LANDING_SET_SEARCH, { text = text })
+end
+function Mech.SearchIn(tab, text) SEARCH_IN[tab](text) end
+
 -- Track: a Track button's spec (the selectors' _trackButton) -- follow it, or, already
 -- followed (t.on), stop. The tab's Track and the tracker's zone list Track (review L7).
 function Mech.TrackDecorQuests(t)

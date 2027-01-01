@@ -15,6 +15,7 @@ local Selectors = HDG.Selectors
 local C         = HDG.Constants
 local S         = C.STYLE_SHELVES
 local Resolve   = HDG.StyleResolve
+local ST        = HDG.SearchText
 
 local function _text(key) return HDG.Locale:Get(key) end
 local function _amount(n) return n > 0 and HDG.Format.FormatAmount(n) or "0" end
@@ -291,10 +292,10 @@ end
 -- ===== The search ============================================================
 
 -- itemID -> true for every decor of that name.
-local function _namedDecor(needle)
+local function _namedDecor(words)
     local out = {}
     HDG.HousingCatalogObserver:IterateRows(function(itemID, row)
-        if row.name:lower():find(needle, 1, true) then out[itemID] = true end
+        if ST.Says(ST.Loose(row.name), words) then out[itemID] = true end
     end)
     return out
 end
@@ -304,13 +305,13 @@ local function _hitsIn(set, named)
     return hits
 end
 -- The sets with such a decor in them, the most of it first. Opening one takes the search along.
-local function _addHolders(out, sets, needle, words)
-    local named, cards = _namedDecor(needle), {}
+local function _addHolders(out, sets, words, typed)
+    local named, cards = _namedDecor(words), {}
     for _, set in ipairs(sets) do
         local hits = _hitsIn(set, named)
         if #hits > 0 then
             local card = _smallCard(set)
-            card.pieces, card.line, card.find, card.hits = _pictures(hits), _text("STY_N_IN_IT"):format(#hits), words, #hits
+            card.pieces, card.line, card.find, card.hits = _pictures(hits), _text("STY_N_IN_IT"):format(#hits), typed, #hits
             cards[#cards + 1] = card
         end
     end
@@ -319,16 +320,16 @@ local function _addHolders(out, sets, needle, words)
         if a.hits ~= b.hits then return a.hits > b.hits end
         return a.name < b.name
     end)
-    _heading(out, "holders", _text("STY_WITH_DECOR"):format(words))
+    _heading(out, "holders", _text("STY_WITH_DECOR"):format(typed))
     _shelf(out, "holders", S.SMALLS, S.SMALL, cards)
 end
 
 -- The sets of the tab, group by group, split by whether the search names them.
-local function _split(sets, tab, needle)
+local function _split(sets, tab, words)
     local named, others = { mine = {}, concept = {}, collection = {} }, {}
     for group, list in pairs(named) do
         for _, set in ipairs((tab == "all" or tab == group) and sets[group] or {}) do   -- exception(false-positive): a group of another tab has no part in this one
-            local into = set.name:lower():find(needle, 1, true) and list or others
+            local into = ST.Says(ST.Loose(set.name), words) and list or others
             into[#into + 1] = set
         end
     end
@@ -343,19 +344,19 @@ Selectors:Register("styles.browse.rows", {
     calls = { "styles.sets" },
     fn = function(state, ctx)
         local landing = state.session.ui.styles.landing
-        local tab, words = landing.filter, HDG.Format.Trim(landing.search)
-        local searching, needle, out = words ~= "", words:lower(), {}
-        local sets, others = _split(Selectors:Call("styles.sets", state, ctx), tab, needle)
+        local tab, typed = landing.filter, HDG.Format.Trim(landing.search)
+        local searching, words, out = typed ~= "", ST.Words(typed), {}
+        local sets, others = _split(Selectors:Call("styles.sets", state, ctx), tab, words)
         if tab == "all" then _addYours(out, sets.mine, searching) end
         if tab == "mine" then
             for _, kind in ipairs(OWN_KINDS) do _addOwnKind(out, kind, _ofKind(sets.mine, kind.type), state, searching) end
         end
         _addShipped(out, "concept", sets.concept, tab, searching)
         _addShipped(out, "collection", sets.collection, tab, searching)
-        if #needle >= S.FIND then _addHolders(out, others, needle, words) end
+        if #typed >= S.FIND and #words > 0 then _addHolders(out, others, words, typed) end
         if #out == 0 then
             _gap(out)
-            _empty(out, "search", _text("STY_NO_MATCH"):format(words), "clearSearch", "STY_CLEAR_SEARCH")
+            _empty(out, "search", _text("STY_NO_MATCH"):format(typed), "clearSearch", "STY_CLEAR_SEARCH")
         end
         return out
     end,

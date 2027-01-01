@@ -23,7 +23,7 @@
 -- An ASK is what is asked, built by the selector acq.ask:
 --   byGroup       { [group] = { [value] = true } }, without "source:recipes"
 --   recipes       "source:recipes" is ticked
---   needle        the search in lower case, "" for none
+--   words         the search's words (HDG.SearchText), none for no search
 --   uncollected   the tick
 --   zones         { [zone] = true } where the player stands, or nil while that tick is off
 --   isCollected, isHiddenPvp   fn(itemID)
@@ -223,10 +223,6 @@ local function _ownPass(ask, v, skip)
     return true
 end
 
-local function _matchesSearch(v, needle)
-    return needle == "" or v.name:lower():find(needle, 1, true) ~= nil or v.zone:lower():find(needle, 1, true) ~= nil
-end
-
 -- What Hide PvP decor keeps: a vendor with a recipe, or with one decor that isn't PvP.
 local function _sellsMoreThanPvp(ask, v)
     if v.recipeCount > 0 then return true end
@@ -241,7 +237,7 @@ end
 -- them. The Zone menu's leave out where the player stands as well, or it would only ever
 -- offer that.
 local function _vendorPass(ask, v, skip)
-    if not _matchesSearch(v, ask.needle) then return false end
+    if not HDG.SearchText.Says(v.search, ask.words) then return false end
     if ask.zones and skip ~= "zone" and not ask.zones[v.zone] then return false end
     if ask.recipes and not _sellsRecipe(ask, v) then return false end
     if ask.hidesPvp and not _sellsMoreThanPvp(ask, v) then return false end

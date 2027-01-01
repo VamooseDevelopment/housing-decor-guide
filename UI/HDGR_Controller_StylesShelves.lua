@@ -85,12 +85,15 @@ local function _solid(card, layer, sublevel, token)
     return tex
 end
 
+local function _toneEdge(card, token)
+    for _, line in ipairs(card._edge) do HDG.UI.ToneTexture(line, token) end
+end
+
 local function _buildGround(card)
-    card._edge = _solid(card, "BACKGROUND", -8, "border.default")
-    card._edge:SetAllPoints()
     card._ground = _solid(card, "BACKGROUND", -7, "surface.sunken")
-    card._ground:SetPoint("TOPLEFT", 1, -1)
-    card._ground:SetPoint("BOTTOMRIGHT", -1, 1)
+    card._ground:SetAllPoints()
+    card._edge = HDG.Plate.Outline(card)
+    _toneEdge(card, "border.default")
     card._room = Scene.Build(card)
     card._niche = card:CreateTexture(nil, "BACKGROUND", nil, -6)
     card._niche:SetPoint("CENTER", card, "TOP", 0, -S.PICTURE / 2)
@@ -104,8 +107,8 @@ end
 
 local function _buildCaption(card)
     card._cap = _solid(card, "BORDER", 0, "surface.sunken")
-    card._cap:SetPoint("BOTTOMLEFT", 1, 1)
-    card._cap:SetPoint("BOTTOMRIGHT", -1, 1)
+    card._cap:SetPoint("BOTTOMLEFT", card._ground)
+    card._cap:SetPoint("BOTTOMRIGHT", card._ground)
     card._nameFs = HDG.UI.RowText(card, "body", "TextHeading", "LEFT")
     card._nameFs:SetWordWrap(false)
     card._lineFs = HDG.UI.RowText(card, "small", "Text", "LEFT")
@@ -131,8 +134,11 @@ local function _buildFlag(card)
     card._flagFs:SetText(_text("STY_TODAYS_ROOM"))
     card._flag:SetPoint("TOPLEFT", card._flagFs, "TOPLEFT", -13, 6)
     card._flag:SetPoint("BOTTOMRIGHT", card._flagFs, "BOTTOMRIGHT", 11, -6)
-    card._flagEdge:SetPoint("TOPLEFT", card._flag, "TOPLEFT", 0, 1)
-    card._flagEdge:SetPoint("BOTTOMRIGHT", card._flag, "BOTTOMRIGHT", 1, -1)
+    HDG.Plate.Fit(card._flagEdge, function(edge)   -- three sides: the card's own edge is the fourth
+        local by = HDG.Plate.Pixels(edge, 1)
+        edge:SetPoint("TOPLEFT", card._flag, "TOPLEFT", 0, by)
+        edge:SetPoint("BOTTOMRIGHT", card._flag, "BOTTOMRIGHT", by, -by)
+    end)
 end
 
 -- Where to start another: two buttons, each with what it makes while there is room to say it.
@@ -160,8 +166,8 @@ local function _onCardClick(self)
     if ed.kind == "new" then return end
     _dispatch("STYLES_SELECT_COLLECTION", { collectionID = ed.id, group = ed.group, find = ed.find })
 end
-local function _onCardEnter(self) if self._ed.kind == "card" then HDG.UI.ToneTexture(self._edge, "semantic.accent") end end
-local function _onCardLeave(self) HDG.UI.ToneTexture(self._edge, "border.default") end
+local function _onCardEnter(self) if self._ed.kind == "card" then _toneEdge(self, "semantic.accent") end end
+local function _onCardLeave(self) _toneEdge(self, "border.default") end
 -- What a shipped set is about. Today's room says it on the card.
 local function _cardTip(self)
     local ed = self._ed
@@ -279,7 +285,7 @@ local function _paintNew(card, ed, width, height)
 end
 local function _paintCard(card, ed, width, height)
     card._ed = ed
-    HDG.UI.ToneTexture(card._edge, "border.default")
+    _toneEdge(card, "border.default")
     if ed.kind == "new" then return _paintNew(card, ed, width, height) end
     _hideStarts(card)
     _show(card, CARD_PARTS, true)

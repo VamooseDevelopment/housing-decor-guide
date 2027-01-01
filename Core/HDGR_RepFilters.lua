@@ -13,7 +13,7 @@
 --
 -- An ASK is what is asked, built by the selector reputations.ask:
 --   byGroup     { [group] = { [value] = true } }
---   query       the search in lower case, "" for none
+--   words       the search's words (HDG.SearchText), none for no search
 --   canBuy      something here can be bought with the standing the player has
 --   needRep     something here needs a higher one; with canBuy, either will do
 --   myFaction   only what this character can earn
@@ -80,7 +80,7 @@ function RF.Passes(ask, rep, skip)
     for group, wanted in pairs(ask.byGroup) do
         if group ~= skip and not _hasOneOf(ask, rep, group, wanted) then return false end
     end
-    return ask.query == "" or rep.search:find(ask.query, 1, true) ~= nil
+    return HDG.SearchText.Says(rep.search, ask.words)
 end
 
 -- { [tick] = how many reputations it would list } for one group.

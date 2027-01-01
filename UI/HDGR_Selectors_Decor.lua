@@ -48,14 +48,60 @@ Selectors:Register("decor.filterQuery", {
     end,
 })
 
--- fn(row) -> true when the row answers every word in the search box: by name,
--- Blizzard tag, tag of the player's, facet or vision word (UI/HDGR_DecorSearch.lua).
--- An empty box matches every row.
-Selectors:Register("decor.matchesSearch", {
-    reads = { "account.myTags" },
-    calls = { "decor.filterQuery" },
+-- The words decor is found by, for telling a typo (HDG.SearchReader): gathered by the first
+-- search that needs them, again once the catalog changes.
+Selectors:Register("decor.searchVocab", {
+    memoized = true,
+    reads = { "session.resolvers.catalog.tick", "session.resolvers.staticData.tick" },
+    fn = function() return HDG.SearchReader.NewVocab() end,
+})
+
+-- fn(word): does any decor answer it, as it is typed? Then it is no typo.
+Selectors:Register("decor.isWordFound", {
+    reads = { "session.resolvers.catalog.tick", "session.resolvers.staticData.tick" },
+    calls = { "decor.filterKnown" },
     fn = function(state, ctx)
-        return HDG.DecorSearch.Build(Selectors:Call("decor.filterQuery", state, ctx), state.account.myTags)
+        local known = Selectors:Call("decor.filterKnown", state, ctx)
+        return function(word) return HDG.DecorSearch.Finds(word, known) end
+    end,
+})
+
+-- The search with its typos put right; false when it has none.
+Selectors:Register("decor.searchCorrected", {
+    memoized = true,
+    calls = { "decor.filterQuery", "decor.searchVocab", "decor.isWordFound", "catalog.isReady" },
+    fn = function(state, ctx)
+        if not Selectors:Call("catalog.isReady", state, ctx) then return false end
+        return HDG.SearchReader.Corrected(Selectors:Call("decor.filterQuery", state, ctx), Selectors:Call("decor.searchVocab", state, ctx),
+                                          Selectors:Call("decor.isWordFound", state, ctx)) or false   -- exception(nullable): no typo
+    end,
+})
+
+-- The search as the Decor search reads it (UI/HDGR_DecorSearch.lua): { matches = fn(row), reading }.
+-- An empty box matches every row.
+Selectors:Register("decor.searchReading", {
+    memoized = true,
+    reads = { "session.resolvers.catalog.tick", "session.resolvers.staticData.tick" },
+    calls = { "decor.filterQuery", "decor.searchCorrected", "decor.filterKnown" },
+    fn = function(state, ctx)
+        local query = Selectors:Call("decor.searchCorrected", state, ctx) or Selectors:Call("decor.filterQuery", state, ctx)
+        local matches, reading = HDG.DecorSearch.Build(query, Selectors:Call("decor.filterKnown", state, ctx))
+        return { matches = matches, reading = reading }
+    end,
+})
+Selectors:Register("decor.matchesSearch", {
+    calls = { "decor.searchReading" },
+    fn = function(state, ctx) return Selectors:Call("decor.searchReading", state, ctx).matches end,
+})
+-- What was looked for, where that is not each word typed: a typo put right, a filter's word, "not",
+-- "or", or the words some decor does fit.
+Selectors:Register("decor.searchSaid", {
+    reads = { "account.config.locale" },
+    calls = { "decor.searchReading", "decor.searchCorrected" },
+    fn = function(state, ctx)
+        local reading = Selectors:Call("decor.searchReading", state, ctx).reading
+        if not HDG.SearchReader.IsSaid(reading) and not Selectors:Call("decor.searchCorrected", state, ctx) then return false end
+        return HDG.SearchReader.Said(reading)
     end,
 })
 
@@ -954,7 +1000,7 @@ Selectors:Register("decor.listSummary", {
 
 -- The heading over the list: "2,484 decor", or what the filters leave of them.
 Selectors:Register("decor.countLabel", {
-    calls = {"decor.headerDenominator", "decor.filterActive", "decor.listSummary"},
+    calls = {"decor.headerDenominator", "decor.filterActive", "decor.listSummary", "decor.searchSaid"},
     fn = function(state, ctx)
         local all = Selectors:Call("decor.headerDenominator", state, ctx)
         if all == 0 then return "" end   -- the catalog has not loaded
@@ -962,7 +1008,9 @@ Selectors:Register("decor.countLabel", {
             return HDG.Locale:Get("DECOR_COUNT_ALL"):format(HDG.Format.FormatAmount(all))
         end
         local shown = Selectors:Call("decor.listSummary", state, ctx).shown
-        if shown == 0 then return HDG.Locale:Get("DECOR_COUNT_NONE") end
+        local said = Selectors:Call("decor.searchSaid", state, ctx)
+        if shown == 0 then return said and HDG.Locale:Get("DECOR_COUNT_NONE_FOR"):format(said) or HDG.Locale:Get("DECOR_COUNT_NONE") end
+        if said then return HDG.Locale:Get("DECOR_COUNT_FOUND_FOR"):format(HDG.Format.FormatAmount(shown), said) end
         return HDG.Locale:Get("DECOR_COUNT_FOUND"):format(HDG.Format.FormatAmount(shown))
     end,
 })

@@ -191,8 +191,7 @@ local function _layoutThemeCell(cell)
     cell.border:SetSize(SWATCH_W, SWATCH_H)
     cell.border:SetPoint("LEFT", cell, "LEFT", 6, 0)
     cell.panel = cell:CreateTexture(nil, "ARTWORK", nil, 2)
-    cell.panel:SetPoint("TOPLEFT", cell.border, "TOPLEFT", 1, -1)
-    cell.panel:SetPoint("BOTTOMRIGHT", cell.border, "BOTTOMRIGHT", -1, 1)
+    HDG.Plate.Ring(cell.border, cell.panel, 1)
     cell.accent = cell:CreateTexture(nil, "ARTWORK", nil, 3)
     cell.accent:SetPoint("TOPLEFT", cell.panel, "TOPLEFT", 0, 0)
     cell.accent:SetPoint("BOTTOMLEFT", cell.panel, "BOTTOMLEFT", 0, 0)
@@ -326,13 +325,8 @@ end
 function ConfigController:Wire(rootFrame)
     _wireSectionList(rootFrame)
 
-    -- CONFIG_SCALE_STEP reducer owns clamp [0.5,1.5]; view dispatches direction only.
-    HDG.UI.OnClick(rootFrame, "configPanel.scaleDecBtn", function()
-        dispatch("CONFIG_SCALE_STEP", { direction = "dec" })
-    end)
-    HDG.UI.OnClick(rootFrame, "configPanel.scaleIncBtn", function()
-        dispatch("CONFIG_SCALE_STEP", { direction = "inc" })
-    end)
+    HDG.UI.OnClick(rootFrame, "configPanel.scaleDecBtn", function() HDG.WindowSize.Step("dec") end)
+    HDG.UI.OnClick(rootFrame, "configPanel.scaleIncBtn", function() HDG.WindowSize.Step("inc") end)
 
     HDG.UI.OnClick(rootFrame, "configPanel.minimapResetBtn", function()
         HDG.MinimapButton:ResetPosition()
@@ -349,7 +343,10 @@ function ConfigController:Wire(rootFrame)
     _wireDangerZone(rootFrame)
 end
 
--- Everything on the tab is binding-driven.
-function ConfigController:Refresh(_rootFrame, _ctx) end
+-- Bindings drive the tab, but for how large the screen lets the window be.
+function ConfigController:Refresh(rootFrame, _ctx)
+    HDG.UI.SetEnabledLook(HDG.UI.W(rootFrame, "configPanel.scaleDecBtn"), HDG.WindowSize.CanStep("dec"))
+    HDG.UI.SetEnabledLook(HDG.UI.W(rootFrame, "configPanel.scaleIncBtn"), HDG.WindowSize.CanStep("inc"))
+end
 
 HDG.Controllers:Register("config", ConfigController)

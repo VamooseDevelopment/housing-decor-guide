@@ -2,7 +2,7 @@
 ## Title: Vamoose's Housing Decor Guide
 ## Notes: Track, craft, preview, and acquire housing decorations across all professions
 ## Author: Vamoose
-## Version: 3.59.1
+## Version: 3.60.0
 ## SavedVariables: HDG_DB
 ## SavedVariablesPerCharacter: HDG_DB_CURRENT_PROFILE
 ## IconTexture: Interface\AddOns\HousingDecorGuide\textures\Vamoose_HDG_400_trans
@@ -48,6 +48,7 @@ Core\HDGR_VendorRank.lua
 Core\HDGR_Requirements.lua
 Core\HDGR_RecipeSourceParse.lua
 Core\HDGR_Memo.lua
+Core\HDGR_SearchText.lua
 Core\HDGR_Paths.lua
 Core\HDGR_Log.lua
 Core\HDGR_Locale.lua
@@ -136,6 +137,7 @@ Core\HDGR_Actions_Projects.lua
 Core\HDGR_Actions_Blueprints.lua
 Core\HDGR_Actions_Companion.lua
 Core\HDGR_Actions_Removalist.lua
+Core\HDGR_Actions_TitleSearch.lua
 Core\HDGR_StoreResolvers.lua
 # Loads after Store so Config:Initialize can call Store:GetState; the
 # schema must come first because Config indexes it by name at file-load.
@@ -176,6 +178,8 @@ UI\LayoutConfig\HDGR_LayoutConfig_Zone.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Lumber.lua
 UI\LayoutConfig\HDGR_LayoutConfig_DecorQuestTracker.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Removalist.lua
+UI\LayoutConfig\HDGR_LayoutConfig_TitleSearch.lua
+UI\LayoutConfig\HDGR_LayoutConfig_TitleSearchHelp.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Projects.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Blueprints.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Nav.lua
@@ -193,6 +197,7 @@ UI\HDGR_Selectors.lua
 # Shared pure builder for the Blizzard category/subcategory icon nav (Curator + picker).
 UI\HDGR_CategoryNav.lua
 # Shared pure builder: what a decor search box matches (name, Blizzard tags, facets, vision words).
+UI\HDGR_SearchReader.lua
 UI\HDGR_DecorSearch.lua
 # Debug instrumentation: runtime selector call-count logger.
 # Inert when not enabled (/hdgrsl start) -- safe to leave loaded.
@@ -234,6 +239,8 @@ UI\HDGR_Selectors_StylesOpen.lua
 UI\HDGR_Selectors_Shopping.lua
 UI\HDGR_Selectors_ShoppingTrip.lua
 UI\HDGR_Selectors_VendorSidebar.lua
+UI\HDGR_TitleSearch.lua
+UI\HDGR_Selectors_TitleSearch.lua
 UI\HDGR_Selectors_Zone.lua
 UI\HDGR_Selectors_Lumber.lua
 UI\HDGR_Selectors_Removalist.lua
@@ -243,6 +250,7 @@ UI\HDGR_Selectors_Pets.lua
 UI\HDGR_Controllers.lua
 UI\HDGR_Controller_Helpers_Mechanics.lua
 UI\HDGR_Controller_Helpers_UI.lua
+UI\HDGR_StandingHeading.lua
 UI\HDGR_RowRegistry.lua
 
 # ===== Data (loaded only when a consumer needs it) =====
@@ -253,6 +261,7 @@ data\HDGR_DecorQuestIndex.lua
 data\HDGR_FacetDB.lua
 # The words of each decor's free-text vision tags, for the Decor search (UI\HDGR_DecorSearch.lua).
 data\HDGR_DecorSearchDB.lua
+data\HDGR_SearchLexicon.lua
 data\HDGR_ReagentsDB.lua
 data\HDGR_ProfessionsDB.lua
 data\HDGR_TrainersDB.lua
@@ -391,6 +400,10 @@ UI\HDGR_Controller_Data.lua
 UI\HDGR_Controller_ShoppingRows.lua
 UI\HDGR_Controller_Shopping.lua
 UI\HDGR_Controller_VendorSidebar.lua
+UI\HDGR_Controller_TitleSearchRows.lua
+UI\HDGR_Controller_TitleSearch.lua
+UI\HDGR_Controller_TitleSearchBox.lua
+UI\HDGR_Controller_WindowSize.lua
 UI\HDGR_Controller_Companion.lua
 UI\HDGR_Controller_Zone.lua
 UI\HDGR_Controller_Lumber.lua

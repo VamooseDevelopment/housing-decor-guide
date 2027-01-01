@@ -99,16 +99,21 @@ HDG.LayoutConfig = {
             gap = "sm",
             order = 10,
         },
-        -- Spacer absorbs the slack between left-anchored tabs (order 1..N)
-        -- and the right-anchored close button (order 100). Implemented as
-        -- width=fill slack absorber so the close button stays right-anchored.
-        -- Always present (no compact mode; Shopping/Zone are separate windows).
+        -- Two spacers take the bar's slack between them, so the search stands in the middle
+        -- of what the logo and the version leave.
         ["chrome.spacer"] = {
             ["in"]   = "chrome.body",
             layout   = "horizontal",
             width    = "fill",
             height   = 22,
             order    = 50,
+        },
+        ["chrome.spacerRight"] = {
+            ["in"]   = "chrome.body",
+            layout   = "horizontal",
+            width    = "fill",
+            height   = 22,
+            order    = 70,
         },
 
         -- ===== Status rail body =====
@@ -133,6 +138,14 @@ HDG.LayoutConfig = {
             order     = 1,
         },
 
+        -- The message rail: over the house's level, never over the size buttons.
+        ["status.messages"] = {
+            ["in"]    = "status.body",
+            layout    = "fill",
+            padding   = { top = 0, bottom = 0, left = 0, right = HDG.Constants.WINDOW_SIZE.ROOM },
+            order     = 10,
+        },
+
         -- Per-tab sections live in UI/LayoutConfig/ files.
     },
 
@@ -142,8 +155,8 @@ HDG.LayoutConfig = {
         ["statusRailPanel.rail"] = {
             tooltip = false,
             kind = "statusRail",
-            ["in"] = "status.body",
-            order   = 10,  -- overlay over the persistent bar (order 1)
+            ["in"] = "status.messages",
+            order   = 10,
             binding = { entry = "status.current" },
         },
 
@@ -180,6 +193,17 @@ HDG.LayoutConfig = {
             order    = 2,
             binding  = { text = "status.houseInfo" },
         },
+        -- The window's size: - 100% + (UI/HDGR_Controller_WindowSize.lua).
+        ["status.windowSize"] = {
+            tooltip  = false,   -- each part has its own
+            kind     = "windowSize",
+            ["in"]   = "status.persistent",
+            font     = "small",
+            width    = "auto",
+            height   = HDG.Constants.WINDOW_SIZE.H,
+            order    = 3,
+            binding  = { size = "status.windowSize" },
+        },
 
         -- Per-tab widgets live in UI/LayoutConfig/ files.
     },
@@ -199,10 +223,10 @@ HDG.LayoutConfig = {
 -- Chrome slot-views. per ADR-025. width is a placeholder; ComposeWindow spans
 -- it to window width for top/bottom slots. Only height matters.
 HDG.LayoutConfig.window.views.chrome = {
-    controllers = { "chrome" },
+    controllers = { "chrome", "titleSearchBox" },
     standalone = true,
-    width   = 420,                  -- placeholder; ComposeWindow spans to window width at runtime.
-                                    -- Sized past the logo(246)+version+gap+close(22) fixed widths so
+    width   = 930,                  -- placeholder; ComposeWindow spans to window width at runtime.
+                                    -- Sized past the logo, search, version and buttons' fixed widths so
                                     -- the static over-spec check passes (only height matters live).
     height  = CHROME_HEIGHT,
     padding = 0,                    -- title bar fills the slot flush (same fix as status: window "sm" pad pushed it 4px low + overflowed the slot)
@@ -211,9 +235,9 @@ HDG.LayoutConfig.window.views.chrome = {
     cells   = { body = { col = 1, row = 1, colSpan = 1, rowSpan = 1 } },
 }
 HDG.LayoutConfig.window.views.status = {
-    controllers = {},
+    controllers = { "windowSize" },
     standalone = true,
-    width   = 100,                  -- placeholder; ComposeWindow spans to window width
+    width   = 300,                  -- placeholder; ComposeWindow spans to window width
     height  = STATUS_RAIL_HEIGHT,
     padding = 0,                    -- rail fills the slot flush (window "sm" pad would push it 4px low + overflow)
     columns = { "fill" },
@@ -252,7 +276,21 @@ HDG.LayoutConfig.widgets["chromePanel.title"] = {
     width    = 246, height = 24, order = 1,
 }
 
--- Version: right-aligned, just left of the close button (chrome.spacer pushes both right).
+-- The search. Its results are the window "titleSearch"
+-- (UI/LayoutConfig/HDGR_LayoutConfig_TitleSearch.lua), which hangs from this box.
+HDG.LayoutConfig.widgets["chromePanel.search"] = {
+    tooltip = false,
+    kind    = "titleSearchBox", ["in"] = "chrome.body",
+    font    = "small", placeholder = "locale:TS_PLACEHOLDER",
+    width   = HDG.Constants.TITLE_SEARCH.WIDTH, height = HDG.Constants.TITLE_SEARCH.BOX_H, order = 60,
+}
+HDG.LayoutConfig.widgets["chromePanel.searchHelp"] = {
+    tooltip = false,   -- its card is the window "titleSearchHelp"
+    kind    = "titleSearchHelp", ["in"] = "chrome.body",
+    font    = "body", width = HDG.Constants.TITLE_SEARCH_HELP.SOCKET, height = HDG.Constants.TITLE_SEARCH_HELP.SOCKET, order = 61,
+}
+
+-- Version: right-aligned, just left of the close button (the spacers push both right).
 -- Sized to its text ("auto"): with no width it was a second fill track and took half
 -- the spacer's slack, so the Winter Veil garland, which runs up to this widget's
 -- left edge, stopped mid-bar (2026-11-01).

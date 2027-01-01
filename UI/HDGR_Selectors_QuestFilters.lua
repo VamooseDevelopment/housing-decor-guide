@@ -96,7 +96,7 @@ Selectors:Register("decorQuests.ask", {
             byGroup   = QF.ByGroup(read("decorQuests.ticks")),
             todo      = read("decorQuests.todo"),
             zones     = read("decorQuests.inCurrentZone") and read("decorQuests.currentZones") or nil,
-            query     = QM.Query({ searchQuery = read("decorQuests.searchQuery") }),
+            words     = HDG.SearchText.Words(read("decorQuests.searchQuery")),
             npcSearch = read("decorQuests.npcSearch"),
             titleHits = read("decorQuests.titleHits"),
             me        = read("decorQuests.models").me,

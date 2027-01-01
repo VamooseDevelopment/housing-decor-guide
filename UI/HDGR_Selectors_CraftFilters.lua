@@ -11,6 +11,7 @@ local Selectors = HDG.Selectors
 local C  = HDG.Constants
 local CF = HDG.CraftFilters
 local RM = HDG.RecipeModels
+local ST = HDG.SearchText
 
 local UI_PATH = "session.ui.recipes"
 
@@ -50,19 +51,19 @@ Selectors:Register("recipes.decorRecipes", {
 })
 
 -- What the search reads of each recipe: its name, its profession and its materials.
-Selectors:Register("recipes.words", {
+Selectors:Register("recipes.texts", {
     memoized = true,
     reads = { "session.itemNames.names" },
     calls = { "recipes.decorRecipes", "recipes.db" },
     fn = function(state, ctx)
-        local db, out, words = Selectors:Call("recipes.db", state, ctx), {}, {}
+        local db, out, parts = Selectors:Call("recipes.db", state, ctx), {}, {}
         for _, m in ipairs(Selectors:Call("recipes.decorRecipes", state, ctx)) do
-            wipe(words)
-            words[1], words[2] = m.name, m.profession
+            wipe(parts)
+            parts[1], parts[2] = m.name, m.profession
             for itemID, info in pairs(db[m.itemID].reagents or {}) do   -- exception(nullable): a seed recipe listed without reagents
-                words[#words + 1] = HDG.Format.LocalItemName(itemID, info.name)
+                parts[#parts + 1] = HDG.Format.LocalItemName(itemID, info.name)
             end
-            out[m.itemID] = table.concat(words, "\n"):lower()
+            out[m.itemID] = HDG.SearchText.Loose(table.concat(parts, "\n"))
         end
         return out
     end,
@@ -104,17 +105,17 @@ Selectors:Register("recipes.coverage", {
 Selectors:Register("recipes.ask", {
     memoized = true,
     reads = { "account.characters.*.professions", "session.identity.charKey" },
-    calls = { "recipes.ticks", "recipes.searchQuery", "recipes.canCraft", "recipes.knowledge", "recipes.coverage", "recipes.words" },
+    calls = { "recipes.ticks", "recipes.searchQuery", "recipes.canCraft", "recipes.knowledge", "recipes.coverage", "recipes.texts" },
     fn = function(state, ctx)
-        local needle = Selectors:Call("recipes.searchQuery", state, ctx):lower():match("^%s*(.-)%s*$")
+        local words = HDG.SearchText.Words(Selectors:Call("recipes.searchQuery", state, ctx))
         return {
             byGroup   = CF.ByGroup(Selectors:Call("recipes.ticks", state, ctx)),
-            needle    = needle,
+            words     = words,
             canCraft  = Selectors:Call("recipes.canCraft", state, ctx),
             mine      = RM.MyProfessions(state),
             knowledge = Selectors:Call("recipes.knowledge", state, ctx),
             coverage  = Selectors:Call("recipes.coverage", state, ctx),
-            words     = needle ~= "" and Selectors:Call("recipes.words", state, ctx) or nil,
+            texts     = #words > 0 and Selectors:Call("recipes.texts", state, ctx) or nil,
         }
     end,
 })
@@ -169,10 +170,10 @@ Selectors:Register("recipes.isBlank", {
     end,
 })
 Selectors:Register("recipes.blankText", {
-    reads = { "account.config.locale" }, calls = { "recipes.ask" },
+    reads = { "account.config.locale" }, calls = { "recipes.searchQuery" },
     fn = function(state, ctx)
-        local needle = Selectors:Call("recipes.ask", state, ctx).needle
-        return needle == "" and _text("REC_BLANK_FILTERS") or _text("REC_BLANK_SEARCH"):format(needle)
+        local query = HDG.Format.Trim(Selectors:Call("recipes.searchQuery", state, ctx))
+        return query == "" and _text("REC_BLANK_FILTERS") or _text("REC_BLANK_SEARCH"):format(query)
     end,
 })
 -- How many the list would hold in every profession; 0 unless the professions are what hides them.
@@ -369,11 +370,12 @@ local _put, _rowFor = HDG.Memo.Put, HDG.Memo.RowFor
 
 -- "Uses 5 Mote of Light", for a recipe the search found by a material alone.
 local function _usesText(ask, m, db)
-    if ask.needle == "" or (m.name .. "\n" .. m.profession):lower():find(ask.needle, 1, true) then return nil end
+    local missing = ST.Missing(ST.Loose(m.name .. "\n" .. m.profession), ask.words)
+    if not missing then return nil end
     local best
     for itemID, info in pairs(db[m.itemID].reagents) do
         local name = HDG.Format.LocalItemName(itemID, info.name)
-        if name:lower():find(ask.needle, 1, true) and (not best or name < best.name) then best = { name = name, qty = info.qty } end
+        if ST.Says(ST.Loose(name), missing) and (not best or name < best.name) then best = { name = name, qty = info.qty } end
     end
     return _text("REC_USES"):format(best.qty, best.name)
 end

@@ -145,6 +145,7 @@ Selectors:Register("acq.allVendors", {
             _addVendorRow(list, seen, _catalogVendorRow(catalogVendor))
         end
         _unionRecipeVendors(list, seen)
+        for _, v in ipairs(list) do v.search = HDG.SearchText.Loose(v.name .. "\n" .. v.zone) end
         table.sort(list, _byNameThenZone)
         return list
     end,

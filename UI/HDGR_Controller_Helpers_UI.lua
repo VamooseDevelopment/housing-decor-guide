@@ -789,40 +789,49 @@ end
 
 -- Hooks hookGap apart, centred in [x0, x1] (the mockup's garlandHooks): n + 1
 -- hooks, n swags. A span under one gap holds one bauble; a negative one, none.
-local function _layoutGarland(overlay, x0, x1)
+-- The hooks count on from `from`, over all the strip's lanes; returns the next.
+local function _hangGarland(overlay, x0, x1, from)
     local n = math.floor((x1 - x0) / DECO.hookGap)
     local first = x0 + ((x1 - x0) - n * DECO.hookGap) / 2
-    UI.BeginPoolPass(overlay, "_decoBaubles")
-    UI.BeginPoolPass(overlay, "_decoSwags")
     for i = 0, n do
         local x = first + i * DECO.hookGap
-        _placeBauble(overlay, i, x)
-        if i < n then _placeSwag(overlay, i, x) end
+        _placeBauble(overlay, from + i, x)
+        if i < n then _placeSwag(overlay, from + i, x) end
     end
-    UI.EndPoolPass(overlay, "_decoBaubles")
-    UI.EndPoolPass(overlay, "_decoSwags")
+    return from + n + 1
 end
 
--- The garland's span: the lane across the title bar's empty middle, inset so a
--- bauble's edge keeps `clear` off each end. Read, not assumed: the lane's right end
--- moves with the window's width and the version text's (font face, version string).
+-- A lane's span: an empty stretch of the title bar, inset so a bauble's edge keeps
+-- `clear` off each end. Read, not assumed: the ends move with the window's width and
+-- the version text's (font face, version string).
 -- Lane and overlay share the window's scale, so the difference is in window units.
-local function _garlandSpan(overlay)
-    local lane, origin = overlay._decoLane, overlay:GetLeft()
+local function _garlandSpan(overlay, lane)
+    local origin = overlay:GetLeft()
     local left = lane:GetLeft()
     if not (left and origin) then return nil end  -- exception(boundary): rects are unresolved until the client first lays the window out; the lane's OnSizeChanged lays the garland out then
     local inset = DECO.clear + DECO.baubleW / 2
     return left - origin + inset, lane:GetRight() - origin - inset
 end
 
+local function _layoutGarland(overlay)
+    local from = 0
+    UI.BeginPoolPass(overlay, "_decoBaubles")
+    UI.BeginPoolPass(overlay, "_decoSwags")
+    for _, lane in ipairs(overlay._decoLanes) do
+        local x0, x1 = _garlandSpan(overlay, lane)
+        if x0 then from = _hangGarland(overlay, x0, x1, from) end
+    end
+    UI.EndPoolPass(overlay, "_decoBaubles")
+    UI.EndPoolPass(overlay, "_decoSwags")
+end
+
 -- The one layout path: on show (a scheme switch, the setting, the window opening)
--- and on a size change of the window or of the title bar's empty middle (the lane).
+-- and on a size change of the window or of a stretch of its title bar (a lane).
 local function _layoutDecorations(overlay)
     if not overlay:IsShown() then return end   -- another scheme, or the setting off
     if not overlay._decoBuilt then _buildCorners(overlay) end
     _layoutSnow(overlay, overlay:GetWidth())
-    local x0, x1 = _garlandSpan(overlay)
-    if x0 then _layoutGarland(overlay, x0, x1) end
+    _layoutGarland(overlay)
 end
 
 -- A title-bar widget the lane hangs off. The ids are the chrome strip's own
@@ -831,8 +840,8 @@ local function _chromeWidget(frame, id)
     return frame.widgets[id] or error("AttachWindowDecorations: the window has no " .. id .. " widget", 3)
 end
 
--- The garland's lane: an undrawn frame across a title strip's empty middle, from
--- `left`'s right edge to `right`'s left. Its size changing is the garland's
+-- A lane of the garland's: an undrawn frame across an empty stretch of a title strip,
+-- from `left`'s right edge to `right`'s left. Its size changing is the garland's
 -- relayout: the strip's first layout, a resize, a version string of another width.
 local function _garlandLane(frame, overlay, left, right)
     local lane = CreateFrame("Frame", nil, frame)
@@ -843,24 +852,25 @@ local function _garlandLane(frame, overlay, left, right)
     return lane
 end
 
--- The art's overlay on `frame`, its garland in the lane from `left` to `right`.
+-- The art's overlay on `frame`, its garland in the lanes, each from one widget to another.
 -- Mouse-transparent, because the snow and holly reach above the top edge and must
 -- not grow the frame's hit area. Born shown: whoever attaches it decides when it hides.
-local function _decorate(frame, left, right)
+local function _decorate(frame, lanes)
     local overlay = CreateFrame("Frame", nil, frame)
     overlay:SetAllPoints(frame)
     overlay:SetFrameLevel(frame:GetFrameLevel() + DECO.frameLift)
     overlay:EnableMouse(false)
-    overlay._decoLane = _garlandLane(frame, overlay, left, right)
+    overlay._decoLanes = {}
+    for i, ends in ipairs(lanes) do overlay._decoLanes[i] = _garlandLane(frame, overlay, ends[1], ends[2]) end
     overlay:SetScript("OnShow", _layoutDecorations)
     overlay:SetScript("OnSizeChanged", _layoutDecorations)
     frame._hdgrDecorations = overlay
     return overlay
 end
 
--- The main window's title bar. Its empty middle is the chrome.spacer section, which
--- is layout only (it has no frame), so the lane hangs off the logo and the version
--- text either side of it. Built with the window (never in combat: CreateMainWindow
+-- The main window's title bar: a lane either side of the search and its ?. The empty stretches are
+-- layout only (chrome.spacer and chrome.spacerRight have no frame), so the lanes hang off
+-- the logo, the search, its ? and the version text. Built with the window (never in combat: CreateMainWindow
 -- waits it out). The skinner runs at Register, and again on every scheme switch
 -- (ApplyAll) and every change to the setting (SetState below).
 -- The closing layout covers a window already open and laid out when this runs (a
@@ -868,8 +878,10 @@ end
 -- is born shown there, so no OnShow comes, and an unchanged layout fires no
 -- OnSizeChanged.
 function UI.AttachWindowDecorations(frame)
-    local overlay = _decorate(frame, _chromeWidget(frame, "chromePanel.title"),
-        _chromeWidget(frame, "chromePanel.version"))
+    local overlay = _decorate(frame, {
+        { _chromeWidget(frame, "chromePanel.title"),      _chromeWidget(frame, "chromePanel.search") },
+        { _chromeWidget(frame, "chromePanel.searchHelp"), _chromeWidget(frame, "chromePanel.version") },
+    })
     HDG.Theme:Register(overlay, "WindowDecorations", { enabled = HDG.Store:GetConfig("themeDecorations") })
     HDG.Store:Subscribe(function(_, invalidation)
         if HDG.Paths.MatchesAny(DECO_WATCH, invalidation) then
@@ -888,7 +900,7 @@ function UI.AttachTitleDecorations(frame, title)
     local stop = CreateFrame("Frame", nil, frame)
     stop:SetSize(1, 1)
     stop:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(DECO.hollyX + DECO.hollyW / 2 - DECO.clear), 0)
-    local overlay = _decorate(frame, title, stop)
+    local overlay = _decorate(frame, { { title, stop } })
     _layoutDecorations(overlay)
     return overlay
 end
@@ -945,7 +957,7 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 function UI.RowLine(part)
     local line = part:CreateTexture(nil, "ARTWORK")
     line:SetTexture(WHITE)
-    line:SetHeight(1)
+    HDG.Plate.Across(line, 1)
     line:SetPoint("TOPLEFT", 2, 0)
     line:SetPoint("TOPRIGHT", -2, 0)
     HDG.Theme:Register(line, "Divider")

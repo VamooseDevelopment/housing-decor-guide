@@ -169,10 +169,16 @@ function P:RecordSelector(name, t0, k0)
     _close(self, self._sel, name, t0, k0)
 end
 
+-- A module op with no timeline entry: one frame's share of a longer op, which marks
+-- the timeline itself once it is done (the catalog build). Returns its ms and KB.
+function P:CloseOp(name, t0, k0)
+    return _close(self, self._op, name, t0, k0)
+end
+
 -- Module op outside dispatch path (catalog sweep, aggregator snapshot, etc).
 -- Returns the sample's ms and KB.
 function P:RecordOp(name, t0, k0)
-    local ms, kb = _close(self, self._op, name, t0, k0)
+    local ms, kb = self:CloseOp(name, t0, k0)
     self:Mark(name, ms, "op", kb)   -- also land it on the chronological boot timeline
     return ms, kb
 end
@@ -180,8 +186,8 @@ end
 -- Same accumulator, no timeline entry, and VALUES rather than readings: for the
 -- per-stage split of an op that already carries its own sample (the catalog
 -- sweep's stage laps), so the boot timeline keeps one line per sweep instead
--- of a dozen at the same instant. Not a sample of its own -- the enclosing
--- RecordOp holds the collector for the whole sweep, laps included.
+-- of a dozen at the same instant. Not a sample of its own -- each slice's CloseOp
+-- holds the collector while it runs, laps included.
 function P:RecordOpQuiet(name, ms, kb)
     _bump(self._op, name, ms, kb)
 end

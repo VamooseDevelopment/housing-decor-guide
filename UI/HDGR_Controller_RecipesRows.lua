@@ -69,14 +69,6 @@ local function _hideBar(bar)
     bar.fill:Hide()
 end
 
--- A heading's own colour is glass in some schemes: what is under it would show through.
-local function _groundHeading(bar)
-    local ground = bar:CreateTexture(nil, "BACKGROUND", nil, -8)
-    ground:SetAllPoints()
-    HDG.Theme:Register(ground, "InsetBg")
-    HDG.UI:EnsureRowChrome(bar)
-end
-
 -- A long name is written smaller, so that all of it shows.
 local function _fitName(fs, name, long, longest)
     HDG.UI.applyFontRole(fs, longest and #name > longest and "caption" or #name > long and "small" or "body")   -- exception(optional): a list's rows have only the one step
@@ -255,67 +247,14 @@ HDG.Rows:Register("craftListRow", {
 })
 
 -- ----- The heading that stays -----
--- Scrolled into a group, its heading stands over the top of the list.
-
--- The heading the row at `index` is under; nil on a heading itself and over the queue's first.
-local function _headingOver(scrollBox, index, isHeading)
-    if not (index and scrollBox:HasDataProvider()) then return nil end   -- exception(nullable): a closed window's list has no data
-    local ed = scrollBox:FindElementData(index)
-    if not ed or isHeading(ed) then return nil end   -- exception(nullable): an empty list
-    for i = index - 1, 1, -1 do
-        ed = scrollBox:FindElementData(i)
-        if isHeading(ed) then return ed end
-    end
-end
-
--- `bar` shows the heading of whatever is at the top of the list. Returns what to call after a
--- refill, which can leave the same rows in view.
-local function _standOver(scrollBox, bar, isHeading, paintBar)
-    bar:SetFrameLevel(scrollBox:GetFrameLevel() + 20)   -- over the rows
-    bar:Hide()
-    local function paint(_, index)
-        local ed = _headingOver(scrollBox, index, isHeading)
-        bar._ed = ed
-        bar:SetShown(ed ~= nil)
-        if ed then paintBar(bar, ed) end
-    end
-    scrollBox:RegisterCallback(ScrollBoxListMixin.Event.OnDataRangeChanged, paint, bar)
-    return function() paint(nil, scrollBox:HasDataProvider() and scrollBox:GetDataIndexBegin()) end
-end
-
--- Folding from here leaves the heading at the top.
+-- Folding from it leaves the heading at the top.
 local function _onStandingClick(bar)
     bar._scrollBox:ScrollToElementData(bar._ed, ScrollBoxConstants.AlignBegin, 0, true)
     CLICK.header(bar._ed)
 end
-
-local function _makeStandingBar(list, scrollBox)
-    local bar = CreateFrame("Button", nil, list)
-    bar:SetPoint("TOPLEFT", scrollBox, "TOPLEFT")
-    bar:SetPoint("TOPRIGHT", scrollBox, "TOPRIGHT")
-    bar:SetHeight(P.HEADER)
-    _groundHeading(bar)
-    _layoutHeading(bar)
-    bar._scrollBox = scrollBox
-    bar:SetScript("OnClick", _onStandingClick)
-    return bar
-end
-
--- A row revealed at the very top would be under the bar: it goes one heading lower.
-local function _clearOfBar(scrollBox, predicate)
-    local index = scrollBox:FindElementDataIndexByPredicate(predicate)
-    if not index then return end   -- exception(nullable): folded away
-    local top = scrollBox:GetExtentUntil(index)
-    if top - scrollBox:GetDerivedScrollOffset() < P.HEADER then scrollBox:ScrollToOffset(math.max(0, top - P.HEADER), true) end
-end
-
-function Acts.StandingHeading(list)
-    local scrollBox = list._scrollBox
-    local bar = _makeStandingBar(list, scrollBox)
-    local refresh = _standOver(scrollBox, bar, function(ed) return ed.kind == "header" end, _paintHeading)
-    scrollBox._standingHeading = function(predicate) _clearOfBar(scrollBox, predicate) end   -- HDG.UI.FlushSelectionReveals calls it
-    hooksecurefunc(list, "SetItems", refresh)
-end
+local STANDING = { height = P.HEADER, layout = _layoutHeading, paint = _paintHeading, onClick = _onStandingClick,
+                   isHeading = function(ed) return ed.kind == "header" end }
+function Acts.StandingHeading(list) HDG.UI.StandingHeading(list, STANDING) end
 
 -- ===== A recipe's materials ===================================================
 
@@ -399,7 +338,7 @@ local function _onBandClick(bar) Acts.PickQueued(bar._ed.itemID) end
 local function _makeBand(parent)
     local bar = CreateFrame("Button", nil, parent)
     bar:SetSize(BLOCK_WIDTH, P.BAND)
-    _groundHeading(bar)
+    HDG.UI.GroundHeading(bar)
     bar._picTex = bar:CreateTexture(nil, "ARTWORK")
     bar._picTex:SetPoint("CENTER", bar, "LEFT", 21, 0)
     bar._noteFs = HDG.UI.RowText(bar, "body", "Text", "RIGHT")
@@ -498,7 +437,7 @@ function Acts.StandingBand(grid)
     local scrollBox = grid._scrollBox
     local bar = _makeBand(grid)
     bar:SetPoint("TOPLEFT", scrollBox, "TOPLEFT")
-    hooksecurefunc(scrollBox, "SetDataProvider", _standOver(scrollBox, bar, function(ed) return ed.isBand end, _paintBand))
+    hooksecurefunc(scrollBox, "SetDataProvider", HDG.UI.StandOver(scrollBox, bar, function(ed) return ed.isBand end, _paintBand))
 end
 
 -- ===== The queue in pictures ==================================================

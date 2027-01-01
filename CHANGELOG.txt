@@ -1,3 +1,28 @@
+## [3.60.0] - 2027-01-01 (January 2027)
+
+### Added
+- Search everything: a search box in the title bar that finds decor, vendors, recipes, quests, reputations,
+  styles and HDG's own screens, and opens what you pick. The ? beside it shows ways to search.
+- Window size in the bottom bar: - and + make HDG smaller or larger, and a click on the number returns it
+  to 100%.
+
+### Changed
+- Searching decor understands plain language: "a cosy lamp for my kitchen", "uncollected rugs", "fancy chair".
+  A typo such as "chiar" finds the nearest word, and HDG says which word it used.
+- Searching decor understands "not", "without" and "or": "rug not red", "lamps without candles",
+  "red or blue rug".
+- When no decor fits every word of a search, HDG shows the closest matches and says which word it left out.
+- Every search takes words in any order and no longer needs apostrophes: "zulaman" finds Zul'Aman.
+- Searching decor by a place also finds what its vendors sell: "silvermoon" lists everything sold in
+  Silvermoon City.
+
+### Fixed
+- A shorter hitch when HDG loads the decor catalog, such as in the first zone with decor vendors after
+  logging in.
+- Borders and dividing lines no longer lose a side or vanish at some window sizes.
+- Reputations with named ranks, such as Captain Tokka, no longer have their line in the list cut short.
+- Searching Decor Quests by a quest's name finds seven quests it used to miss, such as The Source of the Problem.
+
 ## [3.59.1] - 2026-12-31 (December 2026)
 
 ### Fixed

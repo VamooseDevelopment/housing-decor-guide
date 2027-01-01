@@ -14,12 +14,12 @@
 --
 -- An ASK is what is asked, built by the selector recipes.ask:
 --   byGroup      { [group] = { [value] = true } }
---   needle       the search in lower case, "" for none
+--   words        the search's words (HDG.SearchText), none for no search
 --   canCraft     the Can craft tick
 --   mine         { [profession] = true }, this character's
 --   knowledge    recipes.knowledge
 --   coverage     { [itemID] = 0..1 }, how much of a recipe's materials is on hand
---   words        { [itemID] = what the search reads, in lower case }
+--   texts        { [itemID] = what the search reads }, recipes.texts; nil with no words
 -- A recipe is a row of recipes.allRecipes.
 --
 -- In Core, not beside the selectors: the reducers flip ticks through it.
@@ -88,7 +88,7 @@ function CF.CanCraft(ask, m) return ask.knowledge.mine[m.itemID] == true and ask
 -- `skip` leaves one group out: a menu's own ticks do not shrink its counts.
 function CF.Passes(ask, m, skip)
     if ask.canCraft and not CF.CanCraft(ask, m) then return false end
-    if ask.needle ~= "" and not ask.words[m.itemID]:find(ask.needle, 1, true) then return false end
+    if ask.texts and not HDG.SearchText.Says(ask.texts[m.itemID], ask.words) then return false end
     for group, wanted in pairs(ask.byGroup) do
         if group ~= skip and not _hasOneOf(ask, m, group, wanted) then return false end
     end

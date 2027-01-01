@@ -37,13 +37,13 @@ HDG.Actions:Register{ name = "CONFIG_SCALE_STEP",
     persists = true,  combatUnsafe = false,
             invalidates = { "account.config.scale" },
     reduce = function(state, payload)
-        -- Step the UI scale by +/-0.1 within [0.5, 1.5] (bounds mirror the Config controller's
-        -- SCALE_MIN/MAX/STEP). Reducer owns the clamp; the view dispatches only a direction.
+        -- One step within Constants.WINDOW_SIZE. Reducer owns the clamp; the view dispatches only
+        -- a direction (HDG.WindowSize.Step, which also stops at what the screen has room for).
         -- Same dual-write as CONFIG_SET (SV source + in-memory mirror); scale is profile-scoped.
         local cur = state.account.config.scale
-        local nxt = cur + (payload.direction == "inc" and 0.1 or -0.1)
-        nxt = (payload.direction == "inc") and math.min(1.5, nxt) or math.max(0.5, nxt)
-        nxt = math.floor(nxt * 10 + 0.5) / 10
+        local size = HDG.Constants.WINDOW_SIZE
+        local nxt = (math.floor(cur * size.STEPS + 0.5) + (payload.direction == "inc" and 1 or -1)) / size.STEPS
+        nxt = math.max(size.MIN, math.min(size.MAX, nxt))
         local scope = HDG.ConfigSchema.ScopeBy["scale"]
         HDG.Config:_GetSourceForScope(scope)["scale"] = nxt
         if scope ~= HDG.Constants.ConfigScope.Account then

@@ -51,7 +51,7 @@ local function _layoutSidebarRow(row)
     -- Hairline divider (vertically centred), shown only for isDivider rows. Themed
     -- via the Divider skinner so it repaints on scheme switch.
     local div = row:CreateTexture(nil, "ARTWORK", nil, 2)
-    div:SetHeight(1)
+    HDG.Plate.Across(div, 1)
     div:SetPoint("LEFT", row, "LEFT", 6, 0)
     div:SetPoint("RIGHT", row, "RIGHT", -6, 0)
     HDG.Theme:Register(div, "Divider")

@@ -26,12 +26,11 @@ R.tagIDToGroup   = R.tagIDToGroup   or {}
 -- by _DrainParkedEntries (see ReconcileEntry, _priorOwnership).
 R._sweepInFlight  = R._sweepInFlight  or false  -- exception(false-positive): idempotent module-load init
 R._pendingEntries = R._pendingEntries or {}     -- exception(false-positive): idempotent module-load init
--- True from the moment a BUILT index is handed to the settle timer until that
--- timer commits it. ReconcileFull coalesces a re-kick against this rather than
--- against `_settleTimer`: the flag is set before the timer is armed and cleared
--- inside the callback, so it reads correctly no matter when the timer fires --
--- including in tests, where the mock fires synchronously and leaves a stale
--- handle in `_settleTimer`.
+-- True from the first slice of a build until its commit. ReconcileFull coalesces a
+-- re-kick against this rather than against `_settleTimer`: it reads correctly no
+-- matter when the timer fires -- including in tests, where the mock fires
+-- synchronously and leaves a stale handle in `_settleTimer`. Down while a slice
+-- runs (_BuildSlice).
 R._commitPending  = R._commitPending  or false  -- exception(false-positive): idempotent module-load init
 -- True when a re-kick was coalesced against that pending commit. Coalescing
 -- DEFERS the re-kick, it does not drop it: the settle callback replays it once
@@ -41,7 +40,10 @@ R._rekickOwed     = R._rekickOwed     or false  -- exception(false-positive): id
 -- (settling or committed) began reading; -1 before the first. An update at or
 -- under it is already in that build (OnHousingStorageUpdated).
 R._storageSeen    = R._storageSeen    or -1     -- exception(false-positive): idempotent module-load init
--- Whether the build handed to the settle timer has entries (false: a 0-entry abort).
+-- The build in progress or settling (_newBuild), nil otherwise. A newer result set
+-- replaces it, and a replaced build's next slice does nothing.
+R._build = R._build or nil   -- exception(false-positive): idempotent module-load init
+-- Whether the build in progress or settling has entries (false: a 0-entry abort).
 R._settlingHasEntries = R._settlingHasEntries or false  -- exception(false-positive): idempotent module-load init
 -- The catalog-change count the committed rows were built under, or false when they
 -- cannot be reused: a build reuses them only while it reads the same count
@@ -72,8 +74,9 @@ function R:IsSweepPending()
     return R._sweepInFlight or R._commitPending
 end
 
-function R:_CancelSettleTimer()
+function R:_CancelBuild()
     self._commitPending = false
+    self._build = nil
     if self._settleTimer then
         if self._settleTimer.Cancel then self._settleTimer:Cancel() end  -- exception(boundary): C_Timer.After returns a handle; Cancel is the cancel API but handle shape varies
         self._settleTimer = nil
@@ -158,11 +161,25 @@ function R:_ConfigureSearcher(s)
     s:SetAutoUpdateOnParamChanges(true)
 end
 
+-- One step of starting a search, as its own row and timeline mark under /hdgr perf. The
+-- steps are Blizzard's calls, and from the zone alert they run outside any flush, so
+-- nothing else times them. With a cold catalog, opening the window took 106-123 ms, and
+-- 14 ms with it loaded (profiles 2026-12-30 and 2027-01-01).
+local function _timedStep(name, step, searcher)
+    local perf = HDG.Perf   -- exception(nullable): the headless harness loads without it
+    if not (perf and perf:Enabled()) then return step(R, searcher) end
+    local t0, k0 = perf:Open()
+    local result = step(R, searcher)
+    perf:RecordOp("catalog.search." .. name, t0, k0)
+    return result
+end
+local function _runSearch(_, searcher) searcher:RunSearch() end
+
 -- ReconcileFull: kick the search. Re-applies config while not "ready" (tag groups
 -- may still be streaming in); RunSearch. Results land async in _OnSearcherResults;
 -- 0.5s settle timer coalesces bursts. Storage/catalog events re-kick until loaded.
 function R:ReconcileFull(reason)
-    local s = self:_EnsureSearcher()
+    local s = self._searcher or _timedStep("create", self._EnsureSearcher)
     if not s then
         HDG.Log:Error("catalog_error", "ReconcileFull aborted: C_HousingCatalog unavailable")
         HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.CATALOG_LOAD_FAILED, payload = { reason = "no_api" } })
@@ -181,11 +198,10 @@ function R:ReconcileFull(reason)
     -- (A coalesce guard once lived here; it left slow-searcher characters stuck on
     -- "Scanning catalog..." forever, because the recovery re-kick was the thing it
     -- suppressed. Removed.)
-    -- ...but a re-kick that lands while a BUILT index is SETTLING must not run NOW,
-    -- and that is a different case from the one above. The searcher has already
-    -- answered, the 95 ms / ~7 MB index exists, and _CommitSweep fires within the
-    -- settle window -- yet RunSearch's results would cancel that pending commit
-    -- (_CancelSettleTimer in _OnSearcherResults) and rebuild from scratch. Measured
+    -- ...but a re-kick that lands while an index is BUILDING or SETTLING must not run
+    -- NOW, and that is a different case from the one above. The searcher has already
+    -- answered and _CommitSweep follows on its own -- yet RunSearch's results would
+    -- cancel that build (_CancelBuild in _OnSearcherResults) and start over. Measured
     -- at every login: two full 2044-entry builds 700 ms apart, only the second one
     -- committing (2026-09-13 perf profile, chased down from a "memory leak" report).
     -- The hang the removed coalesce guard caused was the SILENT-searcher case -- no
@@ -199,11 +215,11 @@ function R:ReconcileFull(reason)
     if self._commitPending then
         self._rekickOwed = true
         HDG.Log:Info("catalog_swept",
-            "sweep re-kick deferred (by " .. (reason or "?") .. ") -- a built index is settling; replayed after it resolves")
+            "sweep re-kick deferred (by " .. (reason or "?") .. ") -- an index is building or settling; replayed after it resolves")
         return
     end
     if HDG.Store:GetState().session.catalog.status ~= "ready" then
-        self:_ConfigureSearcher(s)
+        _timedStep("configure", self._ConfigureSearcher, s)
     end
     HDG.Log:Info("catalog_swept", "Starting full catalog sweep... (by " .. (reason or "?") .. ")")
     -- Perf RTT: stamp when we fire the external catalog search. The gap to the
@@ -215,7 +231,7 @@ function R:ReconcileFull(reason)
     -- From here until _CommitSweep swaps the snapshot in, a targeted patch would
     -- land in tables about to be replaced; ReconcileEntry parks instead.
     self._sweepInFlight = true
-    s:RunSearch()
+    _timedStep("run", _runSearch, s)
 end
 
 -- ===== Vendor records ========================================================
@@ -426,7 +442,7 @@ end
 -- our parse, each bake group, the index stamp. The owner's 2026-09-03 login
 -- profile showed the whole sweep as one 3297 ms op (2045 entries) with nothing
 -- to say whether that was Blizzard's calls or ours. Live only during a timed
--- sweep (_sweepProf is set by _OnSearcherResults under HDG.Perf:Enabled());
+-- sweep (_sweepProf is set for each slice, _runSlice, under HDG.Perf:Enabled());
 -- every lap site is a single nil-check when perf is off. A stage's count is
 -- its denominator: "variants (225 calls)" reads as 225 fetches, not 2045 rows
 -- that did nothing.
@@ -449,8 +465,8 @@ local _sweepProf = nil   -- { ms = {stage=ms}, kb = {stage=KB}, n = {stage=count
 
 -- One lap = the clock AND the heap, so every stage answers "how long" and "how
 -- much" from the same reading. The heap delta is true allocation, not net heap
--- movement, because the enclosing RecordOp holds the collector for the whole
--- sweep (HDG.Perf, Sampling). Returns both readings so the next lap starts
+-- movement, because each slice's sample holds the collector while it runs
+-- (HDG.Perf, Sampling). Returns both readings so the next lap starts
 -- where this one ended.
 local function _lap(stage, t0, k0)
     local now, know = _G.debugprofilestop(), collectgarbage("count")
@@ -466,23 +482,23 @@ local function _clockFloorMs()
     return _G.debugprofilestop() - t0
 end
 
-local function _reportSweepStages(perf, totalMs, totalKB, entries)
+local function _reportSweepStages(perf, prof, entries)
     local lappedMs, lappedKB = 0, 0
     for _, stage in ipairs(SWEEP_STAGES) do
-        local n = _sweepProf.n[stage]
+        local n = prof.n[stage]
         if n then
             perf:RecordOpQuiet(("catalog.sweep.%s (%d calls)"):format(stage, n),
-                               _sweepProf.ms[stage], _sweepProf.kb[stage])
-            lappedMs = lappedMs + _sweepProf.ms[stage]
-            lappedKB = lappedKB + _sweepProf.kb[stage]
+                               prof.ms[stage], prof.kb[stage])
+            lappedMs = lappedMs + prof.ms[stage]
+            lappedKB = lappedKB + prof.kb[stage]
         end
     end
-    local strips = _sweepProf.n[STRIP_STAGE]
+    local strips = prof.n[STRIP_STAGE]
     if strips then
         perf:RecordOpQuiet(("catalog.sweep.%s (%d calls, inside parseSource)"):format(STRIP_STAGE, strips),
-                           _sweepProf.ms[STRIP_STAGE], _sweepProf.kb[STRIP_STAGE])
+                           prof.ms[STRIP_STAGE], prof.kb[STRIP_STAGE])
     end
-    perf:RecordOpQuiet(("catalog.sweep.~unlapped (%d entries)"):format(entries), totalMs - lappedMs, totalKB - lappedKB)
+    perf:RecordOpQuiet(("catalog.sweep.~unlapped (%d entries)"):format(entries), prof.totalMs - lappedMs, prof.totalKB - lappedKB)
     -- Reading the clock allocates nothing; the row is the ms floor only.
     perf:RecordOpQuiet(("catalog.sweep.~clock (%d reads)"):format(CLOCK_PROBE_READS), _clockFloorMs(), 0)
 end
@@ -625,6 +641,72 @@ local function _processEntry(acc, entry)
     if t then _lap("index", t, hk) end
 end
 
+-- One build of the index: the searcher's entries, how far it has got, and what it has
+-- made so far. storageSeen and catalogStamp are read before a single entry is: the
+-- storage updates this build holds, and the catalog changes its rows are built under.
+local function _newBuild(items, storageSeen, catalogStamp)
+    local perf = HDG.Perf   -- exception(nullable): the headless harness loads without it
+    return {
+        items = items, nextEntry = 1,
+        storageSeen = storageSeen, catalogStamp = catalogStamp,
+        settled = false, result = nil,
+        -- Laps and totals under /hdgr perf; nil when it is off.
+        prof = perf and perf:Enabled() and { ms = {}, kb = {}, n = {}, totalMs = 0, totalKB = 0, slices = 0 } or nil,
+        -- Private to the build; _CommitSweep atomic-assigns it.
+        acc = {
+            byItemID = {}, byDecorID = {}, byVendor = {},
+            seenItems = {},   -- [record] = { [itemID] = true }: dedups each vendor's item list
+            owned = {},
+            shared = _newShared(),   -- what rows share, by what it is built from; dropped with acc
+            costLines = {},   -- raw Cost: line -> its entries (_costEntriesOf)
+            -- Reuse the committed rows unless a catalog change came after they were built.
+            reuse = R._rowsStamp == catalogStamp,
+            reused = 0,
+            patches = {},     -- [decorID] = counts: reused rows whose counts moved
+            variants = {},    -- [decorID] = variants: reused customizable rows, re-baked at commit
+        },
+    }
+end
+
+-- Entries from where the last slice stopped until this one's time is up. At least one,
+-- so a build always ends.
+local function _processUntil(build, stopAt)
+    local items = build.items
+    for i = build.nextEntry, #items do
+        _processEntry(build.acc, items[i])
+        build.nextEntry = i + 1
+        if _G.debugprofilestop() >= stopAt then return end
+    end
+end
+
+-- One slice. What BuildRow shares across a build is in place only while a slice runs:
+-- a row built between two slices (a decor just collected) must not join an index that
+-- is not live yet.
+local function _runSlice(build)
+    local acc, prof = build.acc, build.prof
+    local t0, k0
+    if prof then t0, k0 = HDG.Perf:Open() end
+    _sweepRecords, _sweepCostLines, _sweepShared = acc.byVendor, acc.costLines, acc.shared
+    _sweepProf = prof
+    _processUntil(build, _G.debugprofilestop() + HDG.Constants.CATALOG_SLICE_MS)
+    _sweepRecords, _sweepCostLines, _sweepShared, _sweepProf = nil, nil, nil, nil
+    if prof then
+        local ms, kb = HDG.Perf:CloseOp("catalog.indexSweep.slice (one frame's share, inside indexSweep)", t0, k0)
+        prof.totalMs, prof.totalKB, prof.slices = prof.totalMs + ms, prof.totalKB + kb, prof.slices + 1
+    end
+end
+
+-- The whole build as one row and one timeline mark, with its stages. Its frames are the
+-- slice row: that row's max is the longest any one frame waited.
+local function _reportBuild(build)
+    local acc, prof, n = build.acc, build.prof, #build.items
+    local label = acc.reuse and ("catalog.indexSweep (%d entries, %d rows reused)"):format(n, acc.reused)
+                             or ("catalog.indexSweep (%d entries)"):format(n)
+    HDG.Perf:RecordOpQuiet(label, prof.totalMs, prof.totalKB)
+    HDG.Perf:Mark(("%s over %d frames"):format(label, prof.slices), prof.totalMs, "op", prof.totalKB)
+    _reportSweepStages(HDG.Perf, prof, n)
+end
+
 function R:_OnSearcherResults(searcher)
     -- Driven by the persistent searcher's results-updated callback (and the
     -- storage-event re-kicks). Reads GetCatalogSearchResults() -- the FILTERED
@@ -652,44 +734,56 @@ function R:_OnSearcherResults(searcher)
 
     R:_BuildTagIDIndex()  -- must precede the sweep so _bakeExpansion sees Expansion tags
 
-    -- Build into per-sweep acc; _CommitSweep atomic-assigns in the settle callback.
-    local acc = {
-        byItemID = {}, byDecorID = {}, byVendor = {},
-        seenItems = {},   -- [record] = { [itemID] = true }: dedups each vendor's item list
-        owned = {},
-        shared = _newShared(),   -- what rows share, by what it is built from; dropped with acc
-        costLines = {},   -- raw Cost: line -> its entries (_costEntriesOf)
-        -- Reuse the committed rows unless a catalog change came after they were built.
-        reuse = R._rowsStamp == catalogStamp,
-        reused = 0,
-        patches = {},     -- [decorID] = counts: reused rows whose counts moved
-        variants = {},    -- [decorID] = variants: reused customizable rows, re-baked at commit
-    }
-    -- Perf: catalog-load cost (outside dispatch path; flush probe never sees it). boundary: Perf optional.
-    local _perf  = HDG.Perf
-    local _timed = _perf and _perf:Enabled()
-    local _t0, _k0
-    if _timed then _t0, _k0 = _perf:Open() end
-    _sweepProf   = _timed and { ms = {}, kb = {}, n = {} } or nil
-    _sweepRecords = acc.byVendor   -- BuildRow links vendor entries into this sweep's records
-    _sweepCostLines = acc.costLines
-    _sweepShared    = acc.shared
-    for _, entry in ipairs(items) do
-        _processEntry(acc, entry)
+    self:_CancelBuild()
+    local build = _newBuild(items, storageSeen, catalogStamp)
+    self._build = build
+    -- Settle 0.5s from the searcher's last answer: coalesces its multi-fire bursts
+    -- (boundary: loading screens / login cascade). It runs beside the build, so
+    -- spreading the build over frames adds no wait unless the build outlasts it.
+    self._settleTimer = C_Timer.NewTimer(0.5, function()
+        self._settleTimer = nil
+        build.settled = true
+        if build.result then R:_LandBuild(build) end
+    end)
+    R:_BuildSlice(build)
+end
+
+-- One frame's share of the build, then the next frame's until every entry is in.
+-- The whole catalog in one frame was a 214 ms freeze 30 s after a login, or on
+-- walking into the first zone with decor vendors (owner's profile 2026-12-30;
+-- reported on CurseForge as stuttering while moving, 2026-12-31).
+-- Between slices the build counts as pending, as it does while it settles, so the
+-- storage update its own search caused, a tab switch and storage-entry events all
+-- wait for its commit. The flag is down while a slice runs: if one errors, the next
+-- re-kick must search again, not wait for a commit that never comes.
+function R:_BuildSlice(build)
+    self._commitPending = false
+    _runSlice(build)
+    self._commitPending = true
+    -- A build with entries is the newest catalog from here, settled or not. A
+    -- 0-entry abort holds nothing, so it leaves the stamp and the next storage
+    -- update still re-kicks.
+    self._settlingHasEntries = next(build.acc.byDecorID) ~= nil
+    if self._settlingHasEntries then self._storageSeen = build.storageSeen end
+    if build.nextEntry <= #build.items then
+        _G.RunNextFrame(function()
+            if R._build == build then R:_BuildSlice(build) end
+        end)
+        return
     end
-    _sweepRecords, _sweepCostLines, _sweepShared = nil, nil, nil
+    build.result = R:_FinishBuild(build)
+    if build.settled then R:_LandBuild(build) end
+end
+
+-- Every entry is in: report what the build cost and shape what the commit takes.
+function R:_FinishBuild(build)
+    local acc = build.acc
     if acc.skippedPoisoned then
         HDG.Log:Warn("catalog_error", ("%d searcher row(s) skipped: unreadable entry IDs (secret/poisoned) -- sweep completed without them")
             :format(acc.skippedPoisoned))
     end
-    if _timed then
-        local label = acc.reuse and ("catalog.indexSweep (%d entries, %d rows reused)"):format(#items, acc.reused)
-                                 or ("catalog.indexSweep (%d entries)"):format(#items)
-        local totalMs, totalKB = _perf:RecordOp(label, _t0, _k0)
-        _reportSweepStages(_perf, totalMs, totalKB, #items)
-        _sweepProf = nil
-    end
-    local result = {
+    if build.prof then _reportBuild(build) end
+    return {
         byItemID       = acc.byItemID,
         byDecorID      = acc.byDecorID,
         byVendor       = acc.byVendor,
@@ -701,23 +795,15 @@ function R:_OnSearcherResults(searcher)
         variants       = acc.variants,
         -- A build's rows can be reused only if the tag groups had landed: rows built
         -- without them carry no expansion or size, and a reuse would keep that.
-        rowsStamp      = next(R.tagIDToGroup) ~= nil and catalogStamp or false,
+        rowsStamp      = next(R.tagIDToGroup) ~= nil and build.catalogStamp or false,
     }
+end
 
-    -- A build with entries is the newest catalog from here, settled or not. A
-    -- 0-entry abort holds nothing, so it leaves the stamp and the next storage
-    -- update still re-kicks.
-    self._settlingHasEntries = next(acc.byDecorID) ~= nil
-    if self._settlingHasEntries then self._storageSeen = storageSeen end
-
-    -- Settle 0.5s: coalesces searcher multi-fire bursts (boundary: loading screens / login cascade).
-    self:_CancelSettleTimer()
-    self._commitPending = true
-    self._settleTimer = C_Timer.NewTimer(0.5, function()
-        self._commitPending = false
-        self._settleTimer = nil
-        R:_OnSettled(result)
-    end)
+-- Built and settled, whichever came last.
+function R:_LandBuild(build)
+    self._commitPending = false
+    self._build = nil
+    R:_OnSettled(build.result)
 end
 
 -- A settled result set: commit it, hand back a re-kick deferred during the
@@ -3312,7 +3398,7 @@ HDG.Modules:Declare({
             if actionType == A.UI_SET_PERSISTENT then
                 -- Only proceed when account.ui.view was the written key.
                 if type(invalidation) == "table" and invalidation[1] ~= "account.ui.view" then return end
-                -- A tab switch brings no data. While a build with entries settles, that
+                -- A tab switch brings no data. While a build with entries is under way, that
                 -- build answers what the switch would re-kick (an update newer than it
                 -- is owed on its own), so a re-kick only builds it again. A 0-entry
                 -- settle or a silent searcher still falls through to the retry.
@@ -3334,7 +3420,10 @@ HDG.Modules:Declare({
                 R:ReconcileRooms()          -- live room catalog (cheap; Layout-mode searcher)
                 R:QueueCategoryTreeRebuild()   -- Blizzard category/subcategory nav snapshot
             elseif actionType == A.CATALOG_FORCE_RELOAD then
-                R._rowsStamp = false                -- a manual reload rebuilds every row
+                -- A manual reload rebuilds every row, so a build under way is dropped:
+                -- waiting for it would hand its rows to this one to reuse.
+                R._rowsStamp = false
+                R:_CancelBuild()
                 R:ReconcileFull("manual-refresh")   -- /hdgr refresh
             elseif actionType == A.MAIN_WINDOW_TOGGLE then
                 -- Resume/pause searcher auto-update with window show/hide (Blizzard symmetry).
@@ -3370,13 +3459,14 @@ HDG.Modules:Declare({
             -- COLLECTION_CATALOG_ROW_ADDED / _ROW_COUNTS_UPDATED: _ApplyEntry wrote the
             -- rows before the signal; nothing to do here.
             elseif actionType == A.COLLECTION_RESET then
+                R:_CancelBuild()   -- the reset's own rescan follows (Config)
                 R:ClearStore()
             -- COLLECTION_BULK_LOAD: handled reducer-side only (writes ownedDecorIDs).
             end
         end)
     end,
     onShutdown = function(self)
-        R:_CancelSettleTimer()
+        R:_CancelBuild()
         R:_CancelCategoryTreeTimer()
         R:_CancelArrivalTimer()
         if self._storeToken then

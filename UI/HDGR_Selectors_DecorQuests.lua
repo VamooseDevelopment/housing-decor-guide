@@ -303,7 +303,7 @@ function Search.text(m, givers)
             words[#words + 1] = g
         end
     end
-    return Search.fold(table.concat(words, " "))
+    return HDG.SearchText.Loose(table.concat(words, "\n"))
 end
 
 local function _chainKey(lineID)
@@ -793,7 +793,7 @@ local function _localGiverNames(m, names)
         if shown and shown ~= HDG.StaticData.DecorQuests:NpcName(npcID) then words[#words + 1] = shown end
     end
     if #words == 0 then return nil end
-    return Search.fold(table.concat(words, " "))
+    return HDG.SearchText.Loose(table.concat(words, "\n"))
 end
 
 Selectors:Register("decorQuests.npcSearch", {
@@ -810,36 +810,27 @@ Selectors:Register("decorQuests.npcSearch", {
 })
 
 -- The search box: the model's English words, then its givers' names in the client's language
--- (decorQuests.npcSearch, nil where none differ), then its steps' names.
+-- (decorQuests.npcSearch, nil where none differ), then its steps' names. Its own quest is one of
+-- them: the catalog does not name every decor's (Zocalo Drinks), and one in no chain has no steps.
 local function _queryPass(m, f)
-    if f.query == "" or m.search:find(f.query, 1, true) then return true end
+    if HDG.SearchText.Says(m.search, f.words) or f.titleHits[m.q] then return true end
     local localNames = f.npcSearch[m.decorID]   -- exception(nullable): no giver of this decor has a name of its own here
-    return (localNames ~= nil and localNames:find(f.query, 1, true) ~= nil) or Search.stepHit(m, f)
+    return (localNames ~= nil and HDG.SearchText.Says(localNames, f.words)) or Search.stepHit(m, f)
 end
 
--- Text as the search compares it: lowercased, each run of punctuation and spaces one space,
--- trimmed -- so "wanted hogger" finds WANTED:  "Hogger". %p, not %W: a UTF-8 letter's bytes
--- are not punctuation, so a localized name keeps its letters.
-function Search.fold(text)
-    return (text:lower():gsub("[%p%s]+", " "):match("^ ?(.-) ?$"))
-end
-
--- The search as typed, folded (Search.fold).
-function Search.query(ui)
-    return Search.fold(ui.searchQuery)
-end
-
--- The quests whose enUS name holds the search (StaticData DecorQuests:TitleHits): one pass
+-- The quests whose enUS name holds the words (StaticData DecorQuests:TitleHits): one pass
 -- over the index's titles per query, so a step's name finds its decor. Not under
 -- DQ_STEP_SEARCH_MIN letters: "a" holds 2,120 titles, near every decor, and walked each
 -- decor's quest lines on every keystroke (review 2026-10-31 P4).
+function Search.titleHits(words)
+    if #table.concat(words) < HDG.Constants.DQ_STEP_SEARCH_MIN then return {} end
+    return HDG.StaticData.DecorQuests:TitleHits(words)
+end
 Selectors:Register("decorQuests.titleHits", {
     memoized = true,
     reads = { UI_PATH .. ".searchQuery", "session.resolvers.staticData.tick" },
     fn = function(state)
-        local query = Search.query(state.session.ui.decorQuests)
-        if #query < HDG.Constants.DQ_STEP_SEARCH_MIN then return {} end
-        return HDG.StaticData.DecorQuests:TitleHits(query)
+        return Search.titleHits(HDG.SearchText.Words(state.session.ui.decorQuests.searchQuery))
     end,
 })
 
@@ -1893,8 +1884,8 @@ end
 HDG.QuestModels = {
     ChapterLadder = _chapterTrackLadder,
     REPEAT_GROUP = Repeats.GROUP, TREASURE_GROUP = TREASURE_GROUP, UNKNOWN_EXP = UNKNOWN_EXP, REPEAT_NOTE = Repeats.NOTE,
-    OwnedOf = _ownedOf, UNDERWAY = Show.UNDERWAY, ByName = _byName, GroupKey = _groupKey, KindLabel = _kindLabel, OnlyText = _onlyText, ZoneName = _zoneName,
-    IndexOf = _indexOf, IsQuestDone = _questDone, SaysQuery = _queryPass, Query = Search.query,
+    OwnedOf = _ownedOf, UNDERWAY = Show.UNDERWAY, ByName = _byName, GroupKey = _groupKey, KindLabel = _kindLabel, OnlyText = _onlyText, ZoneName = _zoneName, ShowDecor = Show.decor,
+    IndexOf = _indexOf, IsQuestDone = _questDone, SaysQuery = _queryPass, TitleHits = Search.titleHits,
     DecorLadder = _decorTrackLadder, ChapterSteps = _chapterSteps, CurrentChapter = _currentChapter, Boxes = Groups.boxes,
     StartOf = _startOf, EndOf = _endOf, StepTitle = _stepTitleOf, StepWay = _stepWay, TurnInText = _turnInText,
     ChapterName = _chapterName, DecorTrack = _decorTrack, TrackButton = _trackButton, MineIDs = _mineIDs,

@@ -229,6 +229,13 @@ Selectors:Register("config.scale", {
         return string.format("%.1f", state.account.config.scale)
     end,
 })
+Selectors:Register("status.windowSize", {
+    reads = { "account.config.scale", "account.config.locale" },
+    fn = function(state)
+        return { word = HDG.Locale:Get("SIZE_LABEL"), share = math.floor(state.account.config.scale * 100 + 0.5) .. "%" }
+    end,
+    memoized = true,
+})
 
 -- ============================================================================
 -- Chrome (tab strip) selectors

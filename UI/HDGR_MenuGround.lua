@@ -19,12 +19,13 @@ function MenuGround:Generate()
     local c = HDG.Theme:GetColor("ondark.menu")
     ground:SetColorTexture(c.r, c.g, c.b, 1)
     local b = HDG.Theme:GetColor("border.default")
+    local thick = HDG.Plate.MenuPixels(1)
     for i, side in ipairs(MENU_EDGES) do
         local edge = self:AttachTexture()
         edge:SetDrawLayer("BACKGROUND", 0)
         edge:SetPoint(side[1])
         edge:SetPoint(side[2])
-        if i <= 2 then edge:SetHeight(1) else edge:SetWidth(1) end
+        if i <= 2 then edge:SetHeight(thick) else edge:SetWidth(thick) end
         edge:SetColorTexture(b.r, b.g, b.b, 1)
     end
 end

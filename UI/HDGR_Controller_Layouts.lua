@@ -213,6 +213,7 @@ end
 local function _previewDivFactory(host)
     local ln = host:CreateTexture(nil, "ARTWORK")
     ln:SetColorTexture(0, 0, 0, 0.35)
+    HDG.Plate.Down(ln, 1)
     return ln
 end
 
@@ -343,7 +344,7 @@ function LC:_RenderPreview(host, model)
             local div = _acquire(host, "_pvDiv", i, _previewDivFactory)
             div:ClearAllPoints()
             div:SetPoint("TOPLEFT", host, "TOPLEFT", i * slotW, 0)
-            div:SetSize(1, vh)
+            div:SetHeight(vh)
             div:Show()
         end
 

@@ -643,20 +643,18 @@ function S.DecorQuests:Title(questID)
     return titles:sub(from, titles:find("\n", from, true) - 1)
 end
 
--- The quests whose enUS name (the index's titles) holds query, the search box's folded text
--- (lowercased, each run of punctuation and spaces one space): { [questID] = true }. One pass
--- over the titles string; each letter matches either case and each space a run of punctuation
--- and spaces (not %s: it would cross a newline into the next title), so the titles are never
--- copied lowercased.
-function S.DecorQuests:TitleHits(query)
-    local text = query:gsub("%W", "%%%0"):gsub("%a", function(c) return "[" .. c .. c:upper() .. "]" end)
-                      :gsub("%% ", "[%%p ]+")
-    local pattern, hits, at = "\n(%d+)\t[^\n]-" .. text, {}, 1
+-- The quests whose enUS name (the index's titles) holds every word (HDG.SearchText.Words):
+-- { [questID] = its name }. One pass over the titles string for the longest word, whose hits
+-- answer for the rest, so the titles are never copied lowercased.
+function S.DecorQuests:TitleHits(words)
+    local longest = words[1]
+    for _, word in ipairs(words) do if #word > #longest then longest = word end end
+    local pattern, hits, at = "\n(%d+)\t([^\n]-" .. HDG.SearchText.Pattern(longest) .. "[^\n]*)", {}, 1
     local titles = _table("HDGR_DecorQuestIndex").titles
     while true do
-        local _, e, q = titles:find(pattern, at)
+        local _, e, q, title = titles:find(pattern, at)
         if not e then return hits end
-        hits[tonumber(q)] = true
+        if HDG.SearchText.Says(HDG.SearchText.Loose(title), words) then hits[tonumber(q)] = title end
         at = e + 1
     end
 end
@@ -874,6 +872,11 @@ S.SearchWords = S.SearchWords or {}
 
 function S.SearchWords:GetAll()
     return _table("HDGR_DecorSearchDB")
+end
+
+-- What a player's own words mean: { same, filler, filters } (data/HDGR_SearchLexicon.lua).
+function S.SearchWords:GetLexicon()
+    return _table("HDGR_SearchLexicon")
 end
 
 -- ============================================================================

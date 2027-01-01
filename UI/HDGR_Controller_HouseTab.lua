@@ -919,10 +919,7 @@ end
 
 -- multiHouse: 1-3 stacked cards. Each: faction-tinted 2px stripe + name + level + favor bar.
 local function _initHouseCard(card)
-    card:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8x8",
-        edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1,
-    })
+    HDG.Plate.Backdrop(card, HDG.Theme.BACKDROP_FLAT)   -- ScrimCard only tints it
     HDG.Theme:Register(card, "ScrimCard")
 end
 

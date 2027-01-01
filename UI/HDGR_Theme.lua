@@ -67,7 +67,7 @@ local function applyColor(setter, frame, color)
 end
 
 local function setBackdrop(frame, backdrop)
-    if frame and frame.SetBackdrop then frame:SetBackdrop(backdrop) end
+    if frame and frame.SetBackdrop then HDG.Plate.Backdrop(frame, backdrop) end
 end
 
 local function setBackdropColor(frame, color)
@@ -104,7 +104,7 @@ local function bandEdge(frame, key, p1, p2, horiz, color)
         t = frame:CreateTexture(nil, "BORDER")
         t:SetPoint(p1, 0, 0)
         t:SetPoint(p2, 0, 0)
-        if horiz then t:SetHeight(1) else t:SetWidth(1) end
+        if horiz then HDG.Plate.Across(t, 1) else HDG.Plate.Down(t, 1) end
         frame[key] = t
     end
     if t and t.SetColorTexture and color then
@@ -1066,7 +1066,7 @@ HDG.Theme.Skinners = {
                 edge:SetPoint("BOTTOMLEFT", 0, 0)
                 edge:SetPoint("BOTTOMRIGHT", 0, 0)
             end
-            edge:SetHeight(1)
+            HDG.Plate.Across(edge, 1)
             frame._hdgrHeaderEdge = edge
         end
         local edgeColor = HDG.Theme:GetColor("border.subtle")

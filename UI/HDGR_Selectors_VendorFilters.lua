@@ -32,7 +32,7 @@ Selectors:Register("acq.ask", {
         return {
             byGroup     = byGroup,
             recipes     = recipes,
-            needle      = read("acq.filterQuery"):lower():match("^%s*(.-)%s*$"),
+            words       = HDG.SearchText.Words(read("acq.filterQuery")),
             uncollected = read("acq.isUncollected"),
             zones       = read("acq.isInCurrentZone") and read("acq.currentZones") or nil,
             isCollected = read("decor.isCollected"),

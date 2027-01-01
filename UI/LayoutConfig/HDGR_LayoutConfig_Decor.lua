@@ -243,7 +243,7 @@ _filterChips("decorPanel", "decor", { cellKind = "decorFilterChip", binding = "d
 -- ===== The side: the list ====================================================
 
 _label("decorPanel.count", "decor.listHead", 10, {
-    font = "subheading", width = "fill", height = 20, binding = "decor.countLabel",
+    font = "subheading", width = "fill", height = 20, wrap = false, shrink = 10, binding = "decor.countLabel",   -- it can name a whole search
 })
 -- Sort, and whether a decor has to fit every filter: one menu, a choice of each.
 LC.widgets["decorPanel.sortDropdown"] = {

@@ -311,8 +311,7 @@ HDG.WidgetTypes:Register("itemIcon", {
         HDG.UI.ToneTexture(edge, "border.default")
         frame._iconTex = HDG.UI.MakeCellIcon(frame, 1)
         frame._iconTex:ClearAllPoints()
-        frame._iconTex:SetPoint("TOPLEFT", 1, -1)
-        frame._iconTex:SetPoint("BOTTOMRIGHT", -1, 1)
+        HDG.Plate.Ring(edge, frame._iconTex, 1)
         return frame
     end,
     dispatch = { fields = { "icon" }, push = function(frame, values) frame._iconTex:SetTexture(values.icon) end },

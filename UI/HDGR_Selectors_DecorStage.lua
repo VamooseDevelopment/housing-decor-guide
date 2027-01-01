@@ -250,7 +250,7 @@ Selectors:Register("decor.stage.title", {
 -- A row: { key, chip, text, link, meta, buttons }. `text` and `meta` are painted
 -- strings; `link` = { kind = "vendor" | "achievement", id } makes the text a link;
 -- `buttons` names the row's buttons (Controller_DecorStage draws them), and `vendor` is
--- what Waypoint and Map act on.
+-- what Waypoint and Map act on. `kind`: its Constants.SOURCE_KINDS key, `side`: its vendor's.
 
 -- Each vendor once. The catalog can list one vendor under two zone names; the row whose
 -- zone is where VendorAugment puts the vendor wins.
@@ -292,6 +292,8 @@ local function _vendorRow(v)
     local link = v.npcID and { kind = "vendor", id = v.npcID }   -- exception(nullable): an unresolved vendor has no page to open
     return {
         key     = "vendor:" .. v.name .. ":" .. v.zone,
+        kind    = "VENDOR",
+        side    = v.side,
         chip    = HDG.Theme:SourceChip("VENDOR"),
         text    = link and _paint("semantic.accent", v.name) or v.name,
         plain   = v.name,
@@ -330,6 +332,7 @@ local function _tagRow(state, row, tag, i, hasSteps)
     local prefix = tag.factionPrefix and tag.factionPrefix .. " " or ""   -- exception(nullable): one side's sources only
     return {
         key     = "tag:" .. i,
+        kind    = tag.kind,
         chip    = HDG.Theme:SourceChip(tag.kind, false, tag.chip),
         text    = prefix .. (link and _paint("semantic.accent", text) or text),
         plain   = text,

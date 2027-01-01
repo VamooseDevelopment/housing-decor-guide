@@ -141,6 +141,7 @@ function HDG:CreateMainWindow()
     -- handles first-paint when the saved value differs from the factory default.
     local initialScale = HDG.Store:GetState().account.config.scale
     frame:SetScale(initialScale)   -- scale is seeded (NewConfig default 1.0)
+    HDG.Plate.Refit()
 
     -- Subscribe to Store changes. Redux-style: every dispatch wakes us up
     -- and we re-derive from current state. Pipeline's FrameVisibility stage
@@ -162,8 +163,7 @@ function HDG:CreateMainWindow()
     -- matching so "account.config.scale" matches "account.config" parent too.
     HDG.Store:Subscribe(function(_actionType, invalidation)
         if HDG.Paths.MatchesAny({"account.config.scale"}, invalidation) then
-            local scale = HDG.Store:GetState().account.config.scale
-            frame:SetScale(scale)
+            HDG.WindowSize.Apply(frame, HDG.Store:GetState().account.config.scale)
         end
     end)
 

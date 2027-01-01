@@ -764,6 +764,7 @@ local function NewSessionUI()
         data         = NewDataSessionUI(),         -- Your Data tab: achievement-group collapse
         blueprints   = NewBlueprintsSessionUI(),    -- Blueprints tab transients (12.1)
         config       = NewConfigSessionUI(),        -- Tools > Config: the settings section on show
+        titleSearch  = { query = "", isOpen = false, pick = "", isHelpShown = false },   -- the title bar's search; pick = the lit row's key, "" = the first
     }
 end
 
