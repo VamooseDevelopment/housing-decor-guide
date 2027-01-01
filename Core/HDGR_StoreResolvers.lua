@@ -95,13 +95,14 @@ HDG.Resolver:Register{ name = "pets", facade = "PetObserver",
 -- the row-patch signals invalidate the path WITHOUT writing it (bump = false --
 -- path invalidation re-runs subscribed selectors; the generation only advances
 -- per completed sweep, preserving the pre-registry sweepGeneration semantics).
-HDG.Resolver:Register{ name = "catalog", facade = "HousingCatalogObserver",
+-- membership: a selector that asks which decor there is and nothing of how many are owned
+-- reads itemCount, so a count (ROW_COUNTS_UPDATED: every piece placed, stored or bought)
+-- doesn't rebuild it. Every other signal moves both.
+HDG.Resolver:Register{ name = "catalog", facade = "HousingCatalogObserver", membership = "session.catalog.itemCount",
     actions = {
-        { name = "DECOR_CATALOG_READY",                   bump = false },
+        { name = "DECOR_CATALOG_READY",                   bump = false, invalidates = { "session.catalog.itemCount" } },
         -- retainsScroll: a per-row patch re-pushes every grid reading the tick;
         -- resetting them to the top loses the player's place mid-placement.
-        -- itemCount: what a selector reads that asks which decor there are and nothing of
-        -- how many are owned, so a count (below) doesn't rebuild it.
         { name = "COLLECTION_CATALOG_ROW_ADDED",          bump = false, retainsScroll = true,
           invalidates = { "session.catalog.itemCount" },
           reduce = function(state) state.session.catalog.itemCount = state.session.catalog.itemCount + 1 end },

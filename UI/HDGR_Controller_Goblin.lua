@@ -46,7 +46,7 @@ HDG.ChipStrip:RegisterCellKind("goblinFilterChip", {
 
 function Controller:_wireFilters(rootFrame)
     local onClick = HDG.UI.OnClick
-    HDG.UI.WireTextChanged(HDG.UI.W(rootFrame, SEARCH_BOX), function(text) _dispatch("GOBLIN_SET_SEARCH", { query = text }) end)
+    HDG.UI.WireSearch(HDG.UI.W(rootFrame, SEARCH_BOX), function(text) _dispatch("GOBLIN_SET_SEARCH", { query = text }) end)
     -- The box itself is blanked too: a focused one is left alone by UI.ReconcileSearchBox.
     _clearAll = function()
         _dispatch("GOBLIN_CLEAR_FILTERS", {})

@@ -368,7 +368,7 @@ function StylesBrowseController:Wire(rootFrame)
     for _, tab in ipairs(C.STYLE_TABS) do
         onClick(rootFrame, "stylesBrowsePanel.tab_" .. tab, function() _dispatch("STYLES_LANDING_SET_FILTER", { filter = tab }) end)
     end
-    HDG.UI.WireTextChanged(HDG.UI.W(rootFrame, "stylesBrowsePanel.search"), function(text)
+    HDG.UI.WireSearch(HDG.UI.W(rootFrame, "stylesBrowsePanel.search"), function(text)
         _dispatch("STYLES_LANDING_SET_SEARCH", { text = text })
     end)
     onClick(rootFrame, "stylesBrowsePanel.saveSnapshot", Dialogs.SaveSnapshot)

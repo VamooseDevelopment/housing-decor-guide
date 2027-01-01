@@ -150,7 +150,7 @@ local StylesOpenController = {}
 
 local function _wireSide(rootFrame)
     HDG.UI.OnClick(rootFrame, "stylesSidePanel.back", function() _dispatch("STYLES_SET_VIEW", { view = "landing" }) end)
-    HDG.UI.WireTextChanged(HDG.UI.W(rootFrame, "stylesSidePanel.search"), function(text) _setDetail("sideSearch", text) end)
+    HDG.UI.WireSearch(HDG.UI.W(rootFrame, "stylesSidePanel.search"), function(text) _setDetail("sideSearch", text) end)
     HDG.UI.W(rootFrame, "stylesSidePanel.list"):WireStoreSelectionSync("session.ui.styles.selectedID",
         function(ed, id) return ed.id == id end)
 end
@@ -172,7 +172,7 @@ local function _wireSet(rootFrame)
         CH.Mechanics.AddAllToShoppingList(_read("styles.open.missing").ids, "styles")
     end)
     onClick(rootFrame, "stylesStagePanel.uncollected", function() _setDetail("uncollected", not _read("styles.open.isUncollected")) end)
-    HDG.UI.WireTextChanged(HDG.UI.W(rootFrame, "stylesStagePanel.search"), function(text) _setDetail("search", text) end)
+    HDG.UI.WireSearch(HDG.UI.W(rootFrame, "stylesStagePanel.search"), function(text) _setDetail("search", text) end)
 end
 
 local PICK_PATHS = { "session.ui.styles.detail.selectedItemID" }

@@ -780,7 +780,7 @@ function StylesController:Wire(rootFrame)
     -- ===== Curator surface =====
     -- Source-mode picker self-wires via kind="dropdown".
     -- Card-grid search: dedicated action (nested curator.searchQuery slot, like detail).
-    HDG.UI.WireTextChanged(HDG.UI.W(rootFrame, "stylesPanel.curatorSearch"), function(text)
+    HDG.UI.WireSearch(HDG.UI.W(rootFrame, "stylesPanel.curatorSearch"), function(text)
         HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.STYLES_CURATOR_SET_SEARCH, payload = { text = text } })
     end)
 
@@ -958,7 +958,7 @@ function StylesController:Wire(rootFrame)
     end)
     -- Search editbox: dispatch SET_SEARCH on user input (userInput guard skips
     -- the binding's own SetText echo).
-    HDG.UI.WireTextChanged(HDG.UI.W(rootFrame, "stylesPanel.exportSearch"), function(text)
+    HDG.UI.WireSearch(HDG.UI.W(rootFrame, "stylesPanel.exportSearch"), function(text)
         HDG.Store:Dispatch({ type = HDG.Constants.ACTIONS.STYLES_EXPORT_SET_SEARCH, payload = { text = text } })
     end)
     -- Code box: highlight-all on focus so Ctrl+C grabs everything.

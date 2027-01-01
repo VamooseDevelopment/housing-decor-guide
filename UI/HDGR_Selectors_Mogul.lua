@@ -30,6 +30,7 @@ Selectors:Register("mogul.plan", {
     reads = {
         "account.ui.optimizer",
         "account.collection.ownedDecorIDs",
+        "session.resolvers.catalog.tick",        -- what is collected (a catalog row's counts, patched after ownedDecorIDs moves)
         "session.resolvers.bag.tick",            -- lumber and reagents held (BagObserver)
         "session.resolvers.prices.tick",
         "account.prices",

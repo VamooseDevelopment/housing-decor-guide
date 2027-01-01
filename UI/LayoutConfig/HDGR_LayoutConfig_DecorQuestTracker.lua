@@ -147,6 +147,7 @@ LC.widgets["decorQuestTrackerButtonPanel.stop"] = {
 LC.windows.decorQuestTracker = {
     slots    = { fill = "decorQuestTrackerWindow" },
     shown    = "decorQuests.trackerShown",
+    lazy     = "shown",
     position = {
         binding   = "decorQuests.trackerPosition",
         setAction = "DQ_TRACKER_POSITION_SET",

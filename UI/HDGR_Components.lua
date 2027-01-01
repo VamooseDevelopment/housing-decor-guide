@@ -242,6 +242,7 @@ local function dispatchEditbox(widget, values)
         widget:SetAlpha(values.enabled and 1 or HDG.UI.DISABLED_ALPHA)
     end
     if values.text == nil or not widget.SetText then return end
+    if widget._hdgrTyping then return end   -- words on their way to the state (UI.WireSearch)
     -- Skip the SetText if the current widget text already matches the desired
     -- value -- prevents cursor resets and OnTextChanged loops when the user
     -- is mid-typing and a state notify fires.

@@ -223,6 +223,7 @@ LC.widgets["lumberActionPanel.endSession"] = {
 LC.windows.lumberTracker = {
     slots    = { fill = "lumberWindow" },
     shown    = "lumber.windowVisible",
+    lazy     = "shown",
     position = {
         binding   = "lumber.windowPosition",
         setAction = "LUMBER_WINDOW_POSITION_SET",

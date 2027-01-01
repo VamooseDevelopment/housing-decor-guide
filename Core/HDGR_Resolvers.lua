@@ -73,6 +73,9 @@ end
 --              list of those (two methods on one tick: questStatus).
 --   requires -- OPTIONAL extra read paths the facade's output depends on
 --              (state-resident inputs, e.g. prices' account.prices caches).
+--   membership -- OPTIONAL state path that moves only when which things the facade holds
+--              does. A selector that uses nothing else of them (the catalog's: no owned
+--              count) declares it in its own reads in place of the tick.
 --   actions -- list of bump-action specs (see registerBumpAction).
 function R:Register(block)
     if type(block) ~= "table" or type(block.name) ~= "string" then

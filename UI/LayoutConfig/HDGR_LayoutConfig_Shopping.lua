@@ -191,6 +191,7 @@ LC.widgets["shoppingFootPanel.sums"] = {
 LC.windows.shoppingWindow = {
     slots    = { fill = "shoppingList" },
     shown    = "shopping.windowVisible",
+    lazy     = "shown",
     position = { default = { x = 250, y = -180 }, movable = true },
     resize   = { binding = "shopping.listHeight", setAction = "SHOPPING_SET_LIST_HEIGHT", min = MIN_HEIGHT },
 }

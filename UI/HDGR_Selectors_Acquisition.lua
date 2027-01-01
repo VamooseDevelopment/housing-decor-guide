@@ -137,7 +137,7 @@ end
 
 Selectors:Register("acq.allVendors", {
     memoized = true,  -- perf: base vendor walk; called transitively ~1000x/session
-    reads = {"session.resolvers.staticData.tick",  "session.resolvers.catalog.tick" },
+    reads = {"session.resolvers.staticData.tick",  "session.catalog.itemCount" },
     fn = function()
         if not HDG.HousingCatalogObserver:IsReady() then return {} end
         local list, seen = {}, {}
@@ -163,7 +163,7 @@ Selectors:Register("acq.filterQuery", {
 -- Marks of Honor (Constants.PVP_COST_KEYS), read the way the Currency filter reads
 -- prices, so picking Honor there lists the same decor.
 Selectors:Register("decor.pvpItemIDs", {
-    reads    = {"session.resolvers.catalog.tick"},
+    reads    = {"session.catalog.itemCount"},
     memoized = true,
     fn = function()
         local set = {}

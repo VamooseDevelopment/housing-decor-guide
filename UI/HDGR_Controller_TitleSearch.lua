@@ -41,7 +41,7 @@ local function _onTyped(_, isByPlayer)
     Draw.ShowTyped(_box)
     if not isByPlayer then return end
     _stopWaiting()
-    _wait = C_Timer.NewTimer(SIZE.PAUSE, _ask)
+    _wait = C_Timer.NewTimer(HDG.Constants.SEARCH_PAUSE, _ask)
 end
 -- A key pressed inside the pause is about what the box says now.
 local function _askNow()

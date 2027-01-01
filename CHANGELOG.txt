@@ -1,3 +1,16 @@
+## [3.60.1] - 2027-01-01 (January 2027)
+
+### Changed
+- HDG does less work when you place, store or buy decor.
+- The search boxes wait until you stop typing before they search.
+- Less memory at login: the Quest Tracker, Zone Scanner, Shopping List and Lumber Tracker windows load when
+  you first open them.
+- The Decor search box's tooltip opens beside the list instead of over it.
+
+### Fixed
+- An error and a blank row when the title bar's search found a recipe that another of your characters knows.
+- The Optimizer's Collection plan drops a decor as soon as you collect it.
+
 ## [3.60.0] - 2027-01-01 (January 2027)
 
 ### Added

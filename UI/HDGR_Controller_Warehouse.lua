@@ -25,7 +25,7 @@ function Controller:_wireFilters(rootFrame)
     for _, key in ipairs({ "onHand", "queueNeeds" }) do
         onClick(rootFrame, "warehouseSidePanel." .. key, function() _dispatch("WAREHOUSE_TOGGLE", { key = key }) end)
     end
-    HDG.UI.WireTextChanged(HDG.UI.W(rootFrame, SEARCH_BOX), function(text) _dispatch("WAREHOUSE_SET_SEARCH", { query = text }) end)
+    HDG.UI.WireSearch(HDG.UI.W(rootFrame, SEARCH_BOX), function(text) _dispatch("WAREHOUSE_SET_SEARCH", { query = text }) end)
     -- The box itself is blanked too: a focused one keeps what is typed in it.
     local function clearAll()
         _dispatch("WAREHOUSE_CLEAR_FILTERS")

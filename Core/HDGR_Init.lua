@@ -207,7 +207,7 @@ function HDG:OnEnable()
         end
     end)
     _heapMark("mainWindow")
-    -- Floating windows: CreateAll builds one frame per registered entry, wires Store for
+    -- Floating windows: CreateAll builds the ones that are not lazy or are open, wires Store for
     -- visibility/position reconciliation, and does an initial paint from SavedVariables state.
     if HDG.Window then HDG.Window:CreateAll() end  -- exception(false-positive): boot orchestrator; the UI/Window engine is absent in minimal/headless test harnesses, strict-read would force every boot-test to load the full UI stack
     _heapSpanEnd("windows")

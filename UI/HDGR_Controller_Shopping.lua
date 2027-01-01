@@ -137,18 +137,15 @@ local ENRICH_ON = {
     SHOPPING_LIST_ACTIVATE    = true,
 }
 
--- Subscribe once (Wire may run per window rebuild).
-function ShoppingController:_SubscribeEnrich()
-    if self._enrichSubscribed then return end
-    self._enrichSubscribed = true
-    local triggers = {}
-    for name in pairs(ENRICH_ON) do triggers[A[name]] = true end
-    HDG.Store:Subscribe(function(actionType)
-        if triggers[actionType] then
-            self:_EnrichListVendors(HDG.Store:GetState().account.activeShoppingListId)
-        end
-    end)
-end
+-- From load, not from Wire: the window is built on its first open, and a list filled from
+-- the other screens needs its vendors before that.
+local _enrichTriggers = {}
+for name in pairs(ENRICH_ON) do _enrichTriggers[A[name]] = true end
+HDG.Store:Subscribe(function(actionType)
+    if _enrichTriggers[actionType] then
+        ShoppingController:_EnrichListVendors(HDG.Store:GetState().account.activeShoppingListId)
+    end
+end)
 
 -- Everything on the Wishlist, in its order.
 local function _wishedItemIDs()
@@ -284,8 +281,6 @@ function ShoppingController:Wire(rootFrame)
         -- here and the DECOR_CATALOG_READY subscription below catches the sweep.
         ShoppingController:_EnrichListVendors(HDG.Store:GetState().account.activeShoppingListId)
     end)
-
-    ShoppingController:_SubscribeEnrich()
 
     -- Window chrome close [X]. Dismisses the shopping floating window by
     -- flipping account.ui.shoppingWidgetShown off. HDG.Window's reconciler

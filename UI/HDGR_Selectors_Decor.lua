@@ -25,7 +25,7 @@ for _, tick in ipairs(HDG.Constants.DECOR_QUICK_TICKS) do QUICK[tick] = true end
 -- count change with Decor open, memory plan 2026-10-19 sec 6). Rows are the
 -- facade's tables: readers never write to them.
 Selectors:Register("decor.allItems", {
-    reads    = {"account.collection.ownedDecorIDs", "session.resolvers.catalog.tick"},
+    reads    = {"account.collection.ownedDecorIDs", "session.catalog.itemCount"},
     memoized = true,
     fn = function(state, ctx)
         if not HDG.HousingCatalogObserver:IsReady() then return {} end

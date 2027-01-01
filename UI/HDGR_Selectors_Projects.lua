@@ -1192,7 +1192,8 @@ Selectors:Register("projects.pickerSource", {
     fn = function(state) return state.session.ui.projects.pickerSource end,
 })
 Selectors:Register("projects.pickerSourceMenuItems", {
-    reads = { "account.collections", "account.vendorShoppingLists", "session.resolvers.staticData.tick" },
+    reads = { "account.collections", "account.vendorShoppingLists", "session.resolvers.staticData.tick",
+              "session.resolvers.catalog.tick" },
     calls = { "decor.allItems" },
     fn = function(state, ctx)
         -- Counts on the catalog entries mirror the style entries' counts.

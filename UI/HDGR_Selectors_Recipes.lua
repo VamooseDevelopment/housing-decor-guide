@@ -372,7 +372,7 @@ Selectors:Register("recipes.allRecipes", {
     reads = {
         "session.itemNames.names",  -- resolver-facade contract (sweep rule 4c)
         "account.collection.ownedDecorIDs",
-        "session.resolvers.catalog.tick",
+        "session.catalog.itemCount",
     },
     fn = function(state)
         -- recipes.db = runtime capture (source of truth) UNION the shipped seed (fallback), so
@@ -415,9 +415,8 @@ Selectors:Register("recipes.allRecipes", {
 })
 
 -- Decor-itemID set from HousingCatalogObserver (released items only).
--- Rebuilds on sweepGeneration.
 Selectors:Register("recipes.decorItemSet", {
-    reads    = {"session.resolvers.catalog.tick"},
+    reads    = {"session.catalog.itemCount"},
     memoized = true,
     fn = function()
         local set = {}

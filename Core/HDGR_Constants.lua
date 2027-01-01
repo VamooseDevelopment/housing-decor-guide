@@ -2118,6 +2118,9 @@ HDG.Constants.WINDOW_SIZE = {
     ROOM = 130,              -- what a message leaves free for it
 }
 
+-- s; the typing stops this long before a search box looks for anything.
+HDG.Constants.SEARCH_PAUSE = 0.15
+
 -- A search word of MIN letters can be a typo; one of LONG letters can be two edits off (HDG.SearchReader).
 HDG.Constants.SEARCH_TYPO = { MIN = 4, LONG = 8 }
 
@@ -2128,7 +2131,6 @@ HDG.Constants.SEARCH_TYPO = { MIN = 4, LONG = 8 }
 HDG.Constants.TITLE_SEARCH = {
     MIN_LETTERS      = 2,
     MATERIAL_LETTERS = 4,       -- a recipe's materials answer from here: "oak" is in half of them
-    PAUSE            = 0.15,    -- s; the typing stops this long before anything is looked for
     WIDTH = 458, BOX_H = 23, MAX_H = 492, EDGE = 1,
     LIFT = 80,                  -- frame levels over the box: over the whole window and Winter Veil's snow
     KINDS_W = 123, KIND_H = 26, KINDS_PAD = 5,

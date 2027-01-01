@@ -31,7 +31,8 @@
 --
 -- Lifecycle:
 --   1. Satellite LayoutConfig files declare LC.windows.<name> at file-load.
---   2. HDG.Window:CreateAll() at OnEnable creates one frame per satellite.
+--   2. HDG.Window:CreateAll() at OnEnable creates the satellites that are not lazy, and
+--      the "shown" ones that were open at logout.
 --   3. Store subscriber reconciles visibility + position (interest-gated).
 
 HDG = HDG or {}
@@ -339,7 +340,8 @@ end
 
 -- A `lazy = "shown"` satellite is built by the registry the first time its
 -- `shown` selector turns true, so a session that never needs it never builds it
--- (the vendor sidebar: no vendor visit, no sidebar). `lazy = true` stays the
+-- (the vendor sidebar: no vendor visit, no sidebar). What a controller does with its
+-- window shut cannot start in its Wire, then (the Shopping List's vendor filler). `lazy = true` stays the
 -- owning module's call -- the companion's parent is a LoadOnDemand frame only
 -- its module knows has loaded. Interest-gated like the reconcile.
 function W:_CreateDueLazy(invalidation)

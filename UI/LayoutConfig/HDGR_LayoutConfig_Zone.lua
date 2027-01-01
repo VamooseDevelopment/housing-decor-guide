@@ -182,5 +182,6 @@ LC.widgets["zonePanel.trackShoppingToggle"] = {
 LC.windows.zoneWindow = {
     slots    = { fill = "zoneScanner" },
     shown    = "zone.popupShown",
+    lazy     = "shown",
     position = { default = { x = 200, y = -160 }, movable = true },
 }

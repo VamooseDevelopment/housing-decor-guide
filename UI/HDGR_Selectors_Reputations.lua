@@ -305,8 +305,8 @@ end
 --   tier = { key, code?, label, items }
 -- Decor walk first, so a rep both kinds reach is named as the catalog names it.
 Selectors:Register("reputations.index", {
-    memoized = true,   -- the catalog walk: on a sweep and on each owned-count signal (both move catalog.tick), never on a rep gain
-    reads = { "session.resolvers.catalog.tick", "session.resolvers.staticData.tick" },
+    memoized = true,   -- the catalog walk: when the decor does, never on an owned count or a rep gain
+    reads = { "session.catalog.itemCount", "session.resolvers.staticData.tick" },
     fn = function()
         if not HDG.HousingCatalogObserver:IsReady() then return { list = {}, byKey = {} } end
         local acc = _newAcc()

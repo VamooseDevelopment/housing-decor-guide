@@ -400,7 +400,7 @@ R.WishlistAdd   = { title = "locale:WISHLIST_TITLE", body = "locale:WISHLIST_ADD
 R.DecorDestroy      = { title = "locale:TIP_DECOR_DESTROY_TITLE",       body = "locale:TIP_DECOR_DESTROY_BODY",       anchor = "ANCHOR_TOP" }
 R.DecorStoredFilter = { title = "locale:TIP_DECOR_STORED_FILTER_TITLE", body = "locale:TIP_DECOR_STORED_FILTER_BODY", anchor = "ANCHOR_BOTTOM" }
 -- The filter strip (2026-11): what the search box reads, the list's two views, Clear all, Find similar.
-R.DecorSearchHelp   = { title = "locale:TIP_DECOR_SEARCH_TITLE",        body = "locale:TIP_DECOR_SEARCH_BODY",        anchor = "ANCHOR_BOTTOM" }
+R.DecorSearchHelp   = { title = "locale:TIP_DECOR_SEARCH_TITLE",        body = "locale:TIP_DECOR_SEARCH_BODY",        anchor = "ANCHOR_BOTTOMRIGHT" }   -- beside the list: under the box it hid the ticks and what was found
 R.DecorNames        = { title = "locale:DECOR_VIEW_NAMES",              body = "locale:TIP_DECOR_NAMES_BODY",         anchor = "ANCHOR_BOTTOM" }
 R.DecorPictures     = { title = "locale:DECOR_VIEW_PICTURES",           body = "locale:TIP_DECOR_PICTURES_BODY",      anchor = "ANCHOR_BOTTOM" }
 R.DecorClear        = { title = "locale:COMMON_CLEAR_ALL",              body = "locale:TIP_DECOR_CLEAR_BODY",         anchor = "ANCHOR_BOTTOM" }

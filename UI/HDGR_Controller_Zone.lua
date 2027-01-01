@@ -238,7 +238,7 @@ function ZoneController:Wire(rootFrame)
     end)
 
     local sb = HDG.UI.W(rootFrame, "zonePanel.searchBox")
-    HDG.UI.WireTextChanged(sb, function(text)
+    HDG.UI.WireSearch(sb, function(text)
         HDG.Store:Dispatch({ type = A.ZONE_SET_SEARCH, payload = { text = text } })
     end)
 

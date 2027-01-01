@@ -409,7 +409,7 @@ end
 
 local function _whoKnows(K, itemID)
     local known = HDG.RecipeModels.KnownState(K, itemID)
-    if known == "alt" then return _text("TS_KNOWN_ALT"):format(K.altChars[itemID][1]) end
+    if known == "alt" then return _text("TS_KNOWN_ALT"):format(K.altChars[itemID][1].name) end
     return _text(known == "you" and "TS_KNOWN_YOU" or "TS_KNOWN_NONE")
 end
 function FACE.recipe(hit, ask, state, ctx)

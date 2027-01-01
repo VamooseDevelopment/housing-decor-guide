@@ -117,25 +117,43 @@ function UI.QueueRecipe(recipeID, itemID, displayName, opts)
     end
 end
 
--- Standard search editbox wiring: userInput guard prevents dispatch on programmatic SetText.
--- The userInput-guarded OnTextChanged shell every search box shares
--- (hygiene A1). fn receives the current text; programmatic SetText never fires.
+-- fn receives what the player typed, on each letter; a SetText of ours never fires it.
 function UI.WireTextChanged(widget, fn)
     if not (widget and widget.SetScript) then return end  -- exception(boundary): widget may be absent in this window
     widget:SetScript("OnTextChanged", function(self, userInput)
         if not userInput or not HDG.Layout:IsOffered(self) then return end
         fn((self.GetText and self:GetText()) or "")
     end)
-    -- A `search = true` box's clear "x" calls SetText(""), which fires OnTextChanged without
-    -- userInput -- the guard above skips it, so the state would keep the old needle while the
-    -- box reads empty. The x reports itself through the same fn instead, so every search box
-    -- wired here clears through its own action.
-    widget._hdgrOnClear = function() fn("") end
+end
+
+-- A search box: fn receives the words once the typing stops for SEARCH_PAUSE. Until then the
+-- box holds words the state has not heard of (`_hdgrTyping`), and nothing writes the state's
+-- over them. A SetText of ours (a screen's Clear all, a jump) ends the wait: those words are gone.
+function UI.WireSearch(widget, fn)
+    if not (widget and widget.SetScript) then return end  -- exception(boundary): widget may be absent in this window
+    local function stopWaiting()
+        if widget._hdgrTyping then widget._hdgrTyping:Cancel() end
+        widget._hdgrTyping = nil
+    end
+    local function ask()
+        stopWaiting()
+        fn(widget:GetText())
+    end
+    widget:SetScript("OnTextChanged", function(self, userInput)
+        if userInput and not HDG.Layout:IsOffered(self) then return end
+        stopWaiting()
+        if userInput then widget._hdgrTyping = C_Timer.NewTimer(HDG.Constants.SEARCH_PAUSE, ask) end
+    end)
+    -- The clear "x" empties the box itself, which is not typing: it says so here instead.
+    widget._hdgrOnClear = function()
+        stopWaiting()
+        fn("")
+    end
 end
 
 function UI.WireSearchBox(rootFrame, widgetId, tabName, stateKey)
     local box = UI.W(rootFrame, widgetId)
-    UI.WireTextChanged(box, function(text)
+    UI.WireSearch(box, function(text)
         HDG.ControllerHelpers.Mechanics.SetUITransientView(tabName, stateKey, text)
     end)
     -- Return the EditBox so callers can imperatively clear it (e.g. the Reset button):
@@ -147,7 +165,7 @@ end
 -- over someone typing.
 function UI.ReconcileSearchBox(rootFrame, widgetId, query)
     local box = UI.W(rootFrame, widgetId)
-    if not box:HasFocus() and box:GetText() ~= query then box:SetText(query) end
+    if not box:HasFocus() and not box._hdgrTyping and box:GetText() ~= query then box:SetText(query) end
 end
 
 -- ===== Workflow dialogs ==================================================

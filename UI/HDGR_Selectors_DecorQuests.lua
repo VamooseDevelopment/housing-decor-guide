@@ -379,7 +379,7 @@ Selectors:Register("decorQuests.models", {
     fn = function(state)
         local me = _meOf(state)
         local list, byDecor = {}, {}
-        for _, row in pairs(HDG.HousingCatalogObserver.byDecorID) do   -- exception(false-positive): the tick moves with counts, which no model holds; itemCount moves with the decor
+        for _, row in pairs(HDG.HousingCatalogObserver.byDecorID) do
             if row.questID then
                 local m, line = _buildModel(row, me)
                 -- Only the list searches: the tracker builds its models from the rows Track
