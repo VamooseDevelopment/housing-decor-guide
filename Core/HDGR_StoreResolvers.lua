@@ -49,6 +49,15 @@ HDG.Resolver:Register{ name = "questTitles",
                { module = "QuestNameResolver", method = "TitleOf" } },
     actions = { { name = "QUEST_TITLES_RESOLVED", noisy = true } } }
 
+-- The quests the game offers, zone by zone. HDG.QuestOffers asks for them while Decor Quests is
+-- open; By Zone's arrive over a few seconds, hence noisy.
+HDG.Resolver:Register{ name = "questOffers",
+    facade = { { module = "QuestOffers", method = "Of" },
+               { module = "QuestOffers", method = "LastSeen" },
+               { module = "QuestOffers", method = "IsAnswered" },
+               { module = "QuestOffers", method = "IsSettled" } },
+    actions = { { name = "QUEST_OFFERS_CHANGED", noisy = true, retainsScroll = true } } }
+
 -- Achievement earned. HDG.AchievementObserver:IsEarned reads the live API;
 -- bumped on ACHIEVEMENT_EARNED so [ACH] checkmarks repaint live. Earned state
 -- is dynamic per-character; NOT baked at catalog sweep.

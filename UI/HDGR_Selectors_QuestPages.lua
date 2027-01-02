@@ -3,7 +3,8 @@
 -- Decor Quests' page: a decor, or a chain with its decor, standing in a room; the quests
 -- that lead to it in a box at the right; and along the foot the quest to head for, or what
 -- is left once it is done. By Decor and By Chain share every part: what differs is the
--- subject (decorQuests.subject). The quests, progress and chains are
+-- subject (decorQuests.subject). By Zone has a page of its own (HDGR_Selectors_QuestZones.lua)
+-- in the same cells, so the grid and the room answer for all three here. The quests, progress and chains are
 -- HDGR_Selectors_DecorQuests.lua's (HDG.QuestModels); the filters and the lists
 -- HDGR_Selectors_QuestFilters.lua's.
 
@@ -56,8 +57,9 @@ Selectors:Register("decorQuests.chainDecor", {
 -- whose quests it lists; nil for a campaign, whose chapters have their own) }.
 Selectors:Register("decorQuests.subject", {
     memoized = true,
-    calls = { "decorQuests.isViewMode_chain", "decorQuests.selectedDecor", "decorQuests.selectedChain", "decorQuests.chainDecor" },
+    calls = { "decorQuests.isViewMode_zone", "decorQuests.isViewMode_chain", "decorQuests.selectedDecor", "decorQuests.selectedChain", "decorQuests.chainDecor" },
     fn = function(state, ctx)
+        if Selectors:Call("decorQuests.isViewMode_zone", state, ctx) then return nil end
         if not Selectors:Call("decorQuests.isViewMode_chain", state, ctx) then
             local m = Selectors:Call("decorQuests.selectedDecor", state, ctx)
             return m and { m = m, ladderOf = m }   -- exception(nullable): nothing picked yet
@@ -162,12 +164,11 @@ local function _rewardsOf(x, rewards, q)
     end
     return out
 end
-local function _icons(x, list)
+local function _icons(list)
     local out = {}
     for i = 1, math.min(#list, P.REWARDS) do
         local m = list[i]
-        out[i] = { icon = m.icon or C.PLACEHOLDER_ICON, name = m.name,   -- exception(nullable): a catalog row the client sent no icon for
-                   decorID = m.decorID, isPicked = x.chain ~= nil and #x.chain.ms > 1 and m == x.m }
+        out[i] = { itemID = m.itemID, decorID = m.decorID, name = m.name }
     end
     return out
 end
@@ -232,7 +233,7 @@ local function _addStep(B, num, inBox)
         who = B.isRoomy and _whoOf(B.lad, s, B.side) or nil,   -- exception(nullable): the name is not in yet
         mark = not st.isOther and not isNext and MARK[s.cat] or nil, isNext = isNext, isOptional = s.leadIn, inBox = inBox,
         isTwo = B.isRoomy, isPlain = B.isPlain or st.isOther or (s.cat == "done" and not st.isHere),   -- one done here is only done again once they all are
-        icons = _icons(B.x, _rewardsOf(B.x, B.rewards, s.q)),
+        icons = _icons(_rewardsOf(B.x, B.rewards, s.q)),
     }
 end
 
@@ -312,7 +313,7 @@ local function _addChapters(B, camp, open)
         B.out[#B.out + 1] = { kind = "chapter", key = "chapter:" .. lineID, lineID = lineID, num = i, name = c.ch[2],
                               mark = not isEmpty and MARK[cp.state] or nil, isPlain = isEmpty, isNext = i == camp.current, isOpen = lineID == open,
                               count = isPart and _text("DQ_N_OF_M"):format(cp.n, cp.total) or not isEmpty and tostring(cp.total) or "",
-                              icons = _icons(B.x, _chapterDecor(B.x, lineID)) }
+                              icons = _icons(_chapterDecor(B.x, lineID)) }
         if lineID == open then
             for num = 1, B.st.n do _addStep(B, num, true) end
         end
@@ -534,6 +535,13 @@ _ofPage("footSpot", nil, { memoized = true, reads = FOOT_READS, calls = FOOT_CAL
     if F.kind == "none" then return nil end
     return _questSpot(F)
 end })
+-- The map to ask the game about (HDG.QuestOffers): the shown quest's, while it is still to pick up.
+_ofPage("offerMap", nil, { reads = FOOT_READS, calls = FOOT_CALLS, fn = function(x, state, ctx)
+    local F = _footOf(x, state, ctx)
+    if F.kind ~= "quest" or F.st.isOther or F.step.cat == "done" or _inLog(F) then return nil end
+    local s = _questSpot(F)
+    return s and s.x and s.mapID or nil   -- exception(nullable): a quest nobody has placed (QM.IsHeldBack)
+end })
 _ofPage("mapPoint", nil, { memoized = true, calls = { "decorQuests.footSpot" }, fn = function(_, state, ctx)
     local s = Selectors:Call("decorQuests.footSpot", state, ctx)
     if not s then return nil end   -- exception(nullable): nowhere known
@@ -662,6 +670,12 @@ local function _logLine(F)
     return turnIn and line .. " " .. turnIn or line   -- exception(nullable): nobody says who takes it back
 end
 
+-- The game offers it to this character later, not now.
+local function _heldLine(F, spot)
+    if F.step.cat == "done" or F.st.isOther or not spot then return nil end   -- exception(nullable): a quest nobody has placed
+    return QM.IsHeldBack(F.x.m, F.step.q, F.side, spot.mapID, spot.x) and _paint("semantic.warning", QM.HeldText(F.step.q, F.side)) or nil
+end
+
 -- The next quest from `num` on that gives this page's decor, and what it gives.
 local function _giftAfter(F, rewards, num)
     if not F.x.chain then return F.st.n, { F.x.m } end
@@ -684,7 +698,8 @@ local function _leftLine(F, rewards)
     if left == 0 then return _text("DQ_GIVES_YOU"):format(_giftNames(F, list)) end
     local gift = _giftNames(F, list)
     local line = left == 1 and _text("DQ_LEFT_ONE"):format(gift) or _text("DQ_LEFT_MORE"):format(left, gift)
-    if HDG.StaticData.DecorQuests:Line(F.lad.lineID).n <= C.DQ_WHOLE_ZONE_STEPS then return line end
+    local lineID = F.lad.lineID
+    if lineID > C.DQ_OWN_ROAD_ID or HDG.StaticData.DecorQuests:Line(lineID).n <= C.DQ_WHOLE_ZONE_STEPS then return line end
     return line .. " " .. _text("DQ_WHOLE_ZONE")
 end
 
@@ -708,11 +723,11 @@ function SAY.quest(F, spot, rewards)
     if F.st.isOther then last = _paint("semantic.warning", _text("DQ_NOT_YOURS"):format(QM.OnlyText(F.x.ladderOf)))
     elseif F.x.m.repeats then last = _text(QM.REPEAT_NOTE[F.x.m.repeats])
     else last = _leftLine(F, rewards) end
-    return { _fromLine(F) or "", _where(spot) or "", _logLine(F) or "", last or "" }   -- exception(nullable): "" says nothing
+    return { _fromLine(F) or "", _where(spot) or "", _logLine(F) or _heldLine(F, spot) or "", last or "" }   -- exception(nullable): "" says nothing
 end
 _ofPage("footText", "", {
     memoized = true,
-    reads = { "account.config.scheme", unpack(FOOT_READS) },
+    reads = { "account.config.scheme", "session.resolvers.questOffers.tick", "session.resolvers.questStatus.tick", unpack(FOOT_READS) },
     calls = { "decorQuests.footSpot", "decorQuests.rewards", unpack(FOOT_CALLS) },
     fn = function(x, state, ctx)
         local F, lines = _footOf(x, state, ctx), {}
@@ -864,6 +879,7 @@ local function _barHeight(state, ctx)
     local S = C.DECOR_STAGE
     return Selectors:Call("decorQuests.menusOpen", state, ctx) and S.BAR_ROW + S.BAR_PAD or 0
 end
+QM.BarHeight = _barHeight   -- By Zone stands under the same bar
 -- As tall as its list, up to the box along the foot.
 _ofPage("boxHeight", 0, {
     calls = { "decorQuests.menusOpen", "decorQuests.pickHeight", "decorQuests.boxRows", "decorQuests.showProgress" },
@@ -876,10 +892,11 @@ _ofPage("boxHeight", 0, {
     end,
 })
 Selectors:Register("decorQuests.gridRows", {
-    calls = { "decorQuests.menusOpen", "decorQuests.boxHeight", "decorQuests.pickHeight" },
+    calls = { "decorQuests.menusOpen", "decorQuests.boxHeight", "decorQuests.pickHeight", "decorQuests.zoneBoxHeight", "decorQuests.zoneFootHeight" },
     fn = function(state, ctx)
-        return { _barHeight(state, ctx), P.BOX_TOP, Selectors:Call("decorQuests.boxHeight", state, ctx), "fill",
-                 Selectors:Call("decorQuests.pickHeight", state, ctx) }
+        local function both(a, b) return Selectors:Call(a, state, ctx) + Selectors:Call(b, state, ctx) end   -- either view's page is 0 while the other shows
+        return { _barHeight(state, ctx), P.BOX_TOP, both("decorQuests.boxHeight", "decorQuests.zoneBoxHeight"), "fill",
+                 both("decorQuests.pickHeight", "decorQuests.zoneFootHeight") }
     end,
 })
 
@@ -919,7 +936,7 @@ _ofPage("tiles", {}, {
 })
 
 -- The room it stands in: lit for its expansion, its floor above the box along the foot.
-_ofPage("scene", nil, {
+_ofPage("decorScene", nil, {
     memoized = true,
     reads = { "session.resolvers.catalog.tick" },
     calls = { "decorQuests.pickHeight", "decorQuests.showTiles", "decorQuests.showBox" },
@@ -928,5 +945,11 @@ _ofPage("scene", nil, {
         local board = Selectors:Call("decorQuests.showBox", state, ctx) and P.BOARD or P.BOARD_ALONE
         return { color = C.DQ_ROOM_LIGHT[exp], foot = Selectors:Call("decorQuests.pickHeight", state, ctx), board = board,
                  itemID = not Selectors:Call("decorQuests.showTiles", state, ctx) and x.m.itemID or nil }
+    end,
+})
+Selectors:Register("decorQuests.scene", {
+    calls = { "decorQuests.isViewMode_zone", "decorQuests.decorScene", "decorQuests.zoneScene" },
+    fn = function(state, ctx)
+        return Selectors:Call(Selectors:Call("decorQuests.isViewMode_zone", state, ctx) and "decorQuests.zoneScene" or "decorQuests.decorScene", state, ctx)
     end,
 })

@@ -19,7 +19,7 @@ local function _text(key) return HDG.Locale:Get(key) end
 for _, key in ipairs({ "viewMode", "searchQuery", "ticks", "todo", "inCurrentZone", "menusOpen", "boxTab" }) do
     Selectors:DefinePath("decorQuests." .. key, UI_PATH .. "." .. key)
 end
-for _, mode in ipairs({ "decor", "chain" }) do
+for _, mode in ipairs({ "decor", "chain", "zone" }) do
     Selectors:Register("decorQuests.isViewMode_" .. mode, {
         calls = { "decorQuests.viewMode" },
         fn = function(state, ctx) return Selectors:Call("decorQuests.viewMode", state, ctx) == mode end,
@@ -28,7 +28,7 @@ end
 
 -- ===== Where the next quest starts ============================================
 -- Flat maps by decorID, as decorQuests.progress's: num (its place among this character's
--- quests), q, zone (in the client's language; nil with no map known), and mapID, x, y once a
+-- quests), q, zone (in the client's language; nil with no map known), map, and mapID, x, y once a
 -- spot is known. The next quest is the one the ladder heads for; the last of a done one, the
 -- first of one this character can't take.
 
@@ -36,6 +36,15 @@ local function _nextPlace(m, P)
     if m.other then return 1 end
     local cur = P.cur[m.decorID]
     return cur > 0 and cur or #P.steps[m.decorID]
+end
+
+-- The map quest q of a decor is on, where nobody has placed its start.
+QM.MapOf = function(m, q, side)
+    if not m.lineID then return m.map end
+    local DQ = HDG.StaticData.DecorQuests
+    local line = DQ:Line(m.lineID)
+    local map = DQ:StepMap(line, QM.IndexOf(line, q), side)
+    return QM.ZoneName(map) and map or m.map
 end
 
 local function _addNext(out, m, P, side)
@@ -51,6 +60,7 @@ local function _addNext(out, m, P, side)
     end
     out.num[d], out.q[d] = num, q
     out.zone[d] = QM.ZoneName(map) or QM.ZoneName(m.map)   -- exception(nullable): a quest nobody has placed
+    out.map[d] = start and start.x and start.map or QM.MapOf(m, q, side)   -- exception(nullable): no start recorded
     if start and start.x then out.mapID[d], out.x[d], out.y[d] = start.map, start.x, start.y end   -- exception(nullable): no start recorded
 end
 
@@ -60,11 +70,43 @@ Selectors:Register("decorQuests.next", {
     calls = { "decorQuests.models", "decorQuests.progress" },
     fn = function(state, ctx)
         local M, P = Selectors:Call("decorQuests.models", state, ctx), Selectors:Call("decorQuests.progress", state, ctx)
-        local out = { num = {}, q = {}, zone = {}, mapID = {}, x = {}, y = {} }
+        local out = { num = {}, q = {}, zone = {}, map = {}, mapID = {}, x = {}, y = {} }
         for _, m in ipairs(M.list) do _addNext(out, m, P, M.me.side) end
         return out
     end,
 })
+
+-- The quests known to come before q that are not done, and whether any one of them will do.
+local function _undoneBefore(q, side)
+    local out, ids, isAny = {}, HDG.StaticData.DecorQuests:Before(q, side)
+    for _, id in ipairs(ids) do
+        local isDone = HDG.QuestNameResolver:IsComplete(id)
+        if isDone and isAny then return {}, isAny end
+        if not isDone then out[#out + 1] = id end
+    end
+    return out, isAny
+end
+QM.IsBehind = function(q, side) return _undoneBefore(q, side)[1] ~= nil end
+
+-- The game answered for the quest's map and is not offering it. A quest known by its zone alone may be
+-- offered on another map, so nothing is known of it. Of one the game never lists, only what comes before it is.
+QM.IsHeldBack = function(m, q, side, map, x)
+    local QO = HDG.QuestOffers
+    if m.repeats or QO:Of(q) then return false end
+    if not HDG.StaticData.DecorQuests:IsListed(q) then return QM.IsBehind(q, side) end
+    if not x or not QO:IsAnswered(map) then return false end
+    for _, id in ipairs(m.twins or {}) do if QO:Of(id) then return false end end   -- exception(optional): most decor quests have no twin
+    return true
+end
+
+-- Why a held back quest isn't on offer: the quest to do first, where one is known and not done.
+QM.HeldText = function(q, side)
+    local ids, isAny = _undoneBefore(q, side)
+    if #ids == 0 then return HDG.Locale:Get("DQ_NOT_OFFERED") end
+    local first = HDG.QuestNameResolver:TitleOf(ids[1])
+    if ids[2] then first = HDG.Locale:Get(isAny and "DQ_OR" or "DQ_AND"):format(first, HDG.QuestNameResolver:TitleOf(ids[2])) end
+    return HDG.Locale:Get("DQ_COMES_AFTER"):format(first)
+end
 
 -- The listed zones the player is in, by the names the client gives them.
 Selectors:Register("decorQuests.currentZones", {
@@ -84,18 +126,27 @@ Selectors:Register("decorQuests.currentZones", {
 
 -- ===== What the filters ask ===================================================
 
+-- By Zone lists the player's zone first, so Current zone is not among its filters.
+Selectors:Register("decorQuests.hasCurrentZone", {
+    calls = { "decorQuests.isViewMode_zone" },
+    fn = function(state, ctx) return not Selectors:Call("decorQuests.isViewMode_zone", state, ctx) end,
+})
+Selectors:Register("decorQuests.isCurrentZoneOn", {
+    calls = { "decorQuests.hasCurrentZone", "decorQuests.inCurrentZone" },
+    fn = function(state, ctx) return Selectors:Call("decorQuests.hasCurrentZone", state, ctx) and Selectors:Call("decorQuests.inCurrentZone", state, ctx) end,
+})
 -- The ask HDG.QuestFilters answers. Its shape is documented there.
 Selectors:Register("decorQuests.ask", {
     memoized = true,
     reads = { "account.collection.ownedDecorIDs" },
-    calls = { "decorQuests.ticks", "decorQuests.searchQuery", "decorQuests.todo", "decorQuests.inCurrentZone", "decorQuests.currentZones",
+    calls = { "decorQuests.ticks", "decorQuests.searchQuery", "decorQuests.todo", "decorQuests.isCurrentZoneOn", "decorQuests.currentZones",
               "decorQuests.npcSearch", "decorQuests.titleHits", "decorQuests.models", "decorQuests.progress", "decorQuests.next" },
     fn = function(state, ctx)
         local function read(name) return Selectors:Call(name, state, ctx) end
         return {
             byGroup   = QF.ByGroup(read("decorQuests.ticks")),
             todo      = read("decorQuests.todo"),
-            zones     = read("decorQuests.inCurrentZone") and read("decorQuests.currentZones") or nil,
+            zones     = read("decorQuests.isCurrentZoneOn") and read("decorQuests.currentZones") or nil,
             words     = HDG.SearchText.Words(read("decorQuests.searchQuery")),
             npcSearch = read("decorQuests.npcSearch"),
             titleHits = read("decorQuests.titleHits"),
@@ -108,10 +159,10 @@ Selectors:Register("decorQuests.ask", {
 })
 -- Is there anything to clear?
 Selectors:Register("decorQuests.filterActive", {
-    calls = { "decorQuests.ticks", "decorQuests.searchQuery", "decorQuests.todo", "decorQuests.inCurrentZone" },
+    calls = { "decorQuests.ticks", "decorQuests.searchQuery", "decorQuests.todo", "decorQuests.isCurrentZoneOn" },
     fn = function(state, ctx)
         return next(Selectors:Call("decorQuests.ticks", state, ctx)) ~= nil or Selectors:Call("decorQuests.searchQuery", state, ctx) ~= ""
-            or Selectors:Call("decorQuests.todo", state, ctx) or Selectors:Call("decorQuests.inCurrentZone", state, ctx)   -- exception(false-positive): either tick, not a default
+            or Selectors:Call("decorQuests.todo", state, ctx) or Selectors:Call("decorQuests.isCurrentZoneOn", state, ctx)   -- exception(false-positive): either tick, not a default
     end,
 })
 
@@ -151,14 +202,16 @@ Selectors:Register("decorQuests.filteredChains", {
 
 -- ===== The list's heading =====================================================
 
-local COUNT = { decor = { all = "DQ_COUNT_DECOR",  one = "DQ_FOUND_DECOR_ONE", many = "DQ_FOUND_DECOR",  none = "DQ_FOUND_NO_DECOR" },
-                chain = { all = "DQ_COUNT_CHAINS", one = "DQ_FOUND_CHAIN",     many = "DQ_FOUND_CHAINS", none = "DQ_FOUND_NO_CHAIN" } }
+local COUNT = { decor = { all = "DQ_COUNT_DECOR",  one = "DQ_FOUND_DECOR_ONE", many = "DQ_FOUND_DECOR",  none = "DQ_FOUND_NO_DECOR", blank = "DQ_BLANK_DECOR" },
+                chain = { all = "DQ_COUNT_CHAINS", one = "DQ_FOUND_CHAIN",     many = "DQ_FOUND_CHAINS", none = "DQ_FOUND_NO_CHAIN", blank = "DQ_BLANK_CHAINS" },
+                zone  = { all = "DQ_COUNT_ZONES",  one = "DQ_COUNT_ZONE",      many = "DQ_COUNT_ZONES",  none = "DQ_FOUND_NO_ZONE",  blank = "DQ_BLANK_ZONES" } }
 
 Selectors:Register("decorQuests.shownCount", {
-    calls = { "decorQuests.isViewMode_chain", "decorQuests.filtered", "decorQuests.filteredChains" },
+    calls = { "decorQuests.viewMode", "decorQuests.filtered", "decorQuests.filteredChains", "decorQuests.zones" },
     fn = function(state, ctx)
-        local isChain = Selectors:Call("decorQuests.isViewMode_chain", state, ctx)
-        return #Selectors:Call(isChain and "decorQuests.filteredChains" or "decorQuests.filtered", state, ctx)
+        local mode = Selectors:Call("decorQuests.viewMode", state, ctx)
+        if mode == "zone" then return #Selectors:Call("decorQuests.zones", state, ctx).list end
+        return #Selectors:Call(mode == "chain" and "decorQuests.filteredChains" or "decorQuests.filtered", state, ctx)
     end,
 })
 Selectors:Register("decorQuests.countLabel", {
@@ -171,21 +224,27 @@ Selectors:Register("decorQuests.countLabel", {
         return n == 1 and _text(keys.one) or _text(keys.many):format(n)
     end,
 })
+-- By Zone: what there is to pick up, or that the game is still answering; nil with neither.
+local function _toPickUp(state, ctx)
+    if Selectors:Call("decorQuests.isCheckingZones", state, ctx) then return _text("DQ_ZONES_CHECKING") end
+    local n = Selectors:Call("decorQuests.zones", state, ctx).nOpen
+    if n == 0 then return nil end
+    return n == 1 and _text("DQ_PICKUP_ONE") or _text("DQ_PICKUP_MANY"):format(n)
+end
 -- Beside the count: how many of the shown decor are collected, or how many the shown chains hold.
 Selectors:Register("decorQuests.collectedLabel", {
     reads = { "account.config.locale", "account.collection.ownedDecorIDs" },
-    calls = { "decorQuests.isViewMode_chain", "decorQuests.filtered", "decorQuests.filteredChains", "decorQuests.todo" },
+    calls = { "decorQuests.viewMode", "decorQuests.filtered", "decorQuests.filteredChains", "decorQuests.todo", "decorQuests.zones", "decorQuests.isCheckingZones" },
     fn = function(state, ctx)
-        local n = 0
-        if Selectors:Call("decorQuests.isViewMode_chain", state, ctx) then
+        local n, mode = 0, Selectors:Call("decorQuests.viewMode", state, ctx)
+        if mode == "chain" then
             for _, e in ipairs(Selectors:Call("decorQuests.filteredChains", state, ctx)) do n = n + #e.ms end
             return n > 0 and _text("DQ_COUNT_DECOR"):format(n) or ""
         end
+        local toPickUp = mode == "zone" and _toPickUp(state, ctx)
+        if toPickUp then return toPickUp end
         if Selectors:Call("decorQuests.todo", state, ctx) then return "" end
-        local owned = state.account.collection.ownedDecorIDs
-        for _, m in ipairs(Selectors:Call("decorQuests.filtered", state, ctx)) do
-            if owned[m.decorID] then n = n + 1 end
-        end
+        n = QM.OwnedOf(Selectors:Call("decorQuests.filtered", state, ctx), state.account.collection.ownedDecorIDs)
         return n > 0 and _text("DQ_N_COLLECTED"):format(n) or ""
     end,
 })
@@ -195,8 +254,8 @@ Selectors:Register("decorQuests.isBlank", {
 })
 Selectors:Register("decorQuests.blankText", {
     reads = { "account.config.locale" },
-    calls = { "decorQuests.isViewMode_chain" },
-    fn = function(state, ctx) return _text(Selectors:Call("decorQuests.isViewMode_chain", state, ctx) and "DQ_BLANK_CHAINS" or "DQ_BLANK_DECOR") end,
+    calls = { "decorQuests.viewMode" },
+    fn = function(state, ctx) return _text(COUNT[Selectors:Call("decorQuests.viewMode", state, ctx)].blank) end,
 })
 
 -- ===== Map N places ===========================================================
@@ -261,8 +320,10 @@ Selectors:Register("decorQuests.mapAllLabel", {
     end,
 })
 Selectors:Register("decorQuests.hasMappable", {
-    calls = { "decorQuests.mapCount" },
-    fn = function(state, ctx) return Selectors:Call("decorQuests.mapCount", state, ctx) > 0 end,
+    calls = { "decorQuests.isViewMode_zone", "decorQuests.mapCount" },
+    fn = function(state, ctx)
+        return not Selectors:Call("decorQuests.isViewMode_zone", state, ctx) and Selectors:Call("decorQuests.mapCount", state, ctx) > 0
+    end,
 })
 
 -- ===== The Filters bar ========================================================

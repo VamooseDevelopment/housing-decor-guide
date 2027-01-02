@@ -163,6 +163,25 @@ local function _isAbove(line, from, id)
     return false
 end
 
+-- A map and the ones it lies in, up to its zone or region: never a continent or above. Empty
+-- for a map the client does not know, and where the game names none.
+local ABOVE_ZONES = { [Enum.UIMapType.Cosmic] = true, [Enum.UIMapType.World] = true, [Enum.UIMapType.Continent] = true }
+function R:UpTo(uiMapID)
+    local out = {}
+    for _, map in ipairs(self:_Lineage(uiMapID)) do
+        if not ABOVE_ZONES[map.type] then out[#out + 1] = map.id end
+    end
+    return out
+end
+
+-- The continent a map lies on, or nil for one on none (an island of its own).
+function R:ContinentOf(uiMapID)
+    for _, map in ipairs(self:_Lineage(uiMapID)) do
+        if map.type == Enum.UIMapType.Continent then return map.id end
+    end
+    return nil
+end
+
 -- 0 the same zone, 1 a zone inside the other or beside it in one region, 2 the same
 -- continent, 3 anywhere else. MAP_FAR too when either map is not known.
 function R:Closeness(mapA, mapB)

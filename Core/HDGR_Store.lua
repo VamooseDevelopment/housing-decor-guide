@@ -502,7 +502,7 @@ end
 -- account.decorQuests.tracked), and the folded runs of quests they opened (DQ_OPEN_FOLD).
 local function NewDecorQuestsSessionUI()
     return {
-        viewMode        = "decor",          -- "decor" (By Decor) | "chain" (By Chain)
+        viewMode        = "decor",          -- "decor" (By Decor) | "chain" (By Chain) | "zone" (By Zone)
         searchQuery     = "",
         ticks           = {},               -- { ["group:value"] = true } (HDG.QuestFilters)
         todo            = false,
@@ -516,6 +516,10 @@ local function NewDecorQuestsSessionUI()
         selectedDecorID = nil,              -- By Decor
         selectedChain   = nil,              -- By Chain: "L:<lineID>" | "camp:<id>"
         pickedDecorID   = nil,              -- the decor picked among the chain's; nil = the first not collected
+        pickedZone      = nil,              -- By Zone: the zone's uiMapID; nil = the player's
+        zoneQuest       = nil,              -- the quest picked there; nil = the nearest still to pick up
+        zoneDecorID     = nil,              -- the decor picked there; nil = the one its quest is nearest to
+        stand           = {},               -- where the player stood when last asked (DQ_STAND): [uiMapID] = { x, y }
     }
 end
 

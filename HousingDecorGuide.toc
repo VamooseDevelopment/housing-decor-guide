@@ -2,7 +2,7 @@
 ## Title: Vamoose's Housing Decor Guide
 ## Notes: Track, craft, preview, and acquire housing decorations across all professions
 ## Author: Vamoose
-## Version: 3.60.1
+## Version: 3.61.0
 ## SavedVariables: HDG_DB
 ## SavedVariablesPerCharacter: HDG_DB_CURRENT_PROFILE
 ## IconTexture: Interface\AddOns\HousingDecorGuide\textures\Vamoose_HDG_400_trans
@@ -166,6 +166,7 @@ UI\LayoutConfig\HDGR_LayoutConfig_Styles.lua
 UI\LayoutConfig\HDGR_LayoutConfig_StylesPages.lua
 UI\LayoutConfig\HDGR_LayoutConfig_RecipeSources.lua
 UI\LayoutConfig\HDGR_LayoutConfig_DecorQuests.lua
+UI\LayoutConfig\HDGR_LayoutConfig_QuestZones.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Reputations.lua
 UI\LayoutConfig\HDGR_LayoutConfig_HouseTab.lua
 UI\LayoutConfig\HDGR_LayoutConfig_Debug.lua
@@ -221,6 +222,7 @@ UI\HDGR_Selectors_CraftPages.lua
 UI\HDGR_Selectors_DecorQuests.lua
 UI\HDGR_Selectors_QuestFilters.lua
 UI\HDGR_Selectors_QuestPages.lua
+UI\HDGR_Selectors_QuestZones.lua
 UI\HDGR_Selectors_Reputations.lua
 UI\HDGR_Selectors_RepFilters.lua
 UI\HDGR_Selectors_RepPages.lua
@@ -335,6 +337,7 @@ Modules\HDGR_ZoneObserver.lua
 Modules\HDGR_ZoneAlertEngine.lua
 Modules\HDGR_ItemNameResolver.lua
 Modules\HDGR_QuestNameResolver.lua
+Modules\HDGR_QuestOffers.lua
 Modules\HDGR_DecorQuestWatcher.lua
 Modules\HDGR_PowerCrafter.lua
 Modules\HDGR_CraftEventCollector.lua
@@ -369,6 +372,7 @@ UI\HDGR_Controller_DecorStage.lua
 UI\HDGR_Controller_Pets.lua
 UI\HDGR_Controller_Acquisition.lua
 UI\HDGR_AcqMapWidget.lua
+UI\HDGR_ZoneMapWidget.lua
 UI\HDGR_QuantityPicker.lua
 UI\HDGR_QuantityPickerView.lua
 UI\HDGR_Controller_RecipesRows.lua
@@ -380,6 +384,7 @@ UI\HDGR_Controller_AltsRows.lua
 UI\HDGR_Controller_Alts.lua
 UI\HDGR_Controller_RecipeSources.lua
 UI\HDGR_Controller_DecorQuests.lua
+UI\HDGR_Controller_QuestZones.lua
 UI\HDGR_Controller_RepRows.lua
 UI\HDGR_Controller_Reputations.lua
 UI\HDGR_HT_LevelRing.xml

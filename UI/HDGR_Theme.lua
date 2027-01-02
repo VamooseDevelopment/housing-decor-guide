@@ -508,6 +508,9 @@ local function onPicture(text, token)
     text:SetShadowOffset(1, -1)
 end
 
+local PIN_DISC = { open = { 0.11, 0.40, 0.77 }, taken = { 0.42, 0.42, 0.42 }, later = { 0.42, 0.42, 0.42 }, done = { 0.14, 0.50, 0.22 } }   -- scheme-invariant: as the pins are drawn
+local PIN_GOLD, PIN_ON_GOLD, PIN_WHITE = { 1, 0.82, 0 }, { r = 0.10, g = 0.07, b = 0.02, a = 1 }, { r = 1, g = 1, b = 1, a = 1 }
+
 -- Skinners: per-widgetType paint functions. New kinds go here; callers never call
 -- SetBackdropColor / SetTextColor etc. directly.
 HDG.Theme.Skinners = {
@@ -728,6 +731,19 @@ HDG.Theme.Skinners = {
     -- A quest's number on its map pin: white in every scheme, as the blue under it is.
     MapPinNumber = function(text, _scheme)
         setTextColor(text, { r = 1, g = 1, b = 1, a = 1 })
+    end,
+    -- By Zone's pins, and the disc beside each place in its list: the pins' own colours, in every
+    -- theme. state.isPicked: the gold one, whose number and mark are dark. state.look: as PIN_DISC.
+    PinNumber = function(text, _scheme, state)
+        setTextColor(text, state.isPicked and PIN_ON_GOLD or PIN_WHITE)
+    end,
+    PinMark = function(tex, _scheme, state)
+        local c = state.isPicked and PIN_ON_GOLD or PIN_WHITE
+        tex:SetVertexColor(c.r, c.g, c.b, 1)
+    end,
+    PinDisc = function(tex, _scheme, state)
+        local c = state.isPicked and PIN_GOLD or PIN_DISC[state.look]
+        tex:SetVertexColor(c[1], c[2], c[3], 1)
     end,
 
     -- Status text: accent-colored FontString (capture form status row, etc.).

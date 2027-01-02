@@ -52,6 +52,20 @@ function Z:_ZoneLevelName(mapID, mapName)
     return mapName
 end
 
+-- Where the player stands now, on their map and on each map it lies in: { [uiMapID] = { x, y } }
+-- in map percent; empty where the game gives no position. Asked when a player opens or picks
+-- something, never followed: the game builds a table per answer.
+function Z:Stand()
+    local out = {}
+    local mapID = _G.C_Map.GetBestMapForUnit("player")
+    if not mapID then return out end   -- exception(boundary): mid-loading-screen
+    for _, id in ipairs(HDG.ZoneNameResolver:UpTo(mapID)) do
+        local pos = _G.C_Map.GetPlayerMapPosition(id, "player")   -- exception(boundary): nil in an instance, and off the map's edge
+        if pos then out[id] = { x = pos.x * 100, y = pos.y * 100 } end
+    end
+    return out
+end
+
 -- Resolve current map and dispatch ZONE_CHANGED when map ID changes.
 function Z:Probe()
     local mapID = _G.C_Map and _G.C_Map.GetBestMapForUnit

@@ -558,6 +558,27 @@ local function _giverOf(token, side)
     return _nameOf(key)
 end
 
+-- Every uiMapID a quest of the index starts on, either faction's, lowest first.
+local _maps, _mapsSource
+local function _addMaps(seen, out, tokens)
+    for spot in tokens:gmatch("[@~](%d+)") do
+        if not seen[spot] then
+            seen[spot] = true
+            out[#out + 1] = tonumber(spot)
+        end
+    end
+end
+function S.DecorQuests:Maps()
+    local db = _table("HDGR_DecorQuestIndex")
+    if _mapsSource == db then return _maps end
+    local seen, out = { ["0"] = true }, {}   -- 0: no map known
+    for _, rec in pairs(db.lines) do _addMaps(seen, out, rec[2]) end
+    _addMaps(seen, out, db.solo)
+    table.sort(out)
+    _maps, _mapsSource = out, db
+    return out
+end
+
 -- Who starts steps 1..upTo of line lineID for a character on side ([i] as _giverOf): the
 -- search box wants every step's giver at once.
 function S.DecorQuests:StepGivers(lineID, upTo, side)
@@ -576,6 +597,28 @@ end
 function S.DecorQuests:SoloStart(questID, side)
     local token = _soloToken(questID)
     return token and _decodeStart(token, side)   -- exception(nullable): a catalog quest the index does not ship
+end
+
+-- Does the game list this quest among a map's offers while the character can take it? It says
+-- nothing of one on no line of its own.
+local _unlisted, _unlistedSource
+function S.DecorQuests:IsListed(questID)
+    local db = _table("HDGR_DecorQuestIndex")
+    if _unlistedSource ~= db then
+        _unlisted, _unlistedSource = {}, db
+        for q in db.unlisted:gmatch("%d+") do _unlisted[tonumber(q)] = true end
+    end
+    return not _unlisted[questID]
+end
+
+-- What comes before this quest that its list does not show, for a character on side: the quest IDs, and
+-- whether any one of them will do. None for most.
+function S.DecorQuests:Before(questID, side)
+    local codes, ids = _table("HDGR_DecorQuestIndex").before[questID] or "", {}   -- exception(nullable): most quests have nothing unsaid before them
+    for id, only in codes:gmatch("(%d+):?(%a?)") do
+        if only == "" or only == side then ids[#ids + 1] = tonumber(id) end
+    end
+    return ids, codes:find("|", 1, true) ~= nil
 end
 
 -- A decor quest in no line: its hand-in for a character on side, or nil.

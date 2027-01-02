@@ -67,6 +67,26 @@ HDG.Actions:Register{ name = "DQ_SELECT",
         _select(dq, payload)
     end }
 
+-- By Zone: a zone; and a quest or a decor in it. That one names the zone too: until one is
+-- clicked the page shows the player's own, and it must not turn to another under them.
+local DQ_ZONE_PATHS = { "session.ui.decorQuests.pickedZone", "session.ui.decorQuests.zoneQuest", "session.ui.decorQuests.zoneDecorID" }
+local function _pickInZone(state, payload)
+    local dq = state.session.ui.decorQuests
+    dq.pickedZone, dq.zoneQuest, dq.zoneDecorID = payload.mapID, payload.quest, payload.decorID
+end
+HDG.Actions:Register{ name = "DQ_PICK_ZONE",
+    persists = false, combatUnsafe = false,
+    invalidates = DQ_ZONE_PATHS, reduce = _pickInZone }
+HDG.Actions:Register{ name = "DQ_PICK_IN_ZONE",
+    persists = false, combatUnsafe = false, retainsScroll = true,   -- a quest is clicked mid-list
+    invalidates = DQ_ZONE_PATHS, reduce = _pickInZone }
+
+-- Where the player stands, as of a click or a change of zone (HDG.ZoneObserver:Stand).
+HDG.Actions:Register{ name = "DQ_STAND",
+    persists = false, combatUnsafe = false, retainsScroll = true,
+    invalidates = { "session.ui.decorQuests.stand" },
+    reduce = function(state, payload) state.session.ui.decorQuests.stand = payload.at end }
+
 HDG.Actions:Register{ name = "DQ_TOGGLE_PICK",
     persists = true, combatUnsafe = false,
     invalidates = { "account.ui.decorQuests.pickFolded" },

@@ -351,6 +351,8 @@ R.StylesCategoryDelete = { title = "locale:TIP_STY_CAT_DELETE_TITLE", body = "lo
 
 -- ===== Decor Quests, and its tracker =======================================
 R.DqTodo            = { title = "locale:TIP_DQ_TODO_TITLE",            body = "locale:TIP_DQ_TODO_BODY",            anchor = "ANCHOR_BOTTOM" }
+R.DqMapZones        = { title = "locale:TIP_DQ_MAP_ALL_TITLE",         body = "locale:TIP_DQ_MAP_ZONES_BODY",       anchor = "ANCHOR_TOP" }
+R.DqMapZone         = { title = "locale:DQ_MAP_ALL_N_TIP",             anchor = "ANCHOR_TOP" }
 R.DqMapAll          = { title = "locale:TIP_DQ_MAP_ALL_TITLE",         body = "locale:TIP_DQ_MAP_ALL_BODY",         anchor = "ANCHOR_TOP" }
 R.RepCanBuy         = { title = "locale:TIP_REP_CAN_BUY_TITLE",        body = "locale:TIP_REP_CAN_BUY_BODY",        anchor = "ANCHOR_BOTTOM" }
 R.RepNeedRep        = { title = "locale:TIP_REP_NEED_REP_TITLE",       body = "locale:TIP_REP_NEED_REP_BODY",       anchor = "ANCHOR_BOTTOM" }

@@ -912,6 +912,9 @@ HDG.Constants = {
         BAG_ATLAS  = "housing-decor-vendor_32",
         BOOK       = "Interface\\AddOns\\HousingDecorGuide\\textures\\hdg_recipebook.tga",
         QUEST_DROP = "Interface\\AddOns\\HousingDecorGuide\\textures\\hdg_questpin.tga",
+        QUEST_DROP_PICKED = "Interface\\AddOns\\HousingDecorGuide\\textures\\hdg_questpinpicked.tga",
+        QUEST_DROP_DONE   = "Interface\\AddOns\\HousingDecorGuide\\textures\\hdg_questpindone.tga",
+        QUEST_TICK = "Interface\\AddOns\\HousingDecorGuide\\textures\\hdg_pintick.tga",
         QUEST_MARK = "Interface\\AddOns\\HousingDecorGuide\\textures\\hdg_questmark.tga",
     },
     -- The Recipe Sources screen's own sizes; the list's column and the bar are DECOR_STAGE's.
@@ -1095,6 +1098,7 @@ HDG.Constants = {
         -- A chain's decor, on the picture's side. MANY: four or more.
         TILES_WIDTH = 324, TILES_TOP = 92, TILES_FOOT = 10, TILE_GAP = 5, TILES_GUTTER = 14,
         TILE_MIN = 124, TILE_MOST = 230, TILE_MOST_MANY = 190,
+        TILE_SHAPE = 1.2,                 -- By Zone's too: a frame is at most this many times as wide as high, wider only stretches it
         -- The quests box. ROOM is what the grid's rows share, their gaps taken out, with the filter
         -- bar shut (test_quest_screen_builds holds it to the laid out screen); BAR_GAP the one more the bar brings.
         ROOM = 681, BAR_GAP = 4,
@@ -1109,6 +1113,20 @@ HDG.Constants = {
         TEXT_WIDTH = 353, TEXT_WIDTH_NO_MAP = 580,
         PICK_HEAD = 26, PICK_QUEST = 22, PICK_FOOT = 34, LINE = 16,
     },
+    -- Decor Quests, By Zone; the rest of its page is QUEST_STAGE's. Distances are map percent:
+    -- SAME_GIVER one giver the game marks twice, HUB the givers one stop covers.
+    ZONE_STAGE = {
+        SAME_GIVER = 3, HUB = 4, MAP_ASPECT = 0.67,
+        MAP_WIDTH = 324, MAP_HEIGHT = 216,
+        TILE_GAP = 5, TILES_TOP = 313, TILES_FOOT = 8, TILE_MIN = 94, TILE_MOST = 170, TILE_MOST_ALONE = 206,
+        GIVER = 24, QUEST = 25, LINE = 16, ICONS = 24, NOTE = 52,   -- the box's rows; LINE: each more line of a name
+        TITLE_WIDTH = 232, ICON = 24, IN_LOG = 76, FEW_ICONS = 3,   -- what a name has; what an icon and "In your log" take of it
+        PICTURE_WIDTH = 132, PICTURE = 118, FOOT_HEAD = 26, FOOT_ACTS = 34, FOOT_LINE = 16,
+    },
+    -- By Zone's groups, the newest continent first. The game has a second map of these two:
+    -- Gilneas and the draenei isles lie on those.
+    ZONE_CONTINENTS = { 2537, 2274, 1978, 1550, 875, 876, 619, 905, 572, 424, 113, 948, 101, 13, 12 },
+    ZONE_CONTINENT_TWIN = { [1208] = 13, [1209] = 12 },
     -- The light in a quest decor's room, by its expansion.
     DQ_ROOM_LIGHT = {
         ["Midnight"]               = { r = 0.36, g = 0.29, b = 0.53 }, ["The War Within"]       = { r = 0.54, g = 0.35, b = 0.15 },
@@ -1151,7 +1169,12 @@ HDG.Constants = {
     },
     -- A step another character of the warband did: the quest log's own "warband completed" mark.
     DQ_WARBAND_ICON = "|A:warband-completed-icon:14:14|a",   -- 14: a touch over the 12 px check (owner)
-    DQ_WHOLE_ZONE_STEPS = 25,   -- a line longer than this is a zone's whole storyline (the foot of the screen says so)
+    DQ_WHOLE_ZONE_STEPS = 25,   -- a line longer than this is a zone's whole storyline (the foot of the screen says so),
+    DQ_OWN_ROAD_ID = 1000000,   -- unless its ID is past this: a decor quest's own road, picked quest by quest (fills.json roads)
+    -- By Zone asks the game what it offers in every zone a decor quest starts in, By Decor and By
+    -- Chain in the shown quest's alone: PER_ASK maps each EVERY seconds, and the answers are all in
+    -- once none has come for QUIET seconds.
+    DQ_OFFERS = { EVERY = 0.1, PER_ASK = 2, READ_EVERY = 0.5, QUIET = 2 },
     -- The Quest Tracker: its header's X, settings cog and arrow and the gap before each (the LayoutConfig's;
     -- the selectors measure the title past them), headPad the header's height over its title's
     -- lines, and the rule row under a step, the line ruleAt down its ruleH.
@@ -1507,6 +1530,9 @@ HDG.Constants = {
         DQ_TRACKER_EXPAND                = "HDGR_DQ_TRACKER_EXPAND",
         DQ_TRACKER_POSITION_SET          = "HDGR_DQ_TRACKER_POSITION_SET",          -- payload: { x, y }
         DQ_SHOW                          = "HDGR_DQ_SHOW",                          -- payload: DQ_SELECT's, unfold a list
+        DQ_PICK_ZONE                     = "HDGR_DQ_PICK_ZONE",                     -- payload: { mapID }
+        DQ_PICK_IN_ZONE                  = "HDGR_DQ_PICK_IN_ZONE",                  -- payload: { mapID, quest?, decorID? }
+        DQ_STAND                         = "HDGR_DQ_STAND",                         -- payload: { at = { [uiMapID] = { x, y } } }
         DQ_ALT_SCANNED                   = "HDGR_DQ_ALT_SCANNED",                   -- payload: { charKey, name, classFile, at, progress }
 
         -- Mogul: which half shows, and the Optimizer.
@@ -1566,6 +1592,7 @@ HDG.Constants = {
         QUEST_STATUS_RESOLVED      = "HDGR_QUEST_STATUS_RESOLVED",      -- payload: { questID = N }
         QUEST_TITLES_RESOLVED      = "HDGR_QUEST_TITLES_RESOLVED",      -- no payload: quest titles arrived (batched)
         QUEST_LOG_CHANGED          = "HDGR_QUEST_LOG_CHANGED",          -- no payload: a quest entered or left the log
+        QUEST_OFFERS_CHANGED       = "HDGR_QUEST_OFFERS_CHANGED",       -- no payload: what the game offers in the zones asked about changed
         QUEST_OBJECTIVES_CHANGED   = "HDGR_QUEST_OBJECTIVES_CHANGED",   -- no payload: objectives moved on a quest in the log
         FONTS_BUILT                = "HDGR_FONTS_BUILT",                -- no payload: the Theme rebuilt its fonts (a scheme or font face change)
         -- First character to record a completion wins; stored account-wide.

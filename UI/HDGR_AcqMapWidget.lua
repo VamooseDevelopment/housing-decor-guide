@@ -63,6 +63,9 @@ local function _anchorPin(pin, canvas, point, x, y)
     pin:Show()
 end
 
+-- By Zone's map (HDGR_ZoneMapWidget.lua) places its own with these.
+HDG.AcqMapWidget.Pins = { BuildPlayer = _buildPlayerPin, Anchor = _anchorPin }
+
 -- ===== The place's pin =====================================================
 -- Its clicks read the widget's current point (0-1 map space; the facade takes zone-pct).
 

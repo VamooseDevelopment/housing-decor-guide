@@ -5,13 +5,14 @@
 --
 -- Decor Quests: every decor a quest gives, and the quests that lead to it. In Recipe
 -- Sources' shape and built with the same kit (HDG.StageLayout, HDGR_LayoutConfig_Decor.lua).
---   decorQuestsListPanel    By Decor | By Chain, the filters, the list, the map buttons
+--   decorQuestsListPanel    By Decor | By Chain | By Zone, the filters, the list, the map buttons
 --   decorQuestsFramePanel   the wooden frame, and the room the decor stands in
 --   decorQuestsPagePanel    the name; By Chain, the chain's decor in pictures
 --   decorQuestsBoxPanel     at the right: the quests in order, or what each character did
 --   decorQuestsPickPanel    along the foot: the quest to head for, or what is left to do
 --   decorQuestsBarPanel     the filter menus, over the top
--- What shows when, and the sizes that move, are UI/HDGR_Selectors_QuestPages.lua.
+-- What shows when, and the sizes that move, are UI/HDGR_Selectors_QuestPages.lua. By Zone
+-- has panels of its own in the same cells: HDGR_LayoutConfig_QuestZones.lua.
 
 HDG = HDG or {}
 local LC    = HDG.LayoutConfig
@@ -25,7 +26,7 @@ local _section, _button, _label, _spacer = Kit.Section, Kit.Button, Kit.Label, K
 -- ===== View ==================================================================
 
 LC.window.views.decorQuests = {
-    controllers = { "decorQuests" },
+    controllers = { "decorQuests", "questZones" },
     width    = C.SCREEN.WIDTH,
     height   = C.SCREEN.HEIGHT,
     -- Static fallbacks; the selector gives the bar and the two boxes their heights.
@@ -73,7 +74,7 @@ LC.widgets["decorQuestsListPanel.filtersBtn"] = {
     text = "locale:PETS_FILTERS", width = 112, height = 24, order = 20,
     binding = { open = "decorQuests.menusOpen", count = "decorQuests.menuTickCount" },
 }
-for i, mode in ipairs({ "decor", "chain" }) do
+for i, mode in ipairs({ "decor", "chain", "zone" }) do
     _button("decorQuestsListPanel.mode_" .. mode, "dq.modes", i, {
         tooltip = false, text = "locale:DQ_BY_" .. mode:upper(), width = "fill",
         binding = { active = "decorQuests.isViewMode_" .. mode },
@@ -103,7 +104,7 @@ LC.widgets["decorQuestsListPanel.currentZone"] = {
     tooltip = { recipe = "DqCurrentZone" },
     kind = "checkbox", ["in"] = "dq.quick", font = "small", checkSize = 20,
     text = "locale:ACQ_CURRENT_ZONE", width = "auto", height = 20, order = 20,
-    binding = { checked = "decorQuests.inCurrentZone" },
+    binding = { checked = "decorQuests.inCurrentZone" }, visible = "decorQuests.hasCurrentZone",
 }
 _spacer("decorQuestsListPanel.quickSpacer", "dq.quick", 30, "fill")
 Kit.ClearAll("decorQuestsListPanel", "dq.quick", 40, { visible = "decorQuests.filterActive" })
@@ -181,7 +182,7 @@ for i, look in ipairs({ "panel", "page" }) do
         tooltip = false, kind = "backing", look = look, ["in"] = "dq.frame", order = i,
     }
 end
-_section("dq.room", "dq.frame", 10, { layout = "fill", padding = ROOM.FRAME, visible = "decorQuests.hasPick" })
+_section("dq.room", "dq.frame", 10, { layout = "fill", padding = ROOM.FRAME, visible = "decorQuests.showRoom" })
 LC.widgets["decorQuestsFramePanel.scene"] = {
     tooltip = false, kind = "recipeScene", ["in"] = "dq.room", order = 10,
     binding = { scene = "decorQuests.scene" },
@@ -208,7 +209,7 @@ _label("decorQuestsPagePanel.owned", "dq.pageWords", 20, {
 })
 LC.widgets["decorQuestsPagePanel.tiles"] = {
     tooltip = false,
-    kind = "cardGrid", ["in"] = "dq.tiles", cellKind = "questDecorTile",
+    kind = "cardGrid", ["in"] = "dq.tiles", skin = "Bare", cellKind = "questDecorTile",
     width = P.TILES_WIDTH, height = "fill",
     cellSize = 150, cellHeight = P.TILE_MIN, cellSpacing = P.TILE_GAP, rowSpacing = P.TILE_GAP, fixedGutter = true,
     order = 10,

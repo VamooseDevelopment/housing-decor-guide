@@ -52,9 +52,17 @@ local function _seeChain()
     _goTo(_isListed("decorQuests.filteredChains", e), _chainPayload(e, m), e.ms[1])
 end
 
--- By Decor | By Chain: the decor's chain, and back to the decor picked among the chain's.
+-- A decor of By Zone's, in By Decor.
+function Controller.ShowDecor(m)
+    _goTo(_isListed("decorQuests.filtered", m), { viewMode = "decor", decorID = m.decorID }, m)
+end
+
+-- By Decor | By Chain: the decor's chain, and back to the decor picked among the chain's. By Zone
+-- keeps a pick of its own, and leaves theirs as they were.
 local function _onMode(mode)
-    if _read("decorQuests.viewMode") == mode then return end
+    local from = _read("decorQuests.viewMode")
+    if from == mode then return end
+    if mode == "zone" or from == "zone" then return CH.Mechanics.SetUITransientView(VIEW, "viewMode", mode) end
     local m = _read(mode == "chain" and "decorQuests.selectedDecor" or "decorQuests.chainDecor")
     if not m or mode == "chain" and not m.chainKey then   -- exception(nullable): nothing picked yet, or a lone quest
         return CH.Mechanics.SetUITransientView(VIEW, "viewMode", mode)
@@ -129,6 +137,8 @@ local function _nameTip(self)
     return { title = ed.name, anchor = "ANCHOR_RIGHT" }
 end
 local function _clearRowEd(row) row._ed = nil end   -- a pooled row keeps no envelope once released
+-- By Zone's list is this one with zones in it (HDGR_Controller_QuestZones.lua).
+Controller.ListRow = { Layout = _layoutListRow, Paint = _paintListRow, NameTip = _nameTip, Clear = _clearRowEd }
 
 HDG.Rows:Register("decorQuestsListRow", {
     font    = "body",
@@ -159,19 +169,29 @@ local NAME_LEFT = 30
 local function _iconTip(self) return { title = self._name, anchor = "ANCHOR_LEFT" } end
 local function _onIconClick(self) self:GetParent():Click() end
 
-local function _makeRewardIcon(row, i)
+-- A decor's picture, cut to the decor: whole, at this size it is a few pixels in an empty square.
+-- The row's click is its own.
+function Controller.MakeIcon(row)
     local btn = CreateFrame("Button", nil, row)
     btn:SetSize(ICON, ICON)
-    btn._edge = btn:CreateTexture(nil, "BACKGROUND")
-    btn._edge:SetAllPoints()
-    btn._edge:SetTexture(WHITE)
-    HDG.UI.ToneTexture(btn._edge, "semantic.accent")
     btn._tex = btn:CreateTexture(nil, "ARTWORK")
-    btn._tex:SetPoint("TOPLEFT", 2, -2)
-    btn._tex:SetPoint("BOTTOMRIGHT", -2, 2)
-    btn:SetPoint("RIGHT", row._endFs, "LEFT", -((i - 1) * (ICON + ICON_GAP)) - 4, 0)
+    btn._tex:SetPoint("CENTER")
     btn:SetScript("OnClick", _onIconClick)
     HDG.TooltipEngine:Attach(btn, _iconTip)
+    return btn
+end
+function Controller.PaintIcon(btn, icon)
+    btn._name = icon.name
+    HDG.StyleScene.PaintPiece(btn._tex, icon.itemID, ICON, ICON)
+    if btn._tex:IsShown() then return end
+    HDG.UI.PaintIcon(btn._tex, nil, HDG.Constants.PLACEHOLDER_ICON)   -- the game has sent no picture of it
+    btn._tex:SetTexCoord(0, 1, 0, 1)
+    btn._tex:SetSize(ICON, ICON)
+    btn._tex:Show()
+end
+local function _makeRewardIcon(row, i)
+    local btn = Controller.MakeIcon(row)
+    btn:SetPoint("RIGHT", row._endFs, "LEFT", -((i - 1) * (ICON + ICON_GAP)) - 4, 0)
     return btn
 end
 
@@ -215,11 +235,7 @@ local function _paintIcons(row, icons)
     for i, btn in ipairs(row._icons) do
         local icon = icons[#icons + 1 - i]   -- from the right
         btn:SetShown(icon ~= nil)
-        if icon then
-            btn._tex:SetTexture(icon.icon)
-            btn._name = icon.name
-            btn._edge:SetShown(icon.isPicked)
-        end
+        if icon then Controller.PaintIcon(btn, icon) end
     end
 end
 
@@ -320,7 +336,43 @@ HDG.Rows:Register("questBoxRow", {
 
 -- ===== A chain's decor, each a tile ===========================================
 
-local TILE_PARTS, TILE_PAD = { "bg", "icon", "_nameFs", "_check", "_countFs" }, 14
+local TILE_PARTS = { "bg", "icon", "_nameFs", "_check" }
+
+-- The frame, `high` above the name, in the middle of a cell of this width. Returns its width.
+local function _fitFrame(cell, width, high)
+    local wide = math.min(width, math.floor(high * P.TILE_SHAPE))
+    wide = wide - (width - wide) % 2   -- its middle on a whole pixel
+    cell.bg:ClearAllPoints()
+    cell.bg:SetPoint("TOP")
+    cell.bg:SetSize(wide, high)
+    cell._nameFs:ClearAllPoints()   -- a name may be wider than the frame
+    cell._nameFs:SetPoint("TOP", cell.bg, "BOTTOM", 0, -1)
+    cell._nameFs:SetSize(width - 2, Pictures.NAME_HEIGHT - 1)
+    return wide
+end
+
+-- The tile, for By Chain and By Zone: a decor in its frame, its name under it in the room.
+local function _layoutTile(cell, cfg, onClick, tip)
+    Pictures.LayoutPiece(cell, cfg)
+    HDG.Theme:Register(cell._nameFs, "TextOnPicture")   -- it stands in the room, not on a panel
+    cell:SetScript("OnClick", onClick)
+    HDG.TooltipEngine:Attach(cell, tip)
+end
+local function _paintTile(cell, ed, cfg, width, isPicked)
+    cell:Show()
+    cell._ed = ed
+    Pictures.ShowParts(cell, cfg, TILE_PARTS)
+    cell:SetWidth(width)
+    local high = cfg.cellHeight - Pictures.NAME_HEIGHT
+    local wide = _fitFrame(cell, width, high)   -- the tiles' size is the page's: a pooled cell takes the new one
+    local edge = Pictures.Edge(wide)   -- a big tile's frame is thicker
+    HDG.StyleScene.PaintPiece(cell.icon, ed.itemID, wide - 2 * edge, high - 2 * edge)
+    cell._check:SetPoint("TOPRIGHT", cell.bg, "TOPRIGHT", -edge, -edge)
+    HDG.CardGrid:PaintSelected(cell, isPicked)
+    cell._check:SetShown(ed.isOwned)
+    cell._nameFs:SetText(isPicked and HDG.Theme:ColorCode("ondark.accent") .. ed.name .. "|r" or ed.name)
+end
+Controller.Tile = { Layout = _layoutTile, Paint = _paintTile }
 
 -- The picked decor, as last read from the Store: the tiles mark it.
 local _pickID
@@ -336,21 +388,10 @@ HDG.CardGrid:RegisterCellKind("questDecorTile", {
     template = "Button",
     initFunc = function(cell, ed, cfg)
         if not cell._laidOut then
-            Pictures.LayoutPiece(cell, cfg)
-            cell:SetScript("OnClick", _onTileClick)
-            HDG.TooltipEngine:Attach(cell, _nameTip)
+            _layoutTile(cell, cfg, _onTileClick, _nameTip)
             cell._laidOut = true
         end
-        cell:Show()
-        cell._ed = ed
-        Pictures.ShowParts(cell, cfg, TILE_PARTS)
-        local width, high = ed.fullWidth and P.TILES_WIDTH - P.TILES_GUTTER or cfg.cellSize, cfg.cellHeight - Pictures.NAME_HEIGHT
-        cell:SetWidth(width)
-        cell.bg:SetHeight(high)   -- the tiles' size is the chain's: a pooled cell takes the new one
-        HDG.StyleScene.PaintPiece(cell.icon, ed.itemID, width - TILE_PAD, high - TILE_PAD)
-        HDG.CardGrid:PaintSelected(cell, _isPicked(ed))
-        cell._nameFs:SetText(HDG.Theme:CollectionLabel(ed.isOwned, ed.name))
-        cell._check:SetShown(ed.isOwned)
+        _paintTile(cell, ed, cfg, ed.fullWidth and P.TILES_WIDTH - P.TILES_GUTTER or cfg.cellSize, _isPicked(ed))
     end,
     resetFunc = function(_pool, cell) cell._ed = nil end,
 })
@@ -425,7 +466,7 @@ function Controller:_wireFilters(rootFrame)
         CH.Mechanics.SetUITransientView(VIEW, "menusOpen", not _read("decorQuests.menusOpen"))
     end)
     HDG.UI.W(rootFrame, "decorQuestsListPanel.filtersBtn"):SetLinkTarget(rootFrame.panels.decorQuestsBarPanel)
-    for _, mode in ipairs({ "decor", "chain" }) do
+    for _, mode in ipairs({ "decor", "chain", "zone" }) do
         onClick(rootFrame, "decorQuestsListPanel.mode_" .. mode, function() _onMode(mode) end)
     end
     onClick(rootFrame, "decorQuestsListPanel.todo", function() _dispatch("DQ_TOGGLE_TODO") end)
@@ -561,6 +602,7 @@ function Controller:Refresh(rootFrame, _ctx)
     end
     local ui = HDG.Store:GetState().session.ui.decorQuests
     HDG.UI.ReconcileSearchBox(rootFrame, SEARCH_BOX, ui.searchQuery)
+    if ui.viewMode == "zone" then return end   -- its pick is worked out, never stored (decorQuests.zone)
     local isChain = ui.viewMode == "chain"
     local pick
     if isChain then pick = _toPick(_read("decorQuests.filteredChains"), ui.selectedChain, _read("decorQuests.chainRows"))

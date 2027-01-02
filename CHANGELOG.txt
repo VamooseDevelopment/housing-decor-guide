@@ -1,3 +1,33 @@
+## [3.61.0] - 2027-01-02 (January 2027)
+
+### Added
+- Decor Quests, By Zone: every quest decor by zone and quest giver, with a map. Blue pins have a quest to pick up
+  now, so you can take them all in one visit; grey ones are in your log or not on offer yet, green ones are collected.
+- By Decor and By Chain say when the game isn't offering you the next quest yet.
+- A quest that comes partway through a story names the quest it comes after, like The Waning Crescent, Ly'leth's
+  Champion and Visitor in Shal'Aran in Suramar.
+
+### Fixed
+- Decor Quests, By Chain: a decor's frame is no longer stretched wide, and the small pictures beside the quests are
+  large enough to make out, without the gold square.
+- Alliance characters were sent to the Horde garrison for the Stormwind Wooden Bench and Stormwind Wooden Stool.
+- Duskwood's two decor quests list only the quests they need: 10 for the Small Gilnean Table, not 37.
+- The same for three more zones: Loch Modan's decor needs 7 quests, Felwood's 5 and Blasted Lands' 5.
+- Separate decor quests in one zone no longer share one long list, in Elwynn Forest, Twilight Highlands, the
+  Ringing Deeps and the Arcantina. The Overgrown Wildhammer Fountain needs 31 quests at most, not 82.
+- The Tauren Bluff Rug needs 11 quests, not 25.
+- Quests in the wrong order, or a needed one missing, in the lists of Loch Modan, Frostfire Ridge, Shadowmoon Valley,
+  Spires of Arak, Stormheim, Highmountain, Zuldazar, Nazmir, Mechagon, the Ringing Deeps, Harandar, Voidstorm and the
+  Coiled Isle, and for the Kul Tiran allied race.
+- Quest givers in the wrong place, or with no pin: Walk With The Earth Mother, Path of the Last Emperor, Keeper of the
+  Ossuary, Den of Nalorakk: Unforgiven, Goddess Watch Over You, and the first quests of Harandar, Voidstorm and
+  The Gates of Zul'Aman.
+- The Kun-Lai Lacquered Rickshaw needs 13 quests, not 79.
+- The Golden Pandaren Privacy Screen's list starts three quests earlier, at Welcome to Dawn's Blossom, and leaves out
+  a side story it doesn't need.
+- The lists for the Goldshire Wardrobe, Murloc Driftwood Hut, Dornogal Hanging Lantern, Fallside Lantern, Driftwood
+  Junk Pile and Shadowforge Lamppost no longer start with a quest you don't need.
+
 ## [3.60.1] - 2027-01-01 (January 2027)
 
 ### Changed

@@ -1555,6 +1555,7 @@ HDG.Locale:Register("enUS", {
     DQ_TODO                 = "To do",
     DQ_BY_DECOR             = "By Decor",
     DQ_BY_CHAIN             = "By Chain",
+    DQ_BY_ZONE              = "By Zone",
     -- The filter menus
     DQ_FM_PROGRESS          = "Progress",
     DQ_FM_ZONE_HEAD         = "Where the next quest starts",
@@ -1656,6 +1657,7 @@ HDG.Locale:Register("enUS", {
     DQ_LOG_ENDS_TRACKER     = "Complete it from your quest tracker.",
     DQ_THE_DECOR            = "the decor",
     DQ_AND                  = "%s and %s",
+    DQ_OR                   = "%s or %s",
     DQ_LEFT_ONE             = "1 quest after this, then %s.",
     DQ_LEFT_MORE            = "%d quests after this, then %s.",
     DQ_GIVES_YOU            = "This one gives you %s.",
@@ -1667,6 +1669,9 @@ HDG.Locale:Register("enUS", {
     DQ_CHAPTER_GIVES        = "Gives %s",
     DQ_CHAPTER_GIVES_NONE   = "This chapter gives no decor.",
     DQ_NONE_SIDE            = "This character's chapters give no decor. To earn it, play this campaign as %s.",
+    DQ_NOT_OFFERED          = "The game isn't offering you this quest yet.",
+    DQ_COMES_AFTER          = "Not on offer yet. It comes after %s.",   -- the same, with the quest to do first known
+    DQ_NOT_YET              = "Not yet",         -- the same, beside a quest's name in a list
     DQ_MISSING_TITLE        = "Quest done, decor not in your collection",
     DQ_MISSING_WHY          = "The game counts the quest as done, but the decor never arrived. If the quest is offered again, do it again.",
     DQ_MISSING_ALSO_SOLD    = "Also sold by %s, %s",
@@ -1794,6 +1799,29 @@ HDG.Locale:Register("enUS", {
     REP_SHOP_TIP            = "Opens %s in Shop by Vendor.",
     REP_SHOP_NONE_TITLE     = "Not in Shop by Vendor",
     REP_SHOP_NONE_BODY      = "HDG doesn't know which NPC this vendor is, so Shop by Vendor can't open it.",
+
+    -- Decor Quests, By Zone
+    DQ_COUNT_ZONE           = "1 zone",
+    DQ_COUNT_ZONES          = "%d zones",
+    DQ_ZONES_CHECKING       = "Checking zones...",   -- the game is still answering what it offers
+    DQ_FOUND_NO_ZONE        = "No zone found",
+    DQ_BLANK_ZONES          = "No zone fits every filter. Take one off above.",
+    DQ_ZONE_HERE            = "You are here",
+    DQ_ZONE_NONE            = "None",
+    DQ_ZONES_ELSEWHERE      = "Elsewhere",           -- zones on no continent
+    DQ_MAP_ALL_N            = "Map all %d",
+    DQ_MAP_ALL_N_TIP        = "Show the quest givers here with a quest to pick up on the world map",
+    DQ_PICKUP_ONE           = "1 quest to pick up",
+    DQ_PICKUP_MANY          = "%d quests to pick up",
+    DQ_PICKUP_DONE          = "All picked up",
+    DQ_PICKUP_NONE          = "Nothing to pick up",
+    DQ_ZONE_EMPTY           = "No decor comes from a quest in %s. Pick a zone from the list.",
+    DQ_GIVER_SPOT           = "At %s",               -- a quest nobody known gives: its coordinates
+    DQ_ZONE_GIVES           = "Gives you %s",
+    DQ_ZONE_LEADS_TO        = "Leads to %s",         -- collected, or only another character can earn it
+    DQ_ZONE_LEADS_ONE       = "Leads to %s, 1 quest to go",
+    DQ_ZONE_LEADS           = "Leads to %s, %d quests to go",
+    DQ_OPEN_BY_DECOR        = "Show its quests in By Decor",
 
     -- Decor Quests: the Quest Tracker (a floating window)
     DQ_TRACKER_TITLE        = "Quest Tracker",
@@ -1951,6 +1979,7 @@ HDG.Locale:Register("enUS", {
     TIP_REP_MY_FACTION_BODY      = "Hides reputations only the other faction can earn.",
     TIP_REP_MAP_ALL_TITLE        = "Map these vendors",
     TIP_REP_MAP_ALL_BODY         = "Pins every vendor of the reputations listed.",
+    TIP_DQ_MAP_ZONES_BODY        = "Pins every quest giver listed who has a decor quest for you to pick up.",
     TIP_DQ_MAP_ALL_TITLE         = "Map the next quests",
     TIP_DQ_MAP_ALL_BODY          = "Pins where the next quest starts for everything listed that is still to do. Campaigns are left out: the game picks their next chapter.",
     TIP_DQ_TRK_EXPAND_TITLE      = "Next steps",

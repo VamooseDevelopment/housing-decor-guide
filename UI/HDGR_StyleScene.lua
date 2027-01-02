@@ -254,10 +254,10 @@ local function _paintRecipeRoom(widget)
     local width, height, scene = widget:GetWidth(), widget:GetHeight(), widget._scene
     if width <= 0 or height <= 0 then return end   -- exception(boundary): frame geometry is 0 before the first layout
     local room, layout = widget._room, _recipeLayout(width, height, scene.foot, scene.board or BOARD)   -- exception(optional): only Decor Quests places its own
-    if not scene.itemID then layout.floor = height end   -- exception(nullable): the whole queue's page has no decor
+    if not scene.itemID and not scene.isRoom then layout.floor = height end   -- exception(nullable): the whole queue's page has no decor; isRoom: as below
     Scene.Paint(room, layout, scene.color, { [4] = scene.itemID }, width, height, 0)
     room.glow:SetShown(scene.itemID ~= nil)
-    room.plain:SetShown(scene.itemID == nil)
+    room.plain:SetShown(scene.itemID == nil and not scene.isRoom)   -- exception(optional): isRoom is Decor Quests' By Zone, whose pictures hang in the room
     _paintArt(room, scene, width, layout.floor)
     room.shade:ClearAllPoints()
     room.shade:SetPoint("TOPLEFT")
